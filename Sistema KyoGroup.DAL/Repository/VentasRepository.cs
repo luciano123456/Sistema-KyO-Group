@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SistemaKyoGroup.DAL.Contracts;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.Models;
@@ -17,13 +18,13 @@ public class VentasRepository : IVentasRepository
     };
 
     private readonly SistemaKyoGroupContext _db;
+    private readonly IStockInventarioSync _stock;
 
-    public VentasRepository(SistemaKyoGroupContext db)
+    public VentasRepository(SistemaKyoGroupContext db, IStockInventarioSync stock)
     {
         _db = db;
+        _stock = stock;
     }
-
-    public Task EnsureSchemaAsync() => VentasSchemaHelper.EnsureSchemaAsync(_db);
 
     public async Task EnsureTipoMaxiRestAsync()
     {
@@ -275,8 +276,6 @@ public class VentasRepository : IVentasRepository
         bool reemplazarSiExiste,
         int idUsuario)
     {
-        await VentasSchemaHelper.EnsureSchemaAsync(_db);
-
         cabecera.Fecha = cabecera.Fecha.Date;
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
@@ -291,8 +290,8 @@ public class VentasRepository : IVentasRepository
             var reemplazo = false;
             if (existente != null)
             {
-                // Siempre se vuelve a importar: reemplaza la del mismo local+fecha
                 reemplazo = true;
+                await _stock.RevertirVentaImportacionAsync(existente.Id, idUsuario);
                 foreach (var r in existente.ImportacionesReceta.ToList())
                 {
                     _db.ImportacionesInsumos.RemoveRange(r.ImportacionesInsumos);
@@ -338,6 +337,9 @@ public class VentasRepository : IVentasRepository
                 idUsuario, nombreUser);
             await _db.SaveChangesAsync();
 
+            await _stock.AplicarVentaImportacionAsync(
+                cabecera.Id, lineas, cabecera.IdLocal, cabecera.IdUnidadNegocio, cabecera.Fecha, idUsuario);
+
             await tx.CommitAsync();
             return (true, cabecera.Id, null, reemplazo);
         }
@@ -359,6 +361,8 @@ public class VentasRepository : IVentasRepository
             .Include(i => i.ImportacionesReceta).ThenInclude(r => r.ImportacionesSubReceta)
             .FirstOrDefaultAsync(i => i.Id == id);
         if (existente == null) return false;
+
+        await _stock.RevertirVentaImportacionAsync(existente.Id, idUsuario);
 
         var localNom = await EntidadHistorialHelper.NombreFkAsync(_db, "Local", existente.IdLocal);
         var fecha = existente.Fecha;

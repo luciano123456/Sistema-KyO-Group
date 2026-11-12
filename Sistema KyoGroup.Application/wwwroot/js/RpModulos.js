@@ -29,6 +29,12 @@
             prefixes: ["/insumos"]
         },
         {
+            key: "Stock",
+            label: "Stock",
+            url: "/Stock",
+            prefixes: ["/stock"]
+        },
+        {
             key: "Ventas",
             label: "Ventas",
             url: "/Ventas",

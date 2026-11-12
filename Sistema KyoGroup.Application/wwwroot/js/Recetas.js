@@ -25,11 +25,12 @@ const columnConfig = [
     { index: 4, filterType: 'select', fetchDataFunc: listaUnidadesNegocioFilter }, // Unidad Negocio
     { index: 5, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },  // Unidad Medida
     { index: 6, filterType: 'select', fetchDataFunc: listaRecetasCategoriaFilter },// CategorÍa
-    { index: 7, filterType: 'text' },                                       // Costo SubRecetas
-    { index: 8, filterType: 'text' },                                       // Costo Insumos
-    { index: 9, filterType: 'text' },                                       // Rendimiento
-    { index: 10, filterType: 'text' },                                       // Costo Unitario
-    { index: 11, filterType: 'text' },                                      // Costo Porción
+    { index: 7, filterType: 'text' },                                       // Stock
+    { index: 8, filterType: 'text' },                                       // Costo SubRecetas
+    { index: 9, filterType: 'text' },                                       // Costo Insumos
+    { index: 10, filterType: 'text' },                                      // Rendimiento
+    { index: 11, filterType: 'text' },                                      // Costo Unitario
+    { index: 12, filterType: 'text' },                                      // Costo Porción
 ];
 
 /* ================== FORMATOS / KPIs ================== */
@@ -233,6 +234,7 @@ async function configurarDataTable(data) {
                 { data: 'UnidadNegocio', title: 'Unidad Negocio' },
                 { data: 'UnidadMedida', title: 'Unidad Medida' },
                 { data: 'Categoria', title: 'Categoría' },
+                { data: 'Stock', title: 'Stock', render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'CostoSubRecetas', title: 'Costo SubRecetas' },
                 { data: 'CostoInsumos', title: 'Costo Insumos' },
                 { data: 'Rendimiento', title: 'Rendimiento' },
@@ -262,8 +264,8 @@ async function configurarDataTable(data) {
             orderCellsTop: true,
             fixedHeader: false,
             columnDefs: [
-                { targets: [7, 8, 10, 11], render: function (d, t) { return (t === 'display') ? fmtARS(d) : d; } },
-                { targets: [9], render: function (d, t) { return (t === 'display') ? fmtDec(d) : d; } }, // Rendimiento
+                { targets: [8, 9, 11, 12], render: function (d, t) { return (t === 'display') ? fmtARS(d) : d; } },
+                { targets: [10], render: function (d, t) { return (t === 'display') ? fmtDec(d) : d; } }, // Rendimiento
             ],
 
             initComplete: async function () {

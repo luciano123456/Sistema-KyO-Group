@@ -296,8 +296,10 @@ function cjPintarGridMovimientos(movs, resumen) {
     });
 
     $('#grd_CajaMovimientos tbody')
-        .off('click', '[data-accion]')
-        .on('click', '[data-accion]', function () {
+        .off('click', '[data-accion]');
+    $(document)
+        .off('click.cjMovAccion')
+        .on('click.cjMovAccion', '#grd_CajaMovimientos [data-accion], #rpCards_grd_CajaMovimientos [data-accion]', function () {
             const id = Number(this.dataset.id);
             const row = rows.find(r => r.Id === id);
             if (!row) return;
@@ -309,19 +311,20 @@ function cjPintarGridMovimientos(movs, resumen) {
 function cjAccionesMovimiento(row) {
     if (row.Anulado) return TS.badge('Anulado', 'muted', 'ban');
 
-    if (!row.EsManual) {
-        return `<span class="ts-badge ts-badge--sky" title="Generado por otro módulo: se revierte desde su origen">
-                    <i class="fa fa-link"></i>Automático
-                </span>`;
-    }
+    const extra = row.EsManual
+        ? `<button type="button" class="ts-btn ts-btn--ghost ts-btn--sm" data-accion="editar" data-id="${row.Id}" title="Editar">
+               <i class="fa fa-pencil"></i>
+           </button>`
+        : `<span class="ts-badge ts-badge--sky" title="Generado por otro módulo: anular también revierte el origen (pago, gasto o transferencia)">
+               <i class="fa fa-link"></i>Automático
+           </span>`;
 
-    return `
-        <button type="button" class="ts-btn ts-btn--ghost ts-btn--sm" data-accion="editar" data-id="${row.Id}" title="Editar">
-            <i class="fa fa-pencil"></i>
-        </button>
+    return `<span class="ts-acciones-mov">
+        ${extra}
         <button type="button" class="ts-btn ts-btn--out ts-btn--sm" data-accion="anular" data-id="${row.Id}" title="Anular">
-            <i class="fa fa-ban"></i>
-        </button>`;
+            <i class="fa fa-trash"></i>
+        </button>
+    </span>`;
 }
 
 /* ════════════════════════ Grilla de transferencias ════════════════════════ */
@@ -590,9 +593,17 @@ function cjAbrirAnular(tipo, row) {
     document.getElementById('anlTitulo').textContent = esTrf ? 'Anular transferencia' : 'Anular movimiento';
 
     const detalle = document.querySelector('#anlDetalle span');
+    let extraOrigen = '';
+    if (!esTrf && row.TipoMov === 'PAGO_PROVEEDOR')
+        extraOrigen = ' También se anula el pago al proveedor y se saca el haber de su cuenta corriente.';
+    else if (!esTrf && row.TipoMov === 'GASTO')
+        extraOrigen = ' También se anula el pago del gasto y se actualiza su saldo.';
+    else if (!esTrf && (row.TipoMov === 'TRANSF_SALIDA' || row.TipoMov === 'TRANSF_ENTRADA'))
+        extraOrigen = ' Se anulan los dos asientos de la transferencia.';
+
     detalle.innerHTML = esTrf
         ? `Transferencia #${row.Id} · ${TS.html(row.CuentaOrigen)} → ${TS.html(row.CuentaDestino)} por <strong>${TS.money(row.ImporteOrigen)}</strong>. Se revierten los dos asientos.`
-        : `Movimiento #${row.Id} · ${TS.html(row.Concepto || '')} por <strong>${TS.money(Number(row.Ingreso) > 0 ? row.Ingreso : row.Egreso)}</strong> en ${TS.html(row.Cuenta || '')}.`;
+        : `Movimiento #${row.Id} · ${TS.html(row.Concepto || '')} por <strong>${TS.money(Number(row.Ingreso) > 0 ? row.Ingreso : row.Egreso)}</strong> en ${TS.html(row.Cuenta || '')}.${extraOrigen}`;
 
     document.getElementById('anlMotivo').value = '';
     TS.modal('#mdlAnular').show();

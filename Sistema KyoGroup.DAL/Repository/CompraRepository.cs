@@ -15,15 +15,18 @@ namespace SistemaKyoGroup.DAL.Repository
         private readonly SistemaKyoGroupContext _db;
         private readonly IProveedoresCuentaCorrienteCompraSync _cuentaCorriente;
         private readonly ICostoPropagacionService _costoPropagacion;
+        private readonly IStockInventarioSync _stock;
 
         public CompraRepository(
             SistemaKyoGroupContext context,
             IProveedoresCuentaCorrienteCompraSync cuentaCorriente,
-            ICostoPropagacionService costoPropagacion)
+            ICostoPropagacionService costoPropagacion,
+            IStockInventarioSync stock)
         {
             _db = context;
             _cuentaCorriente = cuentaCorriente;
             _costoPropagacion = costoPropagacion;
+            _stock = stock;
         }
 
         // ============================================================
@@ -166,6 +169,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 if (model.IdOrdenCompra > 0)
                     await RecalcularOrdenCompraDesdeCompras(model.IdOrdenCompra);
 
+                await _stock.AplicarCompraAsync(model, model.IdUsuarioRegistra);
+
                 var uid = model.IdUsuarioRegistra;
                 if (uid > 0)
                 {
@@ -304,6 +309,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 if (existente.IdOrdenCompra > 0)
                     await RecalcularOrdenCompraDesdeCompras(existente.IdOrdenCompra);
 
+                await _stock.AplicarCompraAsync(existente, idUsuario);
+
                 if (idUsuario > 0)
                 {
                     var nombre = await EntidadHistorialHelper.NombreUsuarioAsync(_db, idUsuario);
@@ -352,6 +359,7 @@ namespace SistemaKyoGroup.DAL.Repository
 
                 await _costoPropagacion.RevertirDesdeCompra(id, idUsuario);
                 await _cuentaCorriente.EliminarMovimientosCompra(id);
+                await _stock.RevertirCompraAsync(id, idUsuario);
 
                 var det = await _db.ComprasInsumos
                     .Where(x => x.IdCompra == id)

@@ -71,7 +71,7 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.BuscarDuplicado(sku, descripcion, idExcluir);
         }
 
-        public async Task<GridResult<Insumo>> ListarPaginado(int idUnidadNegocio, GridQuery query)
+        public async Task<GridResult<InsumoListaItem>> ListarPaginado(int idUnidadNegocio, GridQuery query)
         {
             return await _contactRepo.ListarPaginado(idUnidadNegocio, query);
         }

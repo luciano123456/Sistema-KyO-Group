@@ -17,6 +17,7 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<int> RegistrarPago(ProveedoresPago pago);
         Task<List<ProveedoresPago>> ListarPagos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? texto);
         Task<bool> EliminarPago(int idPago);
+        Task<bool> AnularPago(int idPago, int idUsuario, string? motivo);
         Task EliminarMovimientosCompra(int idCompra);
         Task ActualizarMovimientoCompra(int idCompra, decimal nuevoImporte, DateTime fecha, string concepto);
         Task<bool> EliminarMovimiento(int idMovimiento);
@@ -235,22 +236,69 @@ namespace SistemaKyoGroup.DAL.Repository
             var pago = await _db.ProveedoresPagos.FindAsync(idPago);
             if (pago == null) return false;
 
-            var movs = await _db.ProveedoresCuentaCorrientes
-                .Where(x => x.TipoMov == TipoPago && x.IdMov == idPago)
-                .ToListAsync();
-            if (movs.Count > 0)
-                _db.ProveedoresCuentaCorrientes.RemoveRange(movs);
-
-            await _cajas.AnularPorOrigen(
-                CajaTipoMov.PagoProveedor, idPago,
-                pago.IdUsuarioModifica ?? pago.IdUsuarioRegistra,
-                "Pago a proveedor eliminado");
+            await RevertirPagoProveedor(pago, pago.IdUsuarioModifica ?? pago.IdUsuarioRegistra, "Pago a proveedor eliminado");
 
             _db.ProveedoresPagos.Remove(pago);
             await _db.SaveChangesAsync();
 
             await tx.CommitAsync();
             return true;
+        }
+
+        /// <summary>
+        /// Anula el pago (no lo borra): revierte caja, quita el Haber de CC y desvincula cheques.
+        /// </summary>
+        public async Task<bool> AnularPago(int idPago, int idUsuario, string? motivo)
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+
+            var pago = await _db.ProveedoresPagos.FindAsync(idPago);
+            if (pago == null) return false;
+            if (pago.Anulado)
+            {
+                await _cajas.AnularPorOrigen(CajaTipoMov.PagoProveedor, idPago, idUsuario, motivo);
+                if (pago.IdCaja is int idCaja)
+                    await _cajas.AnularPorId(idCaja, idUsuario, motivo);
+                await tx.CommitAsync();
+                return true;
+            }
+
+            await RevertirPagoProveedor(pago, idUsuario, motivo ?? "Pago a proveedor anulado");
+            pago.Anulado = true;
+            pago.IdUsuarioModifica = idUsuario;
+            pago.FechaModifica = DateTime.Now;
+            await _db.SaveChangesAsync();
+
+            await tx.CommitAsync();
+            return true;
+        }
+
+        private async Task RevertirPagoProveedor(ProveedoresPago pago, int idUsuario, string motivo)
+        {
+            var movs = await _db.ProveedoresCuentaCorrientes
+                .Where(x => x.TipoMov == TipoPago && x.IdMov == pago.Id)
+                .ToListAsync();
+            if (pago.IdCuentaCorriente is int idCc)
+            {
+                var extra = await _db.ProveedoresCuentaCorrientes
+                    .Where(x => x.Id == idCc)
+                    .ToListAsync();
+                foreach (var m in extra)
+                    if (movs.All(x => x.Id != m.Id))
+                        movs.Add(m);
+            }
+            if (movs.Count > 0)
+                _db.ProveedoresCuentaCorrientes.RemoveRange(movs);
+
+            var cheques = await _db.ChequesEmitidos
+                .Where(c => c.IdPago == pago.Id)
+                .ToListAsync();
+            foreach (var ch in cheques)
+                ch.IdPago = null;
+
+            await _cajas.AnularPorOrigen(CajaTipoMov.PagoProveedor, pago.Id, idUsuario, motivo);
+            if (pago.IdCaja is int idCaja)
+                await _cajas.AnularPorId(idCaja, idUsuario, motivo);
         }
 
         public async Task EliminarMovimientosCompra(int idCompra)

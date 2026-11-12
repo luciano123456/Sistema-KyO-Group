@@ -7,7 +7,6 @@ using SistemaKyoGroup.Application.Models;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.BLL.Common;
 using SistemaKyoGroup.BLL.Service;
-using SistemaKyoGroup.DAL;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.Models;
 using System.Diagnostics;
@@ -564,7 +563,6 @@ namespace SistemaKyoGroup.Application.Controllers
             List<ProveedoresInsumosListaHistorial> historial;
             try
             {
-                await ProveedoresInsumosHistorialHelper.EnsureTableAsync(_db);
                 historial = listaIds.Count == 0
                     ? new List<ProveedoresInsumosListaHistorial>()
                     : await _db.ProveedoresInsumosListaHistoriales.AsNoTracking()

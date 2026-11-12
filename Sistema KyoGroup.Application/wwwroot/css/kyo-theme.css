@@ -105,6 +105,39 @@ body {
     border: 1px solid rgba(244, 164, 184, 0.3) !important;
     color: #e8879f !important;
 }
+
+/* Pills de tipo de ítem (Stock / cards RpGridView) */
+.stk-tipo {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.58rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    line-height: 1.25;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+.stk-tipo--insumo {
+    background: #eef6e4;
+    color: #4d7a32;
+    border-color: rgba(139, 195, 74, 0.38);
+}
+.stk-tipo--receta {
+    background: #fce4ec;
+    color: #b83b62;
+    border-color: rgba(232, 135, 159, 0.42);
+}
+.stk-tipo--subreceta {
+    background: #f6edd4;
+    color: #8a6a24;
+    border-color: rgba(201, 162, 74, 0.42);
+}
+.rp-data-card .stk-tipo,
+.cg-data-card .stk-tipo {
+    vertical-align: middle;
+}
 .cc-stat {
     background: #fff !important;
     border: 1.5px solid rgba(90, 70, 90, 0.14) !important;
@@ -472,7 +505,7 @@ body {
 
 .dt-dark thead th, .dt-dark thead td, table.dataTable thead th {
     background: linear-gradient(180deg, #f0c4d4 0%, #e8a8be 100%) !important;
-    color: #2d2636 !important;
+    color: #fff !important;
     border-color: rgba(194, 24, 91, 0.2) !important;
     font-weight: 700 !important;
     font-size: 0.78rem !important;
@@ -480,7 +513,14 @@ body {
     letter-spacing: 0.04em;
     padding: 0.7rem 0.85rem !important;
 }
-.dt-dark thead tr.filters th { background: #fff9fb !important; padding: 6px 8px !important; }
+.dt-dark thead tr.filters th,
+table.dataTable thead tr.filters th {
+    background: #fff9fb !important;
+    color: #3d3548 !important;
+    text-transform: none !important;
+    font-weight: 600 !important;
+    padding: 6px 8px !important;
+}
 .dt-dark tbody tr, table.dataTable tbody tr { background: #fff !important; color: #3d3548 !important; }
 .dt-dark.display tbody tr:nth-child(2n) td, table.dataTable.display tbody tr:nth-child(even) td { background: #fff9fb !important; }
 .dt-dark tbody tr:nth-child(2n+1) td, table.dataTable.display tbody tr:nth-child(odd) td { background: #fef8f6 !important; }
@@ -555,6 +595,7 @@ table.dataTable thead tr.filters th .select2-container--default .select2-selecti
 .dataTables_wrapper .dataTables_paginate .paginate_button.current {
     background: linear-gradient(135deg, #f4a4b8, #e8879f) !important;
     color: #fff !important;
+    border-radius: 50% !important;
 }
 .dataTables_wrapper .dt-buttons .dt-button {
     background: #fff !important;
@@ -829,7 +870,7 @@ table.dataTable.stripe tbody tr.even td {
 }
 table.dataTable.display tbody tr:nth-child(even) td,
 table.dataTable.stripe tbody tr.even td {
-    background-color: #fff9fb !important;
+    background-color: #fff5f7 !important;
 }
 table.dataTable.display tbody tr:hover td,
 table.dataTable tbody tr:hover td {
@@ -855,8 +896,15 @@ table.dataTable tbody tr:hover td {
 
 /* === Bloque final: pisa cualquier resto oscuro de DisenoPantallas / módulos === */
 .dt-dark tbody tr,
-.dt-dark tbody td,
-.dt-dark thead th {
+.dt-dark tbody td {
+    color: #3d3548 !important;
+}
+.dt-dark thead tr:first-child th,
+table.dataTable thead tr:first-child th {
+    color: #fff !important;
+}
+.dt-dark thead tr.filters th,
+table.dataTable thead tr.filters th {
     color: #3d3548 !important;
 }
 
@@ -884,6 +932,7 @@ table.dataTable tbody tr:hover td {
     color: #fff !important;
     border: 1px solid rgba(232, 135, 159, 0.4) !important;
     box-shadow: 0 2px 8px rgba(244, 164, 184, 0.25) !important;
+    border-radius: 50% !important;
 }
 
 .dataTables_wrapper .dataTables_paginate .paginate_button.disabled {

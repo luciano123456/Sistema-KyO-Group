@@ -8,6 +8,7 @@
     <link href="https://cdn.datatables.net/fixedheader/3.2.2/css/fixedHeader.dataTables.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <link href="~/css/Insumos.css" asp-append-version="true" rel="stylesheet" />
+    <link href="~/css/Stock.css" asp-append-version="true" rel="stylesheet" />
 }
 
 <div class="container page-99">
@@ -85,6 +86,7 @@
                                     <th>Sku</th>
                                     <th>Unidad Medida</th>
                                     <th>Categoria</th>
+                                    <th>Stock</th>
                                     <th>Proveedor Recomendado</th>
                                     <th>Costo Unitario</th>
                                     <th>Asociado</th>
@@ -295,6 +297,7 @@
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/stock-core.js" asp-append-version="true"></script>
     <script src="~/js/Insumos.js" asp-append-version="true"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/moment.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/locale/es.js"></script>

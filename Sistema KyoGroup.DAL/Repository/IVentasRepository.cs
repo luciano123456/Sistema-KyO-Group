@@ -6,7 +6,6 @@ namespace SistemaKyoGroup.DAL.Repository;
 
 public interface IVentasRepository
 {
-    Task EnsureSchemaAsync();
     Task EnsureTipoMaxiRestAsync();
     Task<int> ObtenerIdTipoMaxiRestAsync();
     Task<Importacion?> ObtenerPorLocalFechaAsync(int idLocal, DateTime fecha);

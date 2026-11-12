@@ -25,8 +25,9 @@ const columnConfig = [
     { index: 4, filterType: 'select', fetchDataFunc: listaUnidadesNegocioFilter }, // Unidad Negocio
     { index: 5, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },  // Unidad Medida
     { index: 6, filterType: 'select', fetchDataFunc: listaSubRecetasCategoriaFilter }, // CategorÍa
-    { index: 7, filterType: 'text' },                                   // Costo SubRecetas
-    { index: 8, filterType: 'text' },                                   // Costo Insumos
+    { index: 7, filterType: 'text' },                                   // Stock
+    { index: 8, filterType: 'text' },                                   // Costo SubRecetas
+    { index: 9, filterType: 'text' },                                   // Costo Insumos
 ];
 
 /* ================== FORMATOS / KPIs ================== */
@@ -240,6 +241,7 @@ async function configurarDataTable(data) {
                 { data: 'UnidadNegocio', title: 'Unidad Negocio' },
                 { data: 'UnidadMedida', title: 'Unidad Medida' },
                 { data: 'Categoria', title: 'Categoría' },
+                { data: 'Stock', title: 'Stock', render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'CostoSubRecetas', title: 'Costo SubRecetas' },
                 { data: 'CostoInsumos', title: 'Costo Insumos' },
                 {
@@ -266,7 +268,7 @@ async function configurarDataTable(data) {
             orderCellsTop: true,
             fixedHeader: false,
             columnDefs: [
-                { targets: [7, 8], render: function (d) { return fmtARS(d); } },
+                { targets: [8, 9], render: function (d) { return fmtARS(d); } },
             ],
 
             initComplete: async function () {

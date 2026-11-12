@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SistemaKyoGroup.Application.Models;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.Application.Extensions;
+using SistemaKyoGroup.Application.Helpers;
 using SistemaKyoGroup.BLL.Service;
 using SistemaKyoGroup.DAL;
 using SistemaKyoGroup.DAL.DataContext;
@@ -18,11 +20,13 @@ namespace SistemaKyoGroup.Application.Controllers
     {
         private readonly ISubRecetaService _SubRecetasService;
         private readonly SistemaKyoGroupContext _db;
+        private readonly IStockService _stock;
 
-        public SubRecetasController(ISubRecetaService SubRecetasService, SistemaKyoGroupContext db)
+        public SubRecetasController(ISubRecetaService SubRecetasService, SistemaKyoGroupContext db, IStockService stock)
         {
             _SubRecetasService = SubRecetasService;
             _db = db;
+            _stock = stock;
         }
 
         [AllowAnonymous]
@@ -40,7 +44,7 @@ namespace SistemaKyoGroup.Application.Controllers
 
                 var SubRecetas = await _SubRecetasService.ObtenerTodosUnidadNegocio(IdUnidadNegocio, (int)userId);
 
-                var lista = SubRecetas
+                var lista = await SubRecetas
                     .Select(c => new VMSubReceta
                     {
                         Id = c.Id,
@@ -49,9 +53,9 @@ namespace SistemaKyoGroup.Application.Controllers
                         IdUnidadMedida = c.IdUnidadMedida,
                         IdUnidadNegocio = c.IdUnidadNegocio,
                         Sku = c.Sku,
-                        Categoria = c.IdCategoriaNavigation.Nombre,
-                        UnidadMedida = c.IdUnidadMedidaNavigation.Nombre,
-                        UnidadNegocio = c.IdUnidadNegocioNavigation.Nombre,
+                        Categoria = c.IdCategoriaNavigation != null ? c.IdCategoriaNavigation.Nombre : null,
+                        UnidadMedida = c.IdUnidadMedidaNavigation != null ? c.IdUnidadMedidaNavigation.Nombre : null,
+                        UnidadNegocio = c.IdUnidadNegocioNavigation != null ? c.IdUnidadNegocioNavigation.Nombre : null,
                         Descripcion = c.Descripcion,
                         CostoSubRecetas = c.CostoSubRecetas,
                         CostoInsumos = c.CostoInsumos,
@@ -63,7 +67,15 @@ namespace SistemaKyoGroup.Application.Controllers
                         FechaModifica = c.FechaModifica,
                         UsuarioModifica = c.IdUsuarioModificaNavigation != null ? c.IdUsuarioModificaNavigation.Usuario : null
                     })
-                    .ToList();
+                    .ToListAsync();
+
+                var saldos = await _stock.SaldosMapa(StockTipoItem.SubReceta, lista.Select(x => x.Id));
+                StockListaHelper.Aplicar(lista, saldos, x => x.Id, (x, s) =>
+                {
+                    x.Stock = s.Stock;
+                    x.StockMinimo = s.Minimo;
+                    x.StockAlerta = s.Alerta;
+                });
 
                 return Ok(lista);
             }

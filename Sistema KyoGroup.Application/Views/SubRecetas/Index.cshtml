@@ -12,6 +12,7 @@
 
     <!-- Tus estilos -->
     <link href="~/css/ProveedoresInsumos.css" rel="stylesheet" />
+    <link href="~/css/Stock.css" asp-append-version="true" rel="stylesheet" />
 }
 
 <div class="container page-99">
@@ -97,6 +98,7 @@
                                     <th>Unidad Negocio</th>
                                     <th>Unidad Medida</th>
                                     <th>Categoría</th>
+                                    <th>Stock</th>
                                     <th>Costo SubRecetas</th>
                                     <th>Costo Insumos</th>
                                     <th>Creado</th>
@@ -169,5 +171,6 @@
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/stock-core.js" asp-append-version="true"></script>
     <script src="~/js/SubRecetas.js" asp-append-version="true" defer></script>
 }

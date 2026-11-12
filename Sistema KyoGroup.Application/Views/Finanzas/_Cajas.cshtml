@@ -50,11 +50,16 @@
                 <label for="cjTexto">Buscar</label>
                 <input type="text" id="cjTexto" class="form-control" placeholder="Concepto, nota…" autocomplete="off" />
             </div>
-            <label class="ts-check">
-                <input type="checkbox" id="cjIncluirAnulados" /> Ver anulados
-            </label>
-            <div class="ts-field">
-                <label>&nbsp;</label>
+            <div class="ts-field ts-field--check">
+                <span class="ts-field-spacer" aria-hidden="true">&nbsp;</span>
+                <label class="ts-chip-toggle" for="cjIncluirAnulados">
+                    <input type="checkbox" id="cjIncluirAnulados" />
+                    <span class="ts-chip-toggle__switch" aria-hidden="true"></span>
+                    <span>Ver anulados</span>
+                </label>
+            </div>
+            <div class="ts-field ts-field--action">
+                <span class="ts-field-spacer" aria-hidden="true">&nbsp;</span>
                 <button type="button" class="ts-btn ts-btn--primary" id="cjBtnBuscar"><i class="fa fa-search"></i>Buscar</button>
             </div>
         </div>

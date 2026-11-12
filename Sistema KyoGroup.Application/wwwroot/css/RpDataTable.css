@@ -8,9 +8,9 @@
     --rp-dt-bg: #ffffff;
     --rp-dt-border: rgba(90, 70, 90, 0.1);
     --rp-dt-head: #fce4ec;
-    --rp-dt-head-text: #3d3548;
+    --rp-dt-head-text: #fff;
     --rp-dt-row-a: #ffffff;
-    --rp-dt-row-b: #fff9fb;
+    --rp-dt-row-b: #fff5f7;
     --rp-dt-hover: #fce4ec;
     --rp-dt-selected: #f8d7e0;
     --rp-dt-selected-strong: #f4c4d0;
@@ -484,10 +484,22 @@ table.dt-dark th.rp-col-id {
     color: #7a7088 !important;
     border: 1px solid transparent !important;
     background: transparent !important;
-    border-radius: 8px !important;
+    border-radius: 50% !important;
     margin: 0 2px !important;
-    padding: 0.35rem 0.65rem !important;
+    padding: 0 !important;
+    min-width: 2rem !important;
+    height: 2rem !important;
+    line-height: 2rem !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
     font-size: 0.8rem !important;
+}
+.dataTables_wrapper .dataTables_paginate .paginate_button.previous,
+.dataTables_wrapper .dataTables_paginate .paginate_button.next {
+    border-radius: 999px !important;
+    padding: 0 0.7rem !important;
+    min-width: auto !important;
 }
 
 .dataTables_wrapper .dataTables_paginate .paginate_button:hover {

@@ -113,6 +113,7 @@
             [["/proveedores", "/proveedorescuentacorriente", "/proveedoresinsumos", "/compras", "/ordenescompras"], "Proveedores"],
             [["/recetas", "/subrecetas"], "Recetas"],
             [["/insumos"], "Insumos"],
+            [["/stock"], "Stock"],
             [["/ventas"], "Ventas"],
             [["/finanzas", "/tesoreria", "/cajas", "/gastos", "/cuentas"], "Finanzas"],
             [["/analisisdatos"], "AnalisisDatos"],

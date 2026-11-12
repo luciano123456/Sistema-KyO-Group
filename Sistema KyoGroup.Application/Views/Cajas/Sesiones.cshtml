@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="~/css/Tesoreria.css" asp-append-version="true" />
 }
 
-<div class="container-fluid ts-page">
+<div class="container-fluid page-99 ts-page">
 
     <!-- ══════════════════════════════ Hero ══════════════════════════════ -->
     <div class="ts-hero">
@@ -126,11 +126,10 @@
 <div class="modal fade ts-modal" id="mdlAbrirTurno" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark" style="background:linear-gradient(140deg,#8bc34a,#5f8f4a)"><i class="fa fa-play"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title">Abrir turno de caja</h5>
-                    <p class="ts-modal-sub">El saldo inicial queda asentado como apertura en el libro</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold">Abrir turno de caja</h5>
+                    <small class="text-muted-cc">El saldo inicial queda asentado como apertura en el libro</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -172,8 +171,8 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="ts-btn ts-btn--in" id="abrBtnConfirmar"><i class="fa fa-play"></i>Abrir turno</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="abrBtnConfirmar"><i class="fa fa-play"></i> Abrir turno</button>
             </div>
         </div>
     </div>
@@ -183,11 +182,10 @@
 <div class="modal fade ts-modal" id="mdlCerrarTurno" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark" style="background:linear-gradient(140deg,#c9a24a,#a8842e)"><i class="fa fa-lock"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="cerTitulo">Cerrar turno</h5>
-                    <p class="ts-modal-sub">Contá la caja y el sistema calcula la diferencia</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="cerTitulo">Cerrar turno</h5>
+                    <small class="text-muted-cc">Contá la caja y el sistema calcula la diferencia</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -249,8 +247,8 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="ts-btn ts-btn--primary" id="cerBtnConfirmar"><i class="fa fa-lock"></i>Cerrar turno</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="cerBtnConfirmar"><i class="fa fa-lock"></i> Cerrar turno</button>
             </div>
         </div>
     </div>
@@ -260,18 +258,17 @@
 <div class="modal fade ts-modal" id="mdlDetalleTurno" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark"><i class="fa fa-file-text-o"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="detTitulo">Detalle del turno</h5>
-                    <p class="ts-modal-sub" id="detSub">—</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="detTitulo">Detalle del turno</h5>
+                    <small class="text-muted-cc" id="detSub">—</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body" id="detCuerpo"></div>
             <div class="modal-footer">
-                <a href="#" class="ts-btn ts-btn--ghost" id="detLinkMovimientos"><i class="fa fa-list"></i>Ver movimientos</a>
-                <button type="button" class="ts-btn ts-btn--primary" data-bs-dismiss="modal">Cerrar</button>
+                <a href="#" class="btn btn-secondary" id="detLinkMovimientos"><i class="fa fa-list"></i> Ver movimientos</a>
+                <button type="button" class="btn btn-new" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>

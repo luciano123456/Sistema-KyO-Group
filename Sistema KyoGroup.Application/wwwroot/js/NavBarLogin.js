@@ -47,7 +47,7 @@ function guardarPrefVistaListados(pref) {
     if (window.RpGridView) {
         RpGridView.setPref(val);
     } else {
-        $('.cg-page, .cl-page, .page-99, .ld-index')
+        $('body, .cg-page, .cl-page, .page-99, .ld-index, .ts-page, .stk-page, .fg-section, .container-fluid')
             .removeClass('rp-view-mode-auto rp-view-mode-table rp-view-mode-cards cg-mode-auto cg-mode-table cg-mode-cards')
             .addClass(`rp-view-mode-${val} cg-mode-${val}`);
         $(document).trigger('rpGridViewChanged', [val]);
@@ -171,6 +171,7 @@ function initNavbarActiveState() {
         recetas: '#seccionRecetas',
         subrecetas: '#seccionRecetas',
         insumos: '#seccionInsumos',
+        stock: '#seccionStock',
         ventas: '#seccionVentas',
         tesoreria: '#seccionFinanzas',
         finanzas: '#seccionFinanzas',

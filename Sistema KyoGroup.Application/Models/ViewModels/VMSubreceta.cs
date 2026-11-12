@@ -1,4 +1,5 @@
 ﻿using SistemaKyoGroup.Models;
+using System.Text.Json.Serialization;
 
 namespace SistemaKyoGroup.Application.Models.ViewModels
 {
@@ -41,31 +42,42 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
         public string? UsuarioRegistra { get; set; }
         public string? UsuarioModifica { get; set; }
 
+        [JsonIgnore]
         public virtual SubRecetasCategoria IdCategoriaNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual UnidadesMedida IdUnidadMedidaNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual UnidadesNegocio IdUnidadNegocioNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual User? IdUsuarioModificaNavigation { get; set; }
 
+        [JsonIgnore]
         public virtual User IdUsuarioRegistraNavigation { get; set; } = null!;
 
-        public virtual ICollection<RecetasSubReceta> RecetasSubReceta { get; set; } = new List<RecetasSubReceta>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<RecetasSubReceta>? RecetasSubReceta { get; set; }
 
-        public virtual ICollection<SubRecetasInsumo> SubRecetasInsumos { get; set; } = new List<SubRecetasInsumo>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<SubRecetasInsumo>? SubRecetasInsumos { get; set; }
 
-        public virtual ICollection<SubRecetasSubReceta> SubRecetasSubRecetaIdSubRecetaHijaNavigations { get; set; } = new List<SubRecetasSubReceta>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<SubRecetasSubReceta>? SubRecetasSubRecetaIdSubRecetaHijaNavigations { get; set; }
 
-        public virtual ICollection<SubRecetasSubReceta> SubRecetasSubRecetaIdSubRecetaPadreNavigations { get; set; } = new List<SubRecetasSubReceta>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<SubRecetasSubReceta>? SubRecetasSubRecetaIdSubRecetaPadreNavigations { get; set; }
 
-        public virtual ICollection<SubRecetasUnidadesNegocio> SubRecetasUnidadesNegocios { get; set; } = new List<SubRecetasUnidadesNegocio>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<SubRecetasUnidadesNegocio>? SubRecetasUnidadesNegocios { get; set; }
 
         public string Categoria { get; set; }
             public string UnidadMedida { get; set; }
             public string UnidadNegocio { get; set; }
 
-           
-
+        public decimal Stock { get; set; }
+        public decimal StockMinimo { get; set; }
+        public string StockAlerta { get; set; } = "sin";
     }
 }

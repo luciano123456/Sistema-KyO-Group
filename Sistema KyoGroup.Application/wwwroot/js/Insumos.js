@@ -15,6 +15,7 @@ const columnConfig = [
     { index: 7, filterType: 'text' },
     { index: 8, filterType: 'text' },
     { index: 9, filterType: 'text' },
+    { index: 10, filterType: 'text' },
 ];
 
 let unidadesNegocioSeleccionados = [];
@@ -420,6 +421,7 @@ async function initInsumosGrid() {
                 { data: 'Sku' },
                 { data: 'UnidadMedida' },
                 { data: 'Categoria' },
+                { data: 'Stock', title: 'Stock', render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'ProveedorDestacado' },
                 { data: 'CostoUnitario' },
                 {
@@ -479,7 +481,7 @@ async function initInsumosGrid() {
                     render: function (data) {
                         return formatNumber(data);
                     },
-                    targets: [8]
+                    targets: [9]
                 }
             ],
 

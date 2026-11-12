@@ -95,9 +95,6 @@ public class VentasController : Controller
             if (request?.Archivos == null || request.Archivos.Count == 0)
                 return JsonConfirm(false, "Sin archivos para confirmar.", 400);
 
-            // Asegura columnas / tabla Rubros antes de insertar
-            await _service.EnsureSchemaAsync();
-
             var batch = await _service.ConfirmarImportacionAsync(
                 request.Archivos,
                 uid,

@@ -258,6 +258,8 @@ namespace SistemaKyoGroup.DAL.Repository
                     if (nUn > 0) _dbcontext.InsumosUnidadesNegocios.RemoveRange(await _dbcontext.InsumosUnidadesNegocios.Where(x => x.IdInsumo == id).ToListAsync());
                 }
 
+                await StockItemDeleteHelper.QuitarItemAsync(_dbcontext, StockTipoItem.Insumo, id);
+
                 var uid = model.IdUsuarioModifica ?? model.IdUsuarioRegistra ?? 0;
                 var desc = model.Descripcion;
                 _dbcontext.Insumos.Remove(model);
@@ -410,7 +412,7 @@ namespace SistemaKyoGroup.DAL.Repository
             return (total, sinProveedor);
         }
 
-        public async Task<GridResult<Insumo>> ListarPaginado(int idUnidadNegocio, GridQuery q)
+        public async Task<GridResult<InsumoListaItem>> ListarPaginado(int idUnidadNegocio, GridQuery q)
         {
             var baseQuery = _dbcontext.Insumos.AsNoTracking()
                 .Where(c => c.InsumosUnidadesNegocios.Any(un => un.IdUnidadNegocio == idUnidadNegocio || idUnidadNegocio == -1));
@@ -420,22 +422,53 @@ namespace SistemaKyoGroup.DAL.Repository
             var filtered = await filteredQuery.CountAsync();
             filteredQuery = ApplyInsumoSort(filteredQuery, q.OrderColumn, q.OrderDesc);
 
-            var items = await filteredQuery
-                .AsSplitQuery()
-                .Include(x => x.InsumosProveedores)
-                    .ThenInclude(p => p.IdListaProveedorNavigation)
-                        .ThenInclude(lp => lp.IdProveedorNavigation)
-                .Include(x => x.InsumosUnidadesNegocios)
-                    .ThenInclude(x => x.IdUnidadNegocioNavigation)
-                .Include(x => x.IdCategoriaNavigation)
-                .Include(x => x.IdUnidadMedidaNavigation)
-                .Include(p => p.IdUsuarioRegistraNavigation)
-                .Include(p => p.IdUsuarioModificaNavigation)
-                .Skip(q.Skip)
-                .Take(q.Take)
+            var pageIds = await filteredQuery.Skip(q.Skip).Take(q.Take).Select(i => i.Id).ToListAsync();
+            if (pageIds.Count == 0)
+                return new GridResult<InsumoListaItem> { Total = total, Filtered = filtered };
+
+            var raw = await _dbcontext.Insumos.AsNoTracking()
+                .Where(x => pageIds.Contains(x.Id))
+                .Select(x => new InsumoListaItem
+                {
+                    Id = x.Id,
+                    Descripcion = x.Descripcion,
+                    Sku = x.Sku,
+                    IdCategoria = x.IdCategoria,
+                    IdUnidadMedida = x.IdUnidadMedida,
+                    FechaActualizacion = x.FechaActualizacion,
+                    Categoria = x.IdCategoriaNavigation != null ? x.IdCategoriaNavigation.Nombre : "",
+                    UnidadMedida = x.IdUnidadMedidaNavigation != null ? x.IdUnidadMedidaNavigation.Nombre : "",
+                    UnidadesNegocio = x.InsumosUnidadesNegocios
+                        .Select(u => u.IdUnidadNegocioNavigation != null ? u.IdUnidadNegocioNavigation.Nombre ?? "" : "")
+                        .ToList(),
+                    CantidadProveedores = x.InsumosProveedores.Count(),
+                    ProveedorDestacado = x.InsumosProveedores
+                        .Where(p => p.IdListaProveedorNavigation != null && p.IdListaProveedorNavigation.IdProveedorNavigation != null)
+                        .OrderBy(p => p.IdListaProveedorNavigation!.CostoUnitario)
+                        .Select(p => p.IdListaProveedorNavigation!.IdProveedorNavigation!.Nombre ?? "")
+                        .FirstOrDefault() ?? "",
+                    CostoUnitario = x.InsumosProveedores
+                        .Where(p => p.IdListaProveedorNavigation != null && p.IdListaProveedorNavigation.IdProveedorNavigation != null)
+                        .OrderBy(p => p.IdListaProveedorNavigation!.CostoUnitario)
+                        .Select(p => p.IdListaProveedorNavigation!.CostoUnitario)
+                        .FirstOrDefault(),
+                    IdProveedorLista = x.InsumosProveedores
+                        .Where(p => p.IdListaProveedorNavigation != null && p.IdListaProveedorNavigation.IdProveedorNavigation != null)
+                        .OrderBy(p => p.IdListaProveedorNavigation!.CostoUnitario)
+                        .Select(p => p.IdListaProveedorNavigation!.Id)
+                        .FirstOrDefault(),
+                    IdUsuarioRegistra = x.IdUsuarioRegistra ?? 0,
+                    FechaRegistra = x.FechaRegistra ?? default,
+                    IdUsuarioModifica = x.IdUsuarioModifica,
+                    FechaModifica = x.FechaModifica,
+                    UsuarioRegistra = x.IdUsuarioRegistraNavigation != null ? x.IdUsuarioRegistraNavigation.Usuario : null,
+                    UsuarioModifica = x.IdUsuarioModificaNavigation != null ? x.IdUsuarioModificaNavigation.Usuario : null
+                })
                 .ToListAsync();
 
-            return new GridResult<Insumo> { Total = total, Filtered = filtered, Items = items };
+            var byId = raw.ToDictionary(x => x.Id);
+            var items = pageIds.Where(id => byId.ContainsKey(id)).Select(id => byId[id]).ToList();
+            return new GridResult<InsumoListaItem> { Total = total, Filtered = filtered, Items = items };
         }
 
         private static IQueryable<Insumo> ApplyInsumoFilters(IQueryable<Insumo> query, GridQuery q)

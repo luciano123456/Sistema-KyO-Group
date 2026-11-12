@@ -17,10 +17,12 @@ namespace SistemaKyoGroup.Application.Controllers
     public class InsumosController : Controller
     {
         private readonly IInsumoService _InsumosService;
+        private readonly IStockService _stock;
 
-        public InsumosController(IInsumoService InsumosService)
+        public InsumosController(IInsumoService InsumosService, IStockService stock)
         {
             _InsumosService = InsumosService;
+            _stock = stock;
         }
 
         [AllowAnonymous]
@@ -96,7 +98,36 @@ namespace SistemaKyoGroup.Application.Controllers
                 var draw = DataTablesRequestHelper.GetDraw(Request);
                 var grid = DataTablesRequestHelper.Parse(Request);
                 var result = await _InsumosService.ListarPaginado(IdUnidadNegocio, grid);
-                var data = result.Items.Select(c => InsumoVmMapper.ToViewModel(c)).ToList();
+                var data = result.Items.Select(c => new VMInsumo
+                {
+                    Id = c.Id,
+                    Descripcion = c.Descripcion,
+                    Sku = c.Sku,
+                    IdCategoria = c.IdCategoria,
+                    IdUnidadMedida = c.IdUnidadMedida,
+                    FechaActualizacion = c.FechaActualizacion,
+                    Categoria = c.Categoria,
+                    UnidadMedida = c.UnidadMedida,
+                    UnidadesNegocio = c.UnidadesNegocio,
+                    ProveedorDestacado = c.ProveedorDestacado,
+                    CostoUnitario = c.CostoUnitario,
+                    PrecioLista = c.CostoUnitario,
+                    CantidadProveedores = c.CantidadProveedores,
+                    IdProveedorLista = c.IdProveedorLista,
+                    IdUsuarioRegistra = c.IdUsuarioRegistra,
+                    FechaRegistra = c.FechaRegistra,
+                    IdUsuarioModifica = c.IdUsuarioModifica,
+                    FechaModifica = c.FechaModifica,
+                    UsuarioRegistra = c.UsuarioRegistra,
+                    UsuarioModifica = c.UsuarioModifica
+                }).ToList();
+                var saldos = await _stock.SaldosMapa(StockTipoItem.Insumo, data.Select(x => x.Id));
+                StockListaHelper.Aplicar(data, saldos, x => x.Id, (x, s) =>
+                {
+                    x.Stock = s.Stock;
+                    x.StockMinimo = s.Minimo;
+                    x.StockAlerta = s.Alerta;
+                });
                 return Ok(new
                 {
                     draw,

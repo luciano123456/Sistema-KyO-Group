@@ -397,6 +397,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 if (insumos.Count > 0) _dbcontext.RecetasInsumos.RemoveRange(insumos);
                 if (uns.Count > 0) _dbcontext.RecetasUnidadesNegocios.RemoveRange(uns);
 
+                await StockItemDeleteHelper.QuitarItemAsync(_dbcontext, StockTipoItem.Receta, id);
+
                 var cab = await _dbcontext.Recetas.FirstOrDefaultAsync(c => c.Id == id);
                 if (cab == null)
                     return DeleteResult.NotFound("la Receta");
@@ -467,11 +469,6 @@ namespace SistemaKyoGroup.DAL.Repository
             {
                 var baseQuery = _dbcontext.Recetas
                     .AsNoTracking()
-                    .Include(r => r.IdCategoriaNavigation)
-                    .Include(r => r.IdUnidadMedidaNavigation)
-                    .Include(r => r.IdUnidadNegocioNavigation)
-                    .Include(r => r.IdUsuarioRegistraNavigation)
-                    .Include(r => r.IdUsuarioModificaNavigation)
                     .Where(r => r.IdUnidadNegocio > 0);
 
                 if (idUnidadNegocio != -1)
@@ -485,14 +482,14 @@ namespace SistemaKyoGroup.DAL.Repository
                     .ToListAsync();
 
                 if (idsPermitidos == null || idsPermitidos.Count == 0)
-                    return Enumerable.Empty<Receta>().AsQueryable();
+                    return _dbcontext.Recetas.AsNoTracking().Where(r => false);
 
                 var filtrado = baseQuery.Where(r => idsPermitidos.Contains(r.IdUnidadNegocio));
                 return await Task.FromResult(filtrado);
             }
             catch
             {
-                return Enumerable.Empty<Receta>().AsQueryable();
+                return _dbcontext.Recetas.AsNoTracking().Where(r => false);
             }
         }
 

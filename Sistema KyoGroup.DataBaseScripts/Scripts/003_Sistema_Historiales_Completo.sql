@@ -19,7 +19,8 @@ INSERT INTO @tables (Nombre) VALUES
     (N'Roles_Historial'),
     (N'EstadosUsuarios_Historial'),
     (N'OrdenesComprasEstados_Historial'),
-    (N'Cuentas_Historial');
+    (N'Cuentas_Historial'),
+    (N'Importaciones_Historial');
 
 DECLARE @name SYSNAME, @sql NVARCHAR(MAX);
 DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT Nombre FROM @tables;

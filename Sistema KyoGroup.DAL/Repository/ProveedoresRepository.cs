@@ -108,6 +108,8 @@ public class ProveedoresRepository : IProveedoresRepository<Proveedor>
             var nCc = await _dbcontext.ProveedoresCuentaCorrientes.CountAsync(x => x.IdProveedor == id);
             var nPagos = await _dbcontext.ProveedoresPagos.CountAsync(x => x.IdProveedor == id);
             var nVinc = await _dbcontext.InsumosProveedores.CountAsync(x => x.IdProveedor == id);
+            var nGastos = await _dbcontext.Gastos.CountAsync(x => x.IdProveedor == id);
+            var nHistLista = await _dbcontext.ProveedoresInsumosListaHistoriales.CountAsync(x => x.IdProveedor == id);
 
             var deps = new List<DeleteDependencia>();
             if (ocIds.Count > 0)
@@ -122,6 +124,10 @@ public class ProveedoresRepository : IProveedoresRepository<Proveedor>
                 deps.Add(new DeleteDependencia { Entidad = "Pagos", Cantidad = nPagos, Detalle = "Pagos registrados al proveedor", Cascadeable = true });
             if (nVinc > 0)
                 deps.Add(new DeleteDependencia { Entidad = "Vínculos de insumos", Cantidad = nVinc, Detalle = "Asignaciones insumo↔proveedor", Cascadeable = true });
+            if (nGastos > 0)
+                deps.Add(new DeleteDependencia { Entidad = "Gastos", Cantidad = nGastos, Detalle = "Se desvincula el proveedor (el gasto y su caja se conservan)", Cascadeable = true });
+            if (nHistLista > 0)
+                deps.Add(new DeleteDependencia { Entidad = "Historial de listas", Cantidad = nHistLista, Detalle = "Historial de precios de lista", Cascadeable = true });
 
             if (!cascade && deps.Count > 0)
             {
@@ -133,23 +139,52 @@ public class ProveedoresRepository : IProveedoresRepository<Proveedor>
 
             if (cascade)
             {
-                // Pagos
                 var pagos = await _dbcontext.ProveedoresPagos.Where(x => x.IdProveedor == id).ToListAsync();
-                if (pagos.Count > 0) _dbcontext.ProveedoresPagos.RemoveRange(pagos);
+                if (pagos.Count > 0)
+                {
+                    var pagoIds = pagos.Select(p => p.Id).ToList();
+                    var cheques = await _dbcontext.ChequesEmitidos
+                        .Where(c => c.IdPago != null && pagoIds.Contains(c.IdPago.Value))
+                        .ToListAsync();
+                    foreach (var ch in cheques)
+                        ch.IdPago = null;
 
-                // CC
+                    var asientos = await _dbcontext.Cajas
+                        .Where(c => c.TipoMov == CajaTipoMov.PagoProveedor
+                            && c.IdMov != null
+                            && pagoIds.Contains(c.IdMov.Value)
+                            && !c.Anulado)
+                        .ToListAsync();
+                    foreach (var a in asientos)
+                    {
+                        a.Anulado = true;
+                        a.MotivoAnula = "Proveedor eliminado";
+                        a.FechaAnula = DateTime.Now;
+                    }
+
+                    _dbcontext.ProveedoresPagos.RemoveRange(pagos);
+                }
+
                 var cc = await _dbcontext.ProveedoresCuentaCorrientes.Where(x => x.IdProveedor == id).ToListAsync();
                 if (cc.Count > 0) _dbcontext.ProveedoresCuentaCorrientes.RemoveRange(cc);
+
+                var gastos = await _dbcontext.Gastos.Where(x => x.IdProveedor == id).ToListAsync();
+                foreach (var g in gastos)
+                    g.IdProveedor = null;
+
+                var histLista = await _dbcontext.ProveedoresInsumosListaHistoriales
+                    .Where(x => x.IdProveedor == id).ToListAsync();
+                if (histLista.Count > 0)
+                    _dbcontext.ProveedoresInsumosListaHistoriales.RemoveRange(histLista);
+
                 await _dbcontext.SaveChangesAsync();
 
-                // Compras (vía repo completo)
                 foreach (var idCompra in compraIds)
                 {
                     var (okC, msgC) = await _compraRepo.Eliminar(idCompra);
                     if (!okC) return DeleteResult.Error(msgC ?? $"No se pudo eliminar la compra #{idCompra}.");
                 }
 
-                // Releer OCs (algunas pudieron quedar tras borrar compras)
                 ocIds = await _dbcontext.OrdenesCompras.AsNoTracking()
                     .Where(x => x.IdProveedor == id).Select(x => x.Id).ToListAsync();
                 foreach (var idOc in ocIds)
@@ -158,11 +193,10 @@ public class ProveedoresRepository : IProveedoresRepository<Proveedor>
                     if (!rOc.Ok) return DeleteResult.Error(rOc.Mensaje ?? $"No se pudo eliminar la OC #{idOc}.");
                 }
 
-                // Vínculos e insumos-lista
                 var vinc = await _dbcontext.InsumosProveedores.Where(x => x.IdProveedor == id).ToListAsync();
                 if (vinc.Count > 0) _dbcontext.InsumosProveedores.RemoveRange(vinc);
 
-                    var listas = await _dbcontext.ProveedoresInsumosListas.Where(x => x.IdProveedor == id).ToListAsync();
+                var listas = await _dbcontext.ProveedoresInsumosListas.Where(x => x.IdProveedor == id).ToListAsync();
                 if (listas.Count > 0)
                 {
                     var listaIds = listas.Select(l => l.Id).ToList();

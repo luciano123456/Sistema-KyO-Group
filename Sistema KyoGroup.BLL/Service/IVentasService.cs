@@ -5,7 +5,6 @@ namespace SistemaKyoGroup.BLL.Service;
 
 public interface IVentasService
 {
-    Task EnsureSchemaAsync();
     Task<VentaConfirmBatchResultDto> ConfirmarImportacionAsync(IEnumerable<VentaConfirmArchivoDto> archivos, int idUsuario, bool reemplazarSiExiste, bool crearRubrosFaltantes);
     Task<GridResult<VentaImportacionListItem>> ListarPaginado(GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio);
     Task<VentaKpiIndexDto> ObtenerKpisIndex(DateTime? desde, DateTime? hasta);

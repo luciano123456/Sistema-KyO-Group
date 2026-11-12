@@ -112,6 +112,10 @@ public partial class SistemaKyoGroupContext : DbContext
 
     public virtual DbSet<InventarioTransferenciasMotivo> InventarioTransferenciasMotivos { get; set; }
 
+    public virtual DbSet<StockSaldo> StockSaldos { get; set; }
+
+    public virtual DbSet<StockMovimiento> StockMovimientos { get; set; }
+
     public virtual DbSet<InvetarioTransferenciasDetalle> InvetarioTransferenciasDetalles { get; set; }
 
     public virtual DbSet<Local> Locales { get; set; }
@@ -1692,6 +1696,29 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.HasOne(d => d.IdUsuarioNavigation).WithMany(p => p.UsuariosUnidadesNegocios)
                 .HasForeignKey(d => d.IdUsuario)
                 .HasConstraintName("FK_Usuarios_UnidadesNegocio_Usuarios");
+        });
+
+        modelBuilder.Entity<StockSaldo>(entity =>
+        {
+            entity.ToTable("StockSaldos");
+            entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.StockActual).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.StockMinimo).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.FechaActualiza).HasColumnType("datetime");
+            entity.HasIndex(e => new { e.TipoItem, e.IdItem, e.IdLocal }).IsUnique().HasDatabaseName("UQ_StockSaldos_ItemLocal");
+        });
+
+        modelBuilder.Entity<StockMovimiento>(entity =>
+        {
+            entity.ToTable("StockMovimientos");
+            entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.TipoMov).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Origen).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Concepto).HasMaxLength(250).IsUnicode(false);
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.StockResultante).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.Fecha).HasColumnType("datetime");
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
         });
 
         OnModelCreatingPartial(modelBuilder);

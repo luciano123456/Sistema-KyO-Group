@@ -42,7 +42,15 @@ window.TS = (function () {
         const p = new URLSearchParams();
         Object.entries(obj || {}).forEach(([k, v]) => {
             if (v === null || v === undefined || v === '' || v === false) return;
-            p.set(k, v === true ? 'true' : v);
+            if (v instanceof Date) {
+                if (isNaN(v.getTime()) || v.getFullYear() < 1900) return;
+                const iso = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+                p.set(k, iso);
+                return;
+            }
+            const s = v === true ? 'true' : String(v);
+            if (!s || s === 'Invalid Date' || /^0001-01-01/.test(s)) return;
+            p.set(k, s);
         });
         return p.toString();
     }

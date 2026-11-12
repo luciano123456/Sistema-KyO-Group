@@ -1,11 +1,10 @@
 <div class="modal fade ts-modal" id="mdlMovimiento" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark"><i class="fa fa-pencil"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="mdlMovimientoTitulo">Nuevo movimiento</h5>
-                    <p class="ts-modal-sub">Se registra en caja y actualiza el saldo al instante</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="mdlMovimientoTitulo">Nuevo movimiento</h5>
+                    <small class="text-muted-cc">Se registra en caja y actualiza el saldo al instante</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -74,9 +73,9 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="ts-btn ts-btn--primary" id="movBtnGuardar">
-                    <i class="fa fa-check"></i>Guardar movimiento
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="movBtnGuardar">
+                    <i class="fa fa-check"></i> Guardar movimiento
                 </button>
             </div>
         </div>
@@ -86,11 +85,10 @@
 <div class="modal fade ts-modal" id="mdlTransferencia" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark"><i class="fa fa-exchange"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title">Transferencia entre cuentas</h5>
-                    <p class="ts-modal-sub">Genera el egreso en el origen y el ingreso en el destino</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold">Transferencia entre cuentas</h5>
+                    <small class="text-muted-cc">Genera el egreso en el origen y el ingreso en el destino</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -150,9 +148,9 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="ts-btn ts-btn--primary" id="trfBtnGuardar">
-                    <i class="fa fa-check"></i>Transferir
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="trfBtnGuardar">
+                    <i class="fa fa-check"></i> Transferir
                 </button>
             </div>
         </div>
@@ -162,11 +160,10 @@
 <div class="modal fade ts-modal" id="mdlAnular" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark" style="background:linear-gradient(140deg,#e0685f,#b02020)"><i class="fa fa-ban"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="anlTitulo">Anular movimiento</h5>
-                    <p class="ts-modal-sub">El asiento queda en el historial, pero deja de sumar al saldo</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="anlTitulo">Anular movimiento</h5>
+                    <small class="text-muted-cc">El asiento queda en el historial, pero deja de sumar al saldo</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -178,8 +175,8 @@
                 <textarea id="anlMotivo" class="form-control" rows="3" maxlength="300" placeholder="¿Por qué se anula?"></textarea>
             </div>
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Volver</button>
-                <button type="button" class="ts-btn ts-btn--out" id="anlBtnConfirmar"><i class="fa fa-ban"></i>Anular</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-outline-danger" id="anlBtnConfirmar"><i class="fa fa-ban"></i> Anular</button>
             </div>
         </div>
     </div>

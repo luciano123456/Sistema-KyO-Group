@@ -12,38 +12,6 @@ public static class ProveedoresInsumosHistorialHelper
     public const string OrigenSistema = "Sistema";
     public const string OrigenCompra = "Compra";
 
-    public static async Task EnsureTableAsync(SistemaKyoGroupContext db)
-    {
-        await db.Database.ExecuteSqlRawAsync(@"
-IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = 'Proveedores_Insumos_Listas_Historial')
-BEGIN
-    CREATE TABLE Proveedores_Insumos_Listas_Historial (
-        Id INT IDENTITY(1,1) PRIMARY KEY,
-        IdLista INT NOT NULL,
-        IdProveedor INT NOT NULL,
-        Accion VARCHAR(20) NOT NULL,
-        Origen VARCHAR(20) NOT NULL CONSTRAINT DF_PILH_Origen DEFAULT 'Manual',
-        Resumen NVARCHAR(500) NOT NULL,
-        Detalle NVARCHAR(MAX) NULL,
-        CostoAnterior DECIMAL(18,4) NULL,
-        CostoNuevo DECIMAL(18,4) NULL,
-        CostoUnitarioAnterior DECIMAL(18,4) NULL,
-        CostoUnitarioNuevo DECIMAL(18,4) NULL,
-        CantidadAnterior DECIMAL(18,4) NULL,
-        CantidadNueva DECIMAL(18,4) NULL,
-        PorcDescAnterior DECIMAL(18,4) NULL,
-        PorcDescNuevo DECIMAL(18,4) NULL,
-        IdUsuario INT NOT NULL,
-        UsuarioNombre NVARCHAR(150) NULL,
-        Fecha DATETIME NOT NULL CONSTRAINT DF_PILH_Fecha DEFAULT GETDATE()
-    );
-    CREATE INDEX IX_PILH_Lista_Fecha
-        ON Proveedores_Insumos_Listas_Historial (IdLista, Fecha DESC);
-    CREATE INDEX IX_PILH_Proveedor_Fecha
-        ON Proveedores_Insumos_Listas_Historial (IdProveedor, Fecha DESC);
-END");
-    }
-
     public static void AgregarCreacion(
         SistemaKyoGroupContext db,
         ProveedoresInsumosLista lista,

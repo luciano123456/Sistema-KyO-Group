@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using SistemaKyoGroup.Application.Configuration;
 using SistemaKyoGroup.BLL.Service;
 using SistemaKyoGroup.DAL;
+using SistemaKyoGroup.DAL.Contracts;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.DAL.Repository;
 using SistemaKyoGroup.Models;
@@ -118,7 +119,7 @@ builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.IProveedoresCuentaCorri
     (SistemaKyoGroup.DAL.Contracts.IProveedoresCuentaCorrienteCompraSync)sp.GetRequiredService<IProveedoresCuentaCorrienteService>());
 
 builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.ICostoPropagacionService, CostoPropagacionService>();
-builder.Services.AddScoped<ICostoPropagacionService, CostoPropagacionService>();
+builder.Services.AddScoped<SistemaKyoGroup.BLL.Service.ICostoPropagacionService, CostoPropagacionService>();
 builder.Services.AddScoped<IAnalisisDatosRepository, AnalisisDatosRepository>();
 builder.Services.AddScoped<IAnalisisDatosService, AnalisisDatosService>();
 builder.Services.AddScoped<IVentasRepository, VentasRepository>();
@@ -140,6 +141,9 @@ builder.Services.AddScoped<ICuentasTiposRepository, CuentasTiposRepository>();
 builder.Services.AddScoped<ICuentasTiposService, CuentasTiposService>();
 builder.Services.AddScoped<IUsuariosConexionesRepository, UsuariosConexionesRepository>();
 builder.Services.AddScoped<IUsuariosConexionesService, UsuariosConexionesService>();
+builder.Services.AddScoped<IStockRepository, StockRepository>();
+builder.Services.AddScoped<IStockService, StockService>();
+builder.Services.AddScoped<IStockInventarioSync>(sp => (IStockInventarioSync)sp.GetRequiredService<IStockService>());
 
 var sessionSettings = new SessionSettings();
 builder.Configuration.GetSection("SessionSettings").Bind(sessionSettings);
@@ -232,24 +236,6 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseAuthorization();
-
-// Asegura tablas de historial y columnas de Ventas (cada bloque aislado)
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<SistemaKyoGroupContext>();
-    try { await RecetaHistorialHelper.EnsureTableAsync(db); }
-    catch (Exception ex) { Console.WriteLine("RecetaHistorialHelper: " + ex.Message); }
-    try { await ProveedoresInsumosHistorialHelper.EnsureTableAsync(db); }
-    catch (Exception ex) { Console.WriteLine("ProveedoresInsumosHistorialHelper: " + ex.Message); }
-    try { await EntidadHistorialHelper.EnsureAllTablesAsync(db); }
-    catch (Exception ex) { Console.WriteLine("EntidadHistorialHelper: " + ex.Message); }
-    try { await VentasSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("VentasSchemaHelper: " + ex.Message); }
-    try { await UsuariosPresenciaSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("UsuariosPresenciaSchemaHelper: " + ex.Message); }
-    try { await TesoreriaSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("TesoreriaSchemaHelper: " + ex.Message); }
-}
 
 app.MapControllerRoute(
     name: "default",

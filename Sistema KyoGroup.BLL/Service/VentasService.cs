@@ -31,15 +31,12 @@ public class VentasService : IVentasService
 
 
 
-    public Task EnsureSchemaAsync() => _repo.EnsureSchemaAsync();
-
     public async Task<VentaConfirmBatchResultDto> ConfirmarImportacionAsync(
         IEnumerable<VentaConfirmArchivoDto> archivos,
         int idUsuario,
         bool reemplazarSiExiste,
         bool crearRubrosFaltantes)
     {
-        await _repo.EnsureSchemaAsync();
         var list = archivos?.Where(a => a != null).ToList() ?? new List<VentaConfirmArchivoDto>();
         if (list.Count == 0)
             return new VentaConfirmBatchResultDto { Ok = false, Mensaje = "Sin archivos para confirmar." };

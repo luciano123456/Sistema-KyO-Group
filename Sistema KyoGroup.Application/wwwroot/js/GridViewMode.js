@@ -11,10 +11,12 @@
     const LEGACY_KEY = "cgViewPref";
     const BREAKPOINT = 992;
     const VALID_PREFS = ["auto", "table", "cards"];
+    const PAGE_ROOTS = ".cg-page, .cl-page, .page-99, .ld-index, .ts-page, .stk-page, .fg-section, .vt-page, .ax-dashboard, [class*='-page']";
 
     const schemas = {};
     const grids = {};
     let resizeTimer;
+    let idSeq = 0;
 
     function normalizePref(pref) {
         return VALID_PREFS.includes(pref) ? pref : "auto";
@@ -56,9 +58,9 @@
     }
 
     function findPageRoot($el) {
-        const $page = $el.closest(".cg-page, .cl-page, .page-99, [class*='-page']");
+        const $page = $el.closest(PAGE_ROOTS);
         if ($page.length) return $page.first();
-        return $el.closest(".container-fluid, main, body");
+        return $el.closest(".container-fluid, .container, main, body");
     }
 
     function syncSwitchUi(pref) {
@@ -77,15 +79,13 @@
         if (!$root?.length) return;
         const mode = normalizePref(pref ?? getPref());
         $root.removeClass("rp-view-mode-auto rp-view-mode-table rp-view-mode-cards cg-mode-auto cg-mode-table cg-mode-cards");
-        $root.addClass(`rp-view-mode-${mode}`);
-        if ($root.hasClass("cg-page")) {
-            $root.addClass(`cg-mode-${mode}`);
-        }
+        $root.addClass(`rp-view-mode-${mode} cg-mode-${mode}`);
     }
 
     function applyGlobalMode(pref) {
         const mode = normalizePref(pref ?? getPref());
-        $(".cg-page, .cl-page, .page-99, .ld-index, .container.page-99").each(function () {
+        applyModeToRoot($(document.body), mode);
+        $(PAGE_ROOTS).each(function () {
             applyModeToRoot($(this), mode);
         });
 
@@ -112,13 +112,23 @@
     }
 
     function deriveGridKey(tableId) {
-        return tableId
-            .replace(/^grd_/i, "")
+        return String(tableId || "")
+            .replace(/^grd[_-]?/i, "")
             .replace(/Cg$/i, "")
             .replace(/([A-Z])/g, "_$1")
             .toLowerCase()
             .replace(/^_/, "")
-            .replace(/_/g, "");
+            .replace(/_/g, "") || "grid";
+    }
+
+    function findOrCreateWrap($table) {
+        let $wrap = $table.closest(".dt-dark-wrap, .cg-table-wrap, .ld-table-wrap, .rp-table-wrap");
+        if ($wrap.length) return $wrap.first();
+
+        const $dtw = $table.closest(".dataTables_wrapper");
+        const $target = $dtw.length ? $dtw : $table;
+        $target.wrap('<div class="rp-table-wrap cg-table-wrap"></div>');
+        return $target.parent();
     }
 
     function ensureCardsContainer($wrap, key) {
@@ -132,10 +142,10 @@
             $wrap.before($cards);
         }
 
-        let $panel = $wrap.parent(".rp-grid-panel");
+        let $panel = $wrap.closest(".rp-grid-panel");
         if (!$panel.length) {
             $wrap.add($cards).wrapAll('<div class="rp-grid-panel"></div>');
-            $panel = $wrap.parent(".rp-grid-panel");
+            $panel = $wrap.closest(".rp-grid-panel");
         }
 
         $wrap.addClass("rp-table-wrap cg-table-wrap");
@@ -150,6 +160,54 @@
             .replace(/"/g, "&quot;");
     }
 
+    function stripTags(html) {
+        return String(html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function collectVisibleCols(api, rowIdx) {
+        const cols = api.settings()[0].aoColumns || [];
+        const visibleCols = [];
+        api.columns().every(function (i) {
+            if (!api.column(i).visible()) return;
+            visibleCols.push({
+                index: i,
+                title: stripTags(cols[i].sTitle || ""),
+                className: cols[i].sClass || "",
+                display: api.cell(rowIdx, i).render("display")
+            });
+        });
+        visibleCols.forEach((c, idx) => {
+            c.isLast = idx === visibleCols.length - 1;
+        });
+        return visibleCols;
+    }
+
+    function isActionsColumn(col) {
+        const title = (col.title || "").trim();
+        const cls = col.className || "";
+        if (/rp-col-acciones|\bacciones?\b/i.test(`${cls} ${title}`)) return true;
+        if (/^acciones?$/i.test(title)) return true;
+        const html = String(col.display || "");
+        const hasBtn = /<(button|a)\b/i.test(html) && /(btn|rp-act|ts-btn)/i.test(html);
+        if (!hasBtn) return false;
+        const text = stripTags(html);
+        if (text.length > 48) return false;
+        if (!title || title.length < 2) return true;
+        return !!col.isLast;
+    }
+
+    function isIdColumn(col) {
+        const title = (col.title || "").trim();
+        const cls = col.className || "";
+        const html = String(col.display || "");
+        if (/^id$/i.test(title) || title === "#" || /rp-col-id|rp-grid-id/.test(`${cls} ${html}`)) return true;
+        return /^#\d+$/.test(stripTags(html));
+    }
+
+    function isTitleLike(col) {
+        return /nombre|descrip|ítem|item|concepto|titulo|título|producto/i.test(col.title || "");
+    }
+
     function buildGenericCard(api, rowIdx, schema) {
         const row = api.row(rowIdx).data();
         if (!row) return "";
@@ -158,30 +216,25 @@
             return buildSchemaCard(row, schema);
         }
 
-        const cols = api.settings()[0].aoColumns;
-        const visibleCols = [];
-        api.columns().every(function (i) {
-            if (!api.column(i).visible()) return;
-            visibleCols.push({
-                index: i,
-                title: cols[i].sTitle || "",
-                display: api.cell(rowIdx, i).render("display")
-            });
-        });
+        const visibleCols = collectVisibleCols(api, rowIdx);
+        const actionCols = visibleCols.filter(isActionsColumn);
+        const dataCols = visibleCols.filter(c => !isActionsColumn(c));
+        const actionsHtml = actionCols.map(c => c.display).join(" ");
 
-        const dataCols = visibleCols.filter(c => c.index > 1);
-        const actionsHtml = visibleCols.find(c => c.index === 0)?.display || "";
-        const idDisplay = visibleCols.find(c => c.index === 1)?.display || "";
-        const titleCol = dataCols[0];
-        const subCol = dataCols[1];
-        const fields = dataCols.slice(2).map(c => `
-            <div class="rp-card-field ${dataCols.length <= 3 ? "rp-card-field--full" : ""}">
+        const idCol = dataCols.find(isIdColumn);
+        const rest = dataCols.filter(c => c !== idCol);
+        const titleCol = rest.find(isTitleLike) || rest[0];
+        const afterTitle = rest.filter(c => c !== titleCol);
+        const subCol = afterTitle[0];
+        const fieldCols = afterTitle.slice(1);
+        const fields = fieldCols.map(c => `
+            <div class="rp-card-field ${fieldCols.length <= 2 ? "rp-card-field--full" : ""}">
                 <span>${escapeHtml(c.title)}</span>
                 <strong>${c.display || "-"}</strong>
             </div>`).join("");
 
-        const rowId = row.Id ?? row.id ?? "";
-        const dblUrl = api.table().node().getAttribute("data-dt-dblclick-url") || "";
+        const rowId = row.Id ?? row.id ?? row.IdItem ?? "";
+        const idDisplay = idCol?.display || "";
 
         return `
 <article class="rp-data-card cg-data-card rp-data-card--blue cg-data-card--blue rp-card-selectable" data-row-id="${escapeHtml(rowId)}" tabindex="0" role="button">
@@ -299,8 +352,8 @@
     }
 
     function findGridTable($grid) {
-        const $panel = $grid.closest(".rp-grid-panel, .cg-list-panel, .card-glass, .cl-grid-card, .cl-page, .page-99");
-        return $panel.find("table[id^='grd_']").first();
+        const $panel = $grid.closest(".rp-grid-panel, .cg-list-panel, .card-glass, .cl-grid-card, .cl-page, .page-99, .ts-page, .stk-page, .fg-section, .ts-panel");
+        return $panel.find("table.dataTable, table[id^='grd']").first();
     }
 
     function findRowForCard(gridKey, rowId) {
@@ -417,17 +470,43 @@
         grids[key] = Object.assign(grids[key] || {}, info);
     }
 
+    function shouldSkipTable($table) {
+        if (!$table?.length) return true;
+        if ($table.is("[data-rp-no-cards]")) return true;
+        if ($table.closest(".modal, .offcanvas, [role='dialog']").length) return true;
+        if ($table.closest(".rm-table-wrap").length || $table.hasClass("compras-detalle-table")) return true;
+        return false;
+    }
+
     function attachFromSettings(settings) {
-        const table = settings.nTable;
-        const tableId = table.id;
-        if (!tableId || !tableId.startsWith("grd_")) return;
+        const table = settings?.nTable;
+        if (!table) return;
 
         const $table = $(table);
-        if ($table.is("[data-rp-no-cards]")) return;
+        if (shouldSkipTable($table)) return;
 
-        const key = deriveGridKey(tableId);
+        let tableId = table.id;
+        if (!tableId) {
+            tableId = `rpDt_${++idSeq}`;
+            table.id = tableId;
+        }
+
+        let key = deriveGridKey(tableId) || tableId;
+        if (grids[key]?.tableId && grids[key].tableId !== tableId) {
+            key = String(tableId).replace(/[^a-z0-9]/gi, "").toLowerCase() || key;
+        }
         const api = new $.fn.dataTable.Api(settings);
-        const $wrap = $table.closest(".dt-dark-wrap, .cg-table-wrap");
+        const existing = grids[key];
+        if (existing?.tableId === tableId && existing.$cards?.length) {
+            existing.api = api;
+            applyModeToRoot(existing.pageRoot);
+            applyModeToRoot($(document.body));
+            renderCards(key);
+            if (debeMostrarTabla()) programarAjuste();
+            return;
+        }
+
+        const $wrap = findOrCreateWrap($table);
         if (!$wrap.length) return;
 
         const pageRoot = findPageRoot($table);
@@ -444,11 +523,22 @@
         });
 
         applyModeToRoot(pageRoot);
+        applyModeToRoot($(document.body));
         renderCards(key);
 
         if (debeMostrarTabla()) {
             programarAjuste();
         }
+    }
+
+    function attachExistingTables() {
+        if (!$.fn.dataTable?.tables) return;
+        try {
+            $($.fn.dataTable.tables()).each(function () {
+                if (!$.fn.DataTable.isDataTable(this)) return;
+                attachFromSettings($(this).DataTable().settings()[0]);
+            });
+        } catch { /* noop */ }
     }
 
     function registerSchema(key, schema) {
@@ -580,22 +670,33 @@
 
     window.RpGridView = RpGridView;
 
+    $(document).on("init.dt.rpGridView", function (e, settings) {
+        attachFromSettings(settings);
+    });
+
+    $(document).on("draw.dt.rpGridView", function (e, settings) {
+        const table = settings?.nTable;
+        if (!table) return;
+        if (shouldSkipTable($(table))) return;
+        if (!table.id) {
+            attachFromSettings(settings);
+            return;
+        }
+        const key = Object.keys(grids).find(k => grids[k].tableId === table.id) || deriveGridKey(table.id);
+        if (!grids[key] || grids[key].tableId !== table.id) {
+            attachFromSettings(settings);
+            return;
+        }
+        renderCards(key);
+    });
+
     $(function () {
         migrateLegacyPref();
         initSwitch(document);
         initConfigPanel();
         initCardInteractions();
+        attachExistingTables();
         applyGlobalMode(getPref());
-
-        $(document).on("init.dt", function (e, settings) {
-            attachFromSettings(settings);
-        });
-
-        $(document).on("draw.dt", function (e, settings) {
-            const tableId = settings.nTable.id;
-            if (!tableId?.startsWith("grd_")) return;
-            renderCards(deriveGridKey(tableId));
-        });
 
         $(window).on("resize", function () {
             clearTimeout(resizeTimer);
@@ -608,7 +709,7 @@
         });
 
         $(document).on("rpGridViewChanged", function () {
-            Object.keys(grids).forEach(renderCards);
+            applyGlobalMode(getPref());
         });
     });
 })(window, window.jQuery);

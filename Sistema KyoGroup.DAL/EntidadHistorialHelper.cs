@@ -109,29 +109,6 @@ public static class EntidadHistorialHelper
         await db.SaveChangesAsync();
     }
 
-    public static async Task EnsureAllTablesAsync(SistemaKyoGroupContext db)
-    {
-        foreach (var (_, table) in Catalog)
-        {
-            await db.Database.ExecuteSqlRawAsync($@"
-IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE name = '{table}')
-BEGIN
-    CREATE TABLE [{table}] (
-        Id INT IDENTITY(1,1) PRIMARY KEY,
-        IdEntidad INT NOT NULL,
-        Accion VARCHAR(20) NOT NULL,
-        Resumen NVARCHAR(500) NOT NULL,
-        Detalle NVARCHAR(MAX) NULL,
-        IdUsuario INT NOT NULL,
-        UsuarioNombre NVARCHAR(150) NULL,
-        Fecha DATETIME NOT NULL CONSTRAINT [DF_{table}_Fecha] DEFAULT GETDATE()
-    );
-    CREATE INDEX [IX_{table}_Entidad_Fecha]
-        ON [{table}] (IdEntidad, Fecha DESC);
-END");
-        }
-    }
-
     public static void Agregar(
         SistemaKyoGroupContext db,
         string entidadKey,

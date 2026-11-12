@@ -1,4 +1,5 @@
 ﻿using SistemaKyoGroup.Models;
+using System.Text.Json.Serialization;
 
 namespace SistemaKyoGroup.Application.Models.ViewModels
 {
@@ -34,20 +35,29 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
         public int? IdUsuarioModifica { get; set; }
         public DateTime? FechaModifica { get; set; }
 
-        // NUEVOS (opcionales, para mostrar nombres en el modal)
         public string? UsuarioRegistra { get; set; }
         public string? UsuarioModifica { get; set; }
 
+        public decimal Stock { get; set; }
+        public decimal StockMinimo { get; set; }
+        public string StockAlerta { get; set; } = "sin";
+
+        [JsonIgnore]
         public virtual InsumosCategoria IdCategoriaNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual UnidadesMedida IdUnidadMedidaNavigation { get; set; } = null!;
 
-        public virtual ICollection<InsumosProveedor> InsumosProveedores { get; set; } = new List<InsumosProveedor>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<InsumosProveedor>? InsumosProveedores { get; set; }
 
-        public virtual ICollection<InsumosUnidadesNegocio> InsumosUnidadesNegocios { get; set; } = new List<InsumosUnidadesNegocio>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<InsumosUnidadesNegocio>? InsumosUnidadesNegocios { get; set; }
 
+        [JsonIgnore]
         public virtual ICollection<RecetasInsumo> RecetasInsumos { get; set; } = new List<RecetasInsumo>();
 
+        [JsonIgnore]
         public virtual ICollection<SubRecetasInsumo> SubRecetasInsumos { get; set; } = new List<SubRecetasInsumo>();
 
     }

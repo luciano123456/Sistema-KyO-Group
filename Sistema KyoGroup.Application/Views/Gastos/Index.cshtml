@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="~/css/Tesoreria.css" asp-append-version="true" />
 }
 
-<div class="container-fluid ts-page">
+<div class="container-fluid page-99 ts-page">
 
     <!-- ══════════════════════════════ Hero ══════════════════════════════ -->
     <div class="ts-hero">
@@ -97,7 +97,11 @@
         <div class="ts-chips">
             <label class="ts-check"><input type="checkbox" id="gsSoloPendientes" /> Sólo con saldo pendiente</label>
             <label class="ts-check"><input type="checkbox" id="gsSoloVencidos" /> Sólo vencidos</label>
-            <label class="ts-check"><input type="checkbox" id="gsIncluirAnulados" /> Ver anulados</label>
+            <label class="ts-chip-toggle" for="gsIncluirAnulados">
+                <input type="checkbox" id="gsIncluirAnulados" />
+                <span class="ts-chip-toggle__switch" aria-hidden="true"></span>
+                <span>Ver anulados</span>
+            </label>
         </div>
         <button type="button" class="ts-btn ts-btn--primary" id="gsBtnBuscar"><i class="fa fa-search"></i>Aplicar filtros</button>
     </div>
@@ -199,11 +203,10 @@
 <div class="modal fade ts-modal" id="mdlPagoGasto" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark" style="background:linear-gradient(140deg,#8bc34a,#5f8f4a)"><i class="fa fa-money"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="pgTitulo">Registrar pago</h5>
-                    <p class="ts-modal-sub">Sale de la cuenta elegida y queda asentado en el libro de caja</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="pgTitulo">Registrar pago</h5>
+                    <small class="text-muted-cc">Sale de la cuenta elegida y queda asentado en el libro de caja</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -260,9 +263,9 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Cerrar</button>
-                <button type="button" class="ts-btn ts-btn--in" id="pgBtnPagarTodo"><i class="fa fa-check-circle"></i>Pagar el total</button>
-                <button type="button" class="ts-btn ts-btn--primary" id="pgBtnGuardar"><i class="fa fa-check"></i>Registrar pago</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-outline-primary" id="pgBtnPagarTodo"><i class="fa fa-check-circle"></i> Pagar el total</button>
+                <button type="button" class="btn btn-new" id="pgBtnGuardar"><i class="fa fa-check"></i> Registrar pago</button>
             </div>
         </div>
     </div>
@@ -272,11 +275,10 @@
 <div class="modal fade ts-modal" id="mdlAnularGasto" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header">
-                <span class="ts-modal-mark" style="background:linear-gradient(140deg,#e0685f,#b02020)"><i class="fa fa-ban"></i></span>
-                <div class="flex-grow-1">
-                    <h5 class="ts-modal-title" id="anlGastoTitulo">Anular gasto</h5>
-                    <p class="ts-modal-sub">Se revierten sus pagos, los asientos de caja y la cuenta corriente</p>
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold" id="anlGastoTitulo">Anular gasto</h5>
+                    <small class="text-muted-cc">Se revierten sus pagos, los asientos de caja y la cuenta corriente</small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
@@ -290,8 +292,8 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="ts-btn ts-btn--ghost" data-bs-dismiss="modal">Volver</button>
-                <button type="button" class="ts-btn ts-btn--out" id="anlGastoBtnConfirmar"><i class="fa fa-ban"></i>Anular gasto</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-outline-danger" id="anlGastoBtnConfirmar"><i class="fa fa-ban"></i> Anular gasto</button>
             </div>
         </div>
     </div>
