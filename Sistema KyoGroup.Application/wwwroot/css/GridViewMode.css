@@ -214,6 +214,103 @@
     margin-bottom: 0.75rem;
 }
 
+.rp-cards-pager {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    margin: 0.85rem 0 0.25rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid rgba(90, 70, 90, 0.12);
+    border-radius: 14px;
+    background: #fff;
+    color: #3d3548;
+}
+
+.rp-cards-pager.is-empty {
+    display: none !important;
+}
+
+.rp-cards-pager-info {
+    color: #7a7088;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.rp-cards-pager-info strong {
+    color: #3d3548;
+}
+
+.rp-cards-pager-controls,
+.rp-cards-page-numbers,
+.rp-cards-page-size {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.rp-cards-page {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.55rem;
+    border: 1px solid rgba(90, 70, 90, 0.16);
+    border-radius: 9px;
+    background: #fff9fb;
+    color: #5f566c;
+    font-size: 0.8rem;
+    font-weight: 700;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rp-cards-page:hover:not(:disabled):not(.is-active) {
+    background: #fce4ec;
+    border-color: rgba(232, 135, 159, 0.45);
+    color: #c94a6b;
+}
+
+.rp-cards-page.is-active {
+    background: #e8879f;
+    border-color: #e8879f;
+    color: #fff;
+}
+
+.rp-cards-page:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.rp-cards-page--nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.rp-cards-page-gap {
+    min-width: 18px;
+    text-align: center;
+    color: #a89bb0;
+}
+
+.rp-cards-page-size {
+    margin: 0;
+    color: #7a7088;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rp-cards-page-length {
+    height: 34px;
+    padding: 0 1.7rem 0 0.55rem;
+    border: 1px solid rgba(90, 70, 90, 0.16);
+    border-radius: 9px;
+    background-color: #fff9fb;
+    color: #3d3548;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
 /* Modo tabla */
 .rp-view-mode-table .rp-table-wrap,
 .rp-view-mode-table .cg-table-wrap,
@@ -254,6 +351,12 @@
     display: grid !important;
 }
 
+.rp-view-mode-cards .rp-cards-pager,
+.cg-page.cg-mode-cards .rp-cards-pager,
+.ld-index.rp-view-mode-cards .rp-cards-pager {
+    display: flex;
+}
+
 /* Modo auto — desktop tabla */
 .rp-view-mode-auto .rp-table-wrap,
 .rp-view-mode-auto .cg-table-wrap,
@@ -288,6 +391,12 @@
     .cg-page.cg-mode-auto .cg-cards-grid,
     .ld-index.rp-view-mode-auto .rp-cards-grid {
         display: grid !important;
+    }
+
+    .rp-view-mode-auto .rp-cards-pager,
+    .cg-page.cg-mode-auto .rp-cards-pager,
+    .ld-index.rp-view-mode-auto .rp-cards-pager {
+        display: flex;
     }
 
     .rp-view-switch-label::after,
@@ -372,6 +481,58 @@
     gap: 0.65rem;
     padding: 0.85rem 0.95rem 0.65rem;
     border-bottom: 1px solid rgba(244, 164, 184, 0.08);
+}
+
+.rp-data-card-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+}
+
+.rp-card-select {
+    position: relative;
+    display: inline-flex;
+    margin: 0;
+    cursor: pointer;
+}
+
+.rp-card-select-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.rp-card-select-mark {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid rgba(90, 70, 90, 0.28);
+    border-radius: 7px;
+    background: #fff;
+    color: transparent;
+    font-size: 0.7rem;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.rp-card-select:hover .rp-card-select-mark {
+    border-color: #e8879f;
+    transform: scale(1.05);
+}
+
+.rp-card-select-input:focus-visible + .rp-card-select-mark {
+    outline: 3px solid rgba(244, 164, 184, 0.25);
+    outline-offset: 2px;
+}
+
+.rp-card-select-input:checked + .rp-card-select-mark {
+    background: #e8879f;
+    border-color: #e8879f;
+    color: #fff;
 }
 
 .rp-data-card-title,
@@ -559,6 +720,21 @@
 
 
 @media (max-width: 768px) {
+    .rp-cards-pager {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .rp-cards-pager-info {
+        width: 100%;
+        text-align: center;
+    }
+
+    .rp-cards-page--nav span,
+    .rp-cards-page-numbers .rp-cards-page:not(.is-active) {
+        display: none;
+    }
+
     .rp-config-view-options {
         grid-template-columns: 1fr;
     }

@@ -360,8 +360,7 @@ namespace SistemaKyoGroup.DAL.Repository
                 .Include(p => p.IdProveedorNavigation)
                 .Include(p => p.IdUsuarioRegistraNavigation)
                 .Include(p => p.IdUsuarioModificaNavigation)
-                .Skip(q.Skip)
-                .Take(q.Take)
+                .Paginar(q.Skip, q.Take)
                 .ToListAsync();
 
             return new GridResult<ProveedoresInsumosLista> { Total = total, Filtered = filtered, Items = items };

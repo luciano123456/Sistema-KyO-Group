@@ -580,7 +580,6 @@ table.dataTable thead tr.filters th .select2-container--default .select2-selecti
     background: #fff !important;
 }
 
-.dataTables_wrapper .dataTables_filter input,
 .dataTables_wrapper .dataTables_length select {
     background: #fff !important;
     border: 1.5px solid rgba(90, 70, 90, 0.16) !important;
@@ -666,18 +665,22 @@ table.dataTable thead > tr > th.sorting_desc:after { opacity: 0.65; color: #e887
 .alert-warning { background: #fff3e0 !important; color: #e65100 !important; border-radius: 12px !important; }
 .alert-success { background: #e8f5e9 !important; color: #2e7d32 !important; border-radius: 12px !important; }
 
-.rp-row-actions { background: #fff9fb !important; border: 1px solid rgba(90, 70, 90, 0.1) !important; }
-.rp-act { background: #fff !important; }
+.rp-row-actions { background: #fff9fb !important; border: 1px solid rgba(90, 70, 90, 0.08) !important; }
+.rp-act,
+.rp-row-actions .btn.rp-act { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .rp-act-edit i { color: #8bc34a !important; }
 .rp-act-del i { color: #e57373 !important; }
 .rp-grid-id {
+    display: inline-flex;
+    align-items: center;
     background: #e8f5e0;
-    border: 1px solid rgba(181, 217, 156, 0.5);
-    border-radius: 8px;
-    padding: 2px 8px;
+    border: 0;
+    border-radius: 999px;
+    padding: 6px 12px;
     font-weight: 700;
-    color: #8bc34a;
+    color: #5d8a32;
     font-size: 0.82rem;
+    line-height: 1;
 }
 
 .dropdown-menu { background: #fff !important; border: 1px solid rgba(90, 70, 90, 0.1) !important; }
@@ -879,7 +882,6 @@ table.dataTable tbody tr:hover td {
 .dt-dark-wrap .dataTables_scrollBody {
     background: #fff !important;
 }
-.page-99 .dataTables_wrapper .dataTables_filter input,
 .page-99 .dataTables_wrapper .dataTables_length select {
     background: #fff !important;
     color: #3d3548 !important;

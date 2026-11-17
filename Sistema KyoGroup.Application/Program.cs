@@ -36,10 +36,15 @@ builder.Services.AddControllersWithViews()
     {
         o.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
         o.JsonSerializerOptions.PropertyNamingPolicy = null;
-    });
+    })
+    .AddRazorRuntimeCompilation();
 
 builder.Services.AddDbContextPool<SistemaKyoGroupContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("SistemaDB")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("SistemaDB"), sql =>
+    {
+        // Importaciones de cientos de líneas: menos viajes a SQL por lote.
+        sql.MaxBatchSize(200);
+    }));
 
 if (builder.Environment.IsDevelopment())
 {
@@ -71,9 +76,29 @@ builder.Services.AddScoped<IUnidadesNegocioService, UnidadesNegociosService>();
 
 builder.Services.AddScoped<IProveedoresRepository<Proveedor>, ProveedoresRepository>();
 builder.Services.AddScoped<IProveedoresService, ProveedoresService>();
+builder.Services.AddScoped<IProveedoresRubrosRepository, ProveedoresRubrosRepository>();
+builder.Services.AddScoped<IProveedoresRubrosService, ProveedoresRubrosService>();
+builder.Services.AddScoped<IProveedorCatalogoRepository<ProveedorSubrubro>>(sp =>
+    new ProveedorCatalogoRepository<ProveedorSubrubro>(
+        sp.GetRequiredService<SistemaKyoGroupContext>(),
+        db => db.ProveedoresSubrubros,
+        p => p.IdSubrubro,
+        EntidadHistorialHelper.ProveedorSubrubro,
+        "subrubro de proveedor"));
+builder.Services.AddScoped<IProveedorCatalogoService<ProveedorSubrubro>, ProveedorCatalogoService<ProveedorSubrubro>>();
+builder.Services.AddScoped<IProveedorCatalogoRepository<ProveedorFormaPago>>(sp =>
+    new ProveedorCatalogoRepository<ProveedorFormaPago>(
+        sp.GetRequiredService<SistemaKyoGroupContext>(),
+        db => db.ProveedoresFormasPago,
+        p => p.IdFormaPago,
+        EntidadHistorialHelper.ProveedorFormaPago,
+        "forma de pago"));
+builder.Services.AddScoped<IProveedorCatalogoService<ProveedorFormaPago>, ProveedorCatalogoService<ProveedorFormaPago>>();
 
 builder.Services.AddScoped<IInsumosCategoriaRepository<InsumosCategoria>, InsumosCategoriaRepository>();
 builder.Services.AddScoped<IInsumosCategoriaService, InsumosCategoriaService>();
+builder.Services.AddScoped<IInsumosTipoRepository, InsumosTipoRepository>();
+builder.Services.AddScoped<IInsumosTipoService, InsumosTipoService>();
 
 builder.Services.AddScoped<IInsumoRepository<Insumo>, InsumoRepository>();
 builder.Services.AddScoped<IInsumoService, InsumoService>();
@@ -122,7 +147,10 @@ builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.ICostoPropagacionServic
 builder.Services.AddScoped<SistemaKyoGroup.BLL.Service.ICostoPropagacionService, CostoPropagacionService>();
 builder.Services.AddScoped<IAnalisisDatosRepository, AnalisisDatosRepository>();
 builder.Services.AddScoped<IAnalisisDatosService, AnalisisDatosService>();
+builder.Services.AddScoped<IRankingVentasRepository, RankingVentasRepository>();
+builder.Services.AddScoped<IRankingVentasService, RankingVentasService>();
 builder.Services.AddScoped<IVentasRepository, VentasRepository>();
+builder.Services.AddScoped<IVentasExcelPreviewParser, SistemaKyoGroup.Application.Helpers.VentasExcelPreviewParser>();
 builder.Services.AddScoped<IVentasService, VentasService>();
 builder.Services.AddScoped<ICuentasRepository, CuentasRepository>();
 builder.Services.AddScoped<ICuentasService, CuentasService>();
@@ -144,6 +172,8 @@ builder.Services.AddScoped<IUsuariosConexionesService, UsuariosConexionesService
 builder.Services.AddScoped<IStockRepository, StockRepository>();
 builder.Services.AddScoped<IStockService, StockService>();
 builder.Services.AddScoped<IStockInventarioSync>(sp => (IStockInventarioSync)sp.GetRequiredService<IStockService>());
+builder.Services.AddScoped<IPedidosRepository, PedidosRepository>();
+builder.Services.AddScoped<IPedidosService, PedidosService>();
 
 var sessionSettings = new SessionSettings();
 builder.Configuration.GetSection("SessionSettings").Bind(sessionSettings);
@@ -218,7 +248,17 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        if (ctx.File.Name.EndsWith(".js") || ctx.File.Name.EndsWith(".css"))
+        var name = ctx.File.Name;
+        if (name.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".woff", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
         {
             ctx.Context.Response.Headers.CacheControl = "public,max-age=604800";
         }

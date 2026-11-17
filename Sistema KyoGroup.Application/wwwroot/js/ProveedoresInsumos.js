@@ -25,6 +25,7 @@ const columnConfig = [
 const _num = n => parseFloat(n) || 0;
 
 function _parseNumberLoose(txt) {
+    if (typeof parseNumeroLoose === 'function') return parseNumeroLoose(txt);
     if (txt == null) return NaN;
 
     let s = String(txt).trim();
@@ -534,11 +535,7 @@ async function initProveedoresInsumosGrid() {
         ajax: kyoServerGridAjax('/ProveedoresInsumos/ListaPaginada', () => ({
             IdProveedor: getProveedorFiltro()
         })),
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [

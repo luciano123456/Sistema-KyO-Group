@@ -81,6 +81,7 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.ObtenerKpis(idUnidadNegocio);
         }
 
-
+        public Task<string?> GuardarImportacion(IReadOnlyList<InsumoImportado> altas, IReadOnlyList<InsumoImportado> actualizaciones, int? userId)
+            => _contactRepo.GuardarImportacion(altas, actualizaciones, userId);
     }
 }

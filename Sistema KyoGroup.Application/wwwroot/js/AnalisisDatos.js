@@ -82,19 +82,27 @@
         if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     }
 
-    const defaultScales = {
-        y: {
-            beginAtZero: true,
-            ticks: { color: '#7a7088', font: CHART_FONT },
-            grid: { color: 'rgba(244,164,184,0.12)' },
-            border: { display: false }
-        },
-        x: {
-            ticks: { color: '#7a7088', font: CHART_FONT, maxRotation: 45 },
-            grid: { display: false },
-            border: { display: false }
-        }
-    };
+    function isDarkChart() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    function chartTick() { return isDarkChart() ? '#b7cbe6' : '#7a7088'; }
+    function chartGrid() { return isDarkChart() ? 'rgba(90,170,255,0.18)' : 'rgba(244,164,184,0.12)'; }
+    function chartPaper() { return isDarkChart() ? '#0e1c36' : '#fff'; }
+    function chartScales() {
+        return {
+            y: {
+                beginAtZero: true,
+                ticks: { color: chartTick(), font: CHART_FONT },
+                grid: { color: chartGrid() },
+                border: { display: false }
+            },
+            x: {
+                ticks: { color: chartTick(), font: CHART_FONT, maxRotation: 45 },
+                grid: { display: false },
+                border: { display: false }
+            }
+        };
+    }
 
     function makeLineChart(canvasId, labels, values, color = '#f4a4b8') {
         const ctx = qs(canvasId);
@@ -112,7 +120,7 @@
                     fill: true,
                     tension: 0.4,
                     pointRadius: 4,
-                    pointBackgroundColor: '#fff',
+                    pointBackgroundColor: chartPaper(),
                     pointBorderColor: color,
                     pointBorderWidth: 2,
                     borderWidth: 2.5
@@ -122,7 +130,7 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: defaultScales
+                scales: chartScales()
             }
         });
     }
@@ -151,10 +159,10 @@
                 plugins: { legend: { display: false } },
                 scales: horizontal
                     ? {
-                        x: { ...defaultScales.y, grid: { color: 'rgba(244,164,184,0.1)' } },
-                        y: { ticks: { color: '#7a7088', font: { size: 11 } }, grid: { display: false }, border: { display: false } }
+                        x: { ...chartScales().y, grid: { color: isDarkChart() ? 'rgba(90,170,255,0.16)' : 'rgba(244,164,184,0.1)' } },
+                        y: { ticks: { color: chartTick(), font: { size: 11 } }, grid: { display: false }, border: { display: false } }
                     }
-                    : defaultScales
+                    : chartScales()
             }
         });
     }
@@ -171,7 +179,7 @@
                     data: values,
                     backgroundColor: PASTEL.slice(0, labels.length),
                     borderWidth: 3,
-                    borderColor: '#fff',
+                    borderColor: chartPaper(),
                     hoverOffset: 6
                 }]
             },
@@ -182,7 +190,7 @@
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { color: '#7a7088', padding: 10, font: { size: 11, weight: '600' }, boxWidth: 12 }
+                        labels: { color: chartTick(), padding: 10, font: { size: 11, weight: '600' }, boxWidth: 12 }
                     }
                 }
             }
@@ -201,7 +209,7 @@
                     data: values,
                     backgroundColor: ['#f4a4b8', '#b5d99c'],
                     borderWidth: 3,
-                    borderColor: '#fff'
+                    borderColor: chartPaper()
                 }]
             },
             options: {

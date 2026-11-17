@@ -115,6 +115,7 @@
             [["/insumos"], "Insumos"],
             [["/stock"], "Stock"],
             [["/ventas"], "Ventas"],
+            [["/rankingventas"], "RankingVentas"],
             [["/finanzas", "/tesoreria", "/cajas", "/gastos", "/cuentas"], "Finanzas"],
             [["/analisisdatos"], "AnalisisDatos"],
             [["/usuarios"], "Usuarios"]

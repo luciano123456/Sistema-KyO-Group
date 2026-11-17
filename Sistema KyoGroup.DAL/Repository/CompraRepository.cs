@@ -354,6 +354,17 @@ namespace SistemaKyoGroup.DAL.Repository
                 var cab = await _db.Compras.FirstOrDefaultAsync(c => c.Id == id);
                 if (cab == null) return (false, "Compra no encontrada.");
 
+                var pagosAplicados = await _db.ProveedoresPagosCompras
+                    .CountAsync(a => a.IdCompra == id && !a.IdPagoNavigation.Anulado);
+                if (pagosAplicados > 0)
+                    return (false, $"La compra #{id} tiene {pagosAplicados} pago(s) aplicado(s). Eliminá o anulá esos pagos antes de borrarla.");
+
+                var aplicacionesViejas = await _db.ProveedoresPagosCompras
+                    .Where(a => a.IdCompra == id)
+                    .ToListAsync();
+                if (aplicacionesViejas.Count > 0)
+                    _db.ProveedoresPagosCompras.RemoveRange(aplicacionesViejas);
+
                 var idOc = cab.IdOrdenCompra;
                 var idUsuario = cab.IdUsuarioModifica ?? cab.IdUsuarioRegistra;
 
@@ -401,7 +412,7 @@ namespace SistemaKyoGroup.DAL.Repository
             {
                 return await _db.Compras
                     .Where(c => c.Id == id)
-
+                    .AsSplitQuery()
                     .Include(c => c.IdUnidadNegocioNavigation)
                     .Include(c => c.IdLocalNavigation)
                     .Include(c => c.IdProveedorNavigation)
@@ -439,6 +450,7 @@ namespace SistemaKyoGroup.DAL.Repository
             int? idUsuario)
         {
             var q = _db.Compras
+                .AsNoTracking()
                 .Include(c => c.IdUnidadNegocioNavigation)
                 .Include(c => c.IdLocalNavigation)
                 .Include(c => c.IdProveedorNavigation)

@@ -19,5 +19,6 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<Insumo?> BuscarDuplicado(string sku, string descripcion, int idExcluir);
         Task<GridResult<InsumoListaItem>> ListarPaginado(int idUnidadNegocio, GridQuery query);
         Task<(int Total, int SinProveedor)> ObtenerKpis(int idUnidadNegocio);
+        Task<string?> GuardarImportacion(IReadOnlyList<InsumoImportado> altas, IReadOnlyList<InsumoImportado> actualizaciones, int? userId);
     }
 }

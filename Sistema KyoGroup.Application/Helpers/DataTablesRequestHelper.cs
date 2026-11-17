@@ -12,10 +12,15 @@ public static class DataTablesRequestHelper
 
     public static GridQuery Parse(HttpRequest request, int maxTake = 200)
     {
+        var requested = int.TryParse(request.Query["length"], out var l) ? l : 10;
+        // DataTables envía length=-1 cuando el usuario elige "Todos".
+        // Take 0 = sin límite (no se llama a Take). int.MaxValue desborda en EF.
+        var todos = requested < 1;
+
         var q = new GridQuery
         {
-            Skip = int.TryParse(request.Query["start"], out var s) ? Math.Max(0, s) : 0,
-            Take = Math.Clamp(int.TryParse(request.Query["length"], out var l) ? l : 10, 1, maxTake),
+            Skip = todos ? 0 : (int.TryParse(request.Query["start"], out var s) ? Math.Max(0, s) : 0),
+            Take = todos ? 0 : Math.Clamp(requested, 1, maxTake),
             Search = request.Query["search[value]"].FirstOrDefault()?.Trim()
         };
 

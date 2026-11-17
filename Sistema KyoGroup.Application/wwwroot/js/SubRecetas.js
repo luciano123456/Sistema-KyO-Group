@@ -105,7 +105,7 @@ function guardarCambios() {
             "IdUnidadNegocio": $("#UnidadesNegocio").val(),
             "IdCategoria": $("#Categorias").val(),
             "Sku": $("#txtSku").val(),
-            "CostoUnitario": $("#txtCostoUnitario").val(),
+            "CostoUnitario": formatearSinMiles($("#txtCostoUnitario").val()),
         };
 
         const url = idSubReceta === "" ? "SubRecetas/Insertar" : "SubRecetas/Actualizar";
@@ -226,11 +226,7 @@ async function configurarDataTable(data) {
 
         gridSubRecetas = $('#grd_SubRecetas').DataTable({
             data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [

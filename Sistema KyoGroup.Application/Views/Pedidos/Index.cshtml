@@ -1,0 +1,91 @@
+@{
+    ViewData["Title"] = "Pedidos";
+}
+
+@section Estilos {
+    <link href="https://cdn.datatables.net/1.11.5/css/jquery.dataTables.min.css" rel="stylesheet" />
+    <link href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css" rel="stylesheet" />
+    <link href="~/css/Pedidos.css" rel="stylesheet" asp-append-version="true" />
+}
+
+<div class="container page-99">
+    <div class="cc-header shadow-lg rounded-4 p-4 mb-4">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <span class="cc-badge"><i class="fa fa-clipboard"></i></span>
+            <div>
+                <h2 class="m-0 fw-800">Pedidos</h2>
+                <small class="text-muted-cc">Pedido semanal de cada local</small>
+            </div>
+            <div class="ms-auto d-flex gap-3 flex-wrap">
+                <div class="cc-stat"><div class="label">Cantidad</div><div class="value" id="pdKpiCant">0</div></div>
+                <div class="cc-stat"><div class="label">En curso</div><div class="value" id="pdKpiCurso">0</div></div>
+                <div class="cc-stat"><div class="label">Total</div><div class="value" id="pdKpiTotal">$ 0</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="card-glass p-3">
+                <div class="tabla-wrap position-relative">
+                    <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center">
+                        <button class="btn btn-new d-flex align-items-center px-3 py-2" type="button" id="pdNuevo">
+                            <i class="fa fa-plus-square me-2"></i> Nuevo
+                        </button>
+                        <button class="btn btn-outline-primary d-flex align-items-center ms-auto" type="button" id="btnToggleFiltrosPedidos">
+                            <i class="fa fa-arrow-down me-2" id="iconFiltrosPedidos"></i> Filtros
+                        </button>
+                    </div>
+
+                    <form id="formFiltrosPedidos" class="filter-bar shadow-sm rounded-3 mb-3 p-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="pdFiltroLocal">Local</label>
+                                <select id="pdFiltroLocal" class="form-select">
+                                    <option value="0" selected>Todos</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="pdFiltroEstado">Estado</label>
+                                <select id="pdFiltroEstado" class="form-select">
+                                    <option value="-1" selected>Todos</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4 d-flex gap-2">
+                                <button type="button" class="btn btn-primary flex-fill" id="pdBuscarLista">
+                                    <i class="fa fa-search me-1"></i> Buscar
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="pdLimpiar">
+                                    <i class="fa fa-eraser me-1"></i> Limpiar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <div class="dt-dark-wrap">
+                        <table class="dt-dark display nowrap compact" id="grd_Pedidos" data-dt-row-select="single" style="width:100%">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Id</th>
+                                    <th>Fecha</th>
+                                    <th>Local</th>
+                                    <th>Estado</th>
+                                    <th>Días</th>
+                                    <th>Líneas</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/Pedidos.js" asp-append-version="true"></script>
+}

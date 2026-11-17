@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaKyoGroup.Application.Extensions;
-using SistemaKyoGroup.Application.Helpers;
 using SistemaKyoGroup.BLL.Service;
 using SistemaKyoGroup.Models.Ventas;
 
@@ -10,185 +9,185 @@ namespace SistemaKyoGroup.Application.Controllers;
 [Authorize]
 public class VentasController : Controller
 {
+    private const long MaximoArchivo = 25L * 1024 * 1024;
+    private const long MaximoSolicitud = 80L * 1024 * 1024;
     private readonly IVentasService _service;
 
-    public VentasController(IVentasService service)
+    public VentasController(IVentasService service) => _service = service;
+
+    [AllowAnonymous]
+    public IActionResult Index(string? sec = null)
     {
-        _service = service;
-    }
-
-    [AllowAnonymous]
-    public IActionResult Index() => View();
-
-    [AllowAnonymous]
-    public IActionResult Importar() => View();
-
-    [AllowAnonymous]
-    public IActionResult Detalle(int id)
-    {
-        ViewBag.Id = id;
+        ViewBag.Sec = sec;
         return View();
     }
 
     [AllowAnonymous]
-    public IActionResult Analisis() => View();
-
-    [HttpGet]
-    public async Task<IActionResult> ListaPaginada(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0, int idUnidadNegocio = 0)
-    {
-        var draw = DataTablesRequestHelper.GetDraw(Request);
-        var grid = DataTablesRequestHelper.Parse(Request);
-        var result = await _service.ListarPaginado(grid, fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
-        return Ok(new { draw, recordsTotal = result.Total, recordsFiltered = result.Filtered, data = result.Items });
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> Kpis(DateTime? fechaDesde, DateTime? fechaHasta)
-        => Ok(await _service.ObtenerKpisIndex(fechaDesde, fechaHasta));
-
-    [HttpGet]
-    public async Task<IActionResult> ObtenerDetalle(int id)
-    {
-        var d = await _service.ObtenerDetalle(id);
-        if (d == null) return NotFound();
-        return Ok(d);
-    }
+    public IActionResult Importar() => RedirectToAction(nameof(Index), new { sec = "importar" });
+    [AllowAnonymous]
+    public IActionResult Operaciones() => RedirectToAction(nameof(Index), new { sec = "operaciones" });
+    [AllowAnonymous]
+    public IActionResult Detalle(long id) { ViewBag.Id = id; return View(); }
+    [AllowAnonymous]
+    public IActionResult Conciliacion() => RedirectToAction(nameof(Index), new { sec = "conciliacion" });
+    [AllowAnonymous]
+    public IActionResult ControlAjustes() => RedirectToAction(nameof(Index), new { sec = "ajustes" });
+    [AllowAnonymous]
+    public IActionResult Calidad() => RedirectToAction(nameof(Index), new { sec = "calidad" });
+    [AllowAnonymous]
+    public IActionResult Analisis() => RedirectToAction(nameof(Index), new { sec = "analisis" });
 
     [HttpPost]
-    public async Task<IActionResult> Eliminar([FromBody] IdRequest body)
+    [RequestSizeLimit(MaximoSolicitud)]
+    public async Task<IActionResult> Previsualizar([FromForm] List<IFormFile> files, [FromForm] int? idLocal)
     {
-        var uid = User.GetUserId() ?? 0;
-        if (uid <= 0) return Unauthorized();
-        var ok = await _service.Eliminar(body.Id, uid);
-        return Ok(new { valor = ok });
-    }
-
-    [HttpPost]
-    [RequestSizeLimit(80_000_000)]
-    public async Task<IActionResult> Previsualizar(List<IFormFile> files)
-    {
-        if (files == null || files.Count == 0)
+        if (files is null || files.Count == 0)
             return BadRequest(new { mensaje = "No se recibieron archivos." });
+        if (files.Sum(x => x.Length) > MaximoSolicitud)
+            return BadRequest(new { mensaje = "Los archivos superan los 80 MB permitidos." });
 
-        var list = new List<VentaPreviewArchivoDto>();
-        foreach (var file in files)
-        {
-            if (file.Length == 0) continue;
-            await using var stream = file.OpenReadStream();
-            var parsed = MaxiRestExcelParser.Parse(stream, file.FileName);
-            var enriched = await _service.EnriquecerPreviewAsync(parsed);
-            list.Add(enriched);
-        }
-        return Ok(list);
-    }
-
-    [HttpPost]
-    [RequestSizeLimit(80_000_000)]
-    public async Task<IActionResult> ConfirmarImportacion([FromBody] VentaConfirmRequest request)
-    {
         try
         {
-            var uid = User.GetUserId() ?? 0;
-            if (uid <= 0)
-                return JsonConfirm(false, "Sesión expirada. Volvé a iniciar sesión.", 401);
-
-            if (request?.Archivos == null || request.Archivos.Count == 0)
-                return JsonConfirm(false, "Sin archivos para confirmar.", 400);
-
-            var batch = await _service.ConfirmarImportacionAsync(
-                request.Archivos,
-                uid,
-                request.ReemplazarSiExiste,
-                request.CrearRubrosFaltantes);
-
-            if (string.Equals(batch.Tipo, "rubrosFaltantes", StringComparison.OrdinalIgnoreCase))
+            var result = new List<VentasExcelPreviewDto>();
+            foreach (var file in files)
             {
-                return Ok(new
-                {
-                    ok = false,
-                    tipo = "rubrosFaltantes",
-                    mensaje = batch.Mensaje,
-                    rubrosFaltantes = batch.RubrosFaltantes,
-                    id = (int?)null,
-                    resultados = Array.Empty<VentaConfirmResultDto>()
-                });
+                var extension = Path.GetExtension(file.FileName);
+                if (!extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+                    !extension.Equals(".xlsm", StringComparison.OrdinalIgnoreCase))
+                    return BadRequest(new { mensaje = $"{file.FileName}: sólo se admiten .xlsx y .xlsm." });
+                if (file.Length <= 0 || file.Length > MaximoArchivo)
+                    return BadRequest(new { mensaje = $"{file.FileName}: el archivo está vacío o pesa más de 25 MB." });
+
+                await using var stream = file.OpenReadStream();
+                result.Add(await _service.PrevisualizarAsync(
+                    stream, Path.GetFileName(file.FileName), idLocal));
             }
-
-            return Ok(new
-            {
-                ok = batch.Ok,
-                mensaje = batch.Mensaje,
-                id = batch.Id,
-                resultados = batch.Resultados,
-                archivosOk = batch.ArchivosOk,
-                archivosNuevos = batch.ArchivosNuevos,
-                archivosActualizados = batch.ArchivosActualizados,
-                archivosError = batch.ArchivosError,
-                lineasImportadas = batch.LineasImportadas
-            });
+            return Ok(result);
         }
-        catch (Exception ex)
+        catch (InvalidDataException ex)
         {
-            return Ok(new
-            {
-                ok = false,
-                mensaje = MensajeExcepcion(ex),
-                id = (int?)null,
-                resultados = Array.Empty<VentaConfirmResultDto>()
-            });
+            return BadRequest(new { mensaje = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { mensaje = ex.Message });
         }
     }
 
-    private IActionResult JsonConfirm(bool ok, string mensaje, int status)
-        => StatusCode(status, new
+    [HttpPost]
+    [RequestSizeLimit(MaximoSolicitud)]
+    public async Task<IActionResult> ConfirmarImportacion([FromBody] VentaImportacionRequestDto? request)
+    {
+        var userId = User.GetUserId() ?? 0;
+        if (userId <= 0) return Unauthorized();
+        if (request?.Preview is null)
+            return BadRequest(new VentaImportacionResultadoDto { Ok = false, Mensaje = "No se recibieron datos para cargar. Volvé a elegir el archivo." });
+        try
         {
-            ok,
-            mensaje,
-            id = (int?)null,
-            resultados = Array.Empty<VentaConfirmResultDto>()
-        });
-
-    private static string MensajeExcepcion(Exception ex)
-    {
-        var cur = ex;
-        while (cur.InnerException != null) cur = cur.InnerException;
-        return string.IsNullOrWhiteSpace(cur.Message) ? ex.Message : cur.Message;
+            return Ok(await _service.ConfirmarImportacionAsync(request, userId));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new VentaImportacionResultadoDto { Ok = false, Mensaje = ex.Message });
+        }
+        catch (InvalidDataException ex)
+        {
+            return BadRequest(new VentaImportacionResultadoDto { Ok = false, Mensaje = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new VentaImportacionResultadoDto { Ok = false, Mensaje = ex.Message });
+        }
     }
 
     [HttpGet]
-    public async Task<IActionResult> Resumen(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0, int idUnidadNegocio = 0)
-        => Ok(await _service.Resumen(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
+    public async Task<IActionResult> Historial(
+        int pagina = 1, int tamano = 25, int? idLocal = null, DateTime? desde = null, DateTime? hasta = null) =>
+        Ok(await _service.HistorialAsync(pagina, tamano, idLocal, desde, hasta));
 
     [HttpGet]
-    public async Task<IActionResult> SerieDiaria(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0, int idUnidadNegocio = 0)
-        => Ok(await _service.SerieDiaria(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
+    public async Task<IActionResult> OperacionesPaginadas(
+        int pagina = 1, int tamano = 25, int? idLocal = null, DateTime? desde = null,
+        DateTime? hasta = null, string? buscar = null) =>
+        Ok(await _service.OperacionesAsync(pagina, tamano, idLocal, desde, hasta, buscar));
 
     [HttpGet]
-    public async Task<IActionResult> ComparativaLocales(DateTime? fechaDesde, DateTime? fechaHasta, int idUnidadNegocio = 0)
-        => Ok(await _service.ComparativaLocales(fechaDesde, fechaHasta, idUnidadNegocio));
-
-    [HttpGet]
-    public async Task<IActionResult> PorRubro(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0, int idUnidadNegocio = 0)
-        => Ok(await _service.PorRubro(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
-
-    [HttpGet]
-    public async Task<IActionResult> TopProductos(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0, int idUnidadNegocio = 0, int top = 25)
-        => Ok(await _service.TopProductos(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, top));
-
-    [HttpGet]
-    public async Task<IActionResult> MatrizMensual(int anio, int mes, int idLocal = 0, int idUnidadNegocio = 0)
+    public async Task<IActionResult> ObtenerOperacion(long id)
     {
-        if (anio <= 0) anio = DateTime.Today.Year;
-        if (mes < 1 || mes > 12) mes = DateTime.Today.Month;
-        return Ok(await _service.MatrizMensual(anio, mes, idLocal, idUnidadNegocio));
+        var result = await _service.ObtenerOperacionAsync(id);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    public class IdRequest { public int Id { get; set; } }
-
-    public class VentaConfirmRequest
+    [HttpGet]
+    public async Task<IActionResult> Dashboard(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
     {
-        public bool ReemplazarSiExiste { get; set; }
-        public bool CrearRubrosFaltantes { get; set; }
-        public List<VentaConfirmArchivoDto> Archivos { get; set; } = new();
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.DashboardAsync(idLocal, rango.Desde, rango.Hasta));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SerieDiaria(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
+    {
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.SerieDiariaAsync(idLocal, rango.Desde, rango.Hasta));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Canales(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
+    {
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.CanalesAsync(idLocal, rango.Desde, rango.Hasta));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Medios(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
+    {
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.MediosAsync(idLocal, rango.Desde, rango.Hasta));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Locales(DateTime? desde = null, DateTime? hasta = null)
+    {
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.LocalesAsync(rango.Desde, rango.Hasta));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Conciliaciones(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
+    {
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.ConciliacionesAsync(
+            idLocal, rango.Desde, rango.Hasta, User.GetUserId() ?? 0));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Ajustes(
+        int pagina = 1, int tamano = 25, int? idLocal = null, DateTime? desde = null,
+        DateTime? hasta = null, string? estado = null) =>
+        Ok(await _service.AjustesAsync(pagina, tamano, idLocal, desde, hasta, estado));
+
+    [HttpGet]
+    public async Task<IActionResult> Incidencias(
+        int pagina = 1, int tamano = 25, string? estado = null, string? severidad = null) =>
+        Ok(await _service.IncidenciasAsync(pagina, tamano, estado, severidad));
+
+    [HttpPost]
+    public async Task<IActionResult> ResolverIncidencia(long id, [FromBody] VentaIncidenciaResolverDto? request)
+    {
+        var userId = User.GetUserId() ?? 0;
+        if (userId <= 0) return Unauthorized();
+        if (id <= 0 || request is null)
+            return BadRequest(new { mensaje = "Solicitud inválida." });
+        var ok = await _service.ResolverIncidenciaAsync(id, request.Estado, userId);
+        return ok ? Ok(new { ok = true }) : NotFound();
+    }
+
+    private static (DateTime Desde, DateTime Hasta) Rango(DateTime? desde, DateTime? hasta)
+    {
+        var fin = (hasta ?? DateTime.Today).Date;
+        var inicio = (desde ?? fin.AddDays(-30)).Date;
+        if (inicio > fin) (inicio, fin) = (fin, inicio);
+        return (inicio, fin);
     }
 }

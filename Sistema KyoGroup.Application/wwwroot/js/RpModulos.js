@@ -41,6 +41,12 @@
             prefixes: ["/ventas"]
         },
         {
+            key: "RankingVentas",
+            label: "Ranking de ventas",
+            url: "/RankingVentas",
+            prefixes: ["/rankingventas"]
+        },
+        {
             key: "Finanzas",
             label: "Finanzas",
             url: "/Finanzas",

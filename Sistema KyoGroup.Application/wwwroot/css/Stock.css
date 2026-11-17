@@ -11,7 +11,8 @@
 }
 .stk-pill--ok { background: #e8f5e0; color: #2e7d32; }
 .stk-pill--bajo { background: #fff3e0; color: #b26a00; }
-.stk-pill--sin { background: #fdeceb; color: #c62828; }
+.stk-pill--sin,
+.stk-pill--cero { background: #fdeceb; color: #c62828; }
 
 .stk-page {
     --oa-gold: #e8879f;

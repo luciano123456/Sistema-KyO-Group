@@ -21,9 +21,14 @@ namespace SistemaKyoGroup.DAL.Repository
         Task EliminarMovimientosCompra(int idCompra);
         Task ActualizarMovimientoCompra(int idCompra, decimal nuevoImporte, DateTime fecha, string concepto);
         Task<bool> EliminarMovimiento(int idMovimiento);
+        Task<List<DeudaProveedorVista>> ListarDeudaCompras();
+        Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra();
+        Task<(bool ok, string mensaje)> RegistrarPagoMasivo(
+            DateTime fecha, int idCuenta, string? concepto, string? nota, int idUsuario,
+            IReadOnlyList<PagoMasivoItem> items);
     }
 
-    public class ProveedoresCuentaCorrienteRepository : IProveedoresCuentaCorrienteRepository
+    public partial class ProveedoresCuentaCorrienteRepository : IProveedoresCuentaCorrienteRepository
     {
         public const string TipoCompra = CuentaCorrienteTipoMov.Compra;
         public const string TipoPago = CuentaCorrienteTipoMov.Pago;
@@ -289,6 +294,12 @@ namespace SistemaKyoGroup.DAL.Repository
             }
             if (movs.Count > 0)
                 _db.ProveedoresCuentaCorrientes.RemoveRange(movs);
+
+            var aplicaciones = await _db.ProveedoresPagosCompras
+                .Where(a => a.IdPago == pago.Id)
+                .ToListAsync();
+            if (aplicaciones.Count > 0)
+                _db.ProveedoresPagosCompras.RemoveRange(aplicaciones);
 
             var cheques = await _db.ChequesEmitidos
                 .Where(c => c.IdPago == pago.Id)

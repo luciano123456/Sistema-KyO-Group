@@ -460,9 +460,20 @@ async function confirmarImpactoPreciosCompra(modo, cambios, opts = {}) {
     });
 }
 
+function kyoCascadeDepSpan(d) {
+    const entidad = d.entidad || d.Entidad || 'Relación';
+    const cantidad = d.cantidad ?? d.Cantidad ?? '';
+    const detalle = d.detalle || d.Detalle || '';
+    const cantTxt = cantidad !== '' && cantidad != null ? ` (${cantidad})` : '';
+    const span = document.createElement('span');
+    span.textContent = detalle ? `${entidad}${cantTxt} — ${detalle}` : `${entidad}${cantTxt}`;
+    return span;
+}
+
 /**
  * Modal de eliminación en cascada (estilo oro ambiental).
  * Lista dependencias y pregunta si se desea borrar todo.
+ * opts.grupos: [{ titulo, dependencias }] agrupa por registro (nombre e id).
  * @returns {Promise<boolean>}
  */
 function kyoConfirmarCascada(opts = {}) {
@@ -512,19 +523,41 @@ function kyoConfirmarCascada(opts = {}) {
 
         const ul = root.querySelector('#kyoCascadeDeps');
         ul.innerHTML = '';
-        if (deps.length === 0) {
-            ul.innerHTML = '<li class="kyo-cascade__dep">Registros relacionados en el sistema</li>';
-        } else {
-            deps.forEach((d) => {
+        const grupos = Array.isArray(opts.grupos) ? opts.grupos : [];
+        if (grupos.length > 0) {
+            ul.classList.add('kyo-cascade__deps--grupos');
+            grupos.forEach((g) => {
                 const li = document.createElement('li');
-                li.className = 'kyo-cascade__dep';
-                const entidad = d.entidad || d.Entidad || 'Relación';
-                const cantidad = d.cantidad ?? d.Cantidad ?? '';
-                const detalle = d.detalle || d.Detalle || '';
-                const cantTxt = cantidad !== '' && cantidad != null ? ` (${cantidad})` : '';
-                li.innerHTML = `<strong>${entidad}${cantTxt}</strong>${detalle ? `<span>${detalle}</span>` : ''}`;
+                li.className = 'kyo-cascade__dep kyo-cascade__dep--grupo';
+                const strong = document.createElement('strong');
+                strong.textContent = g.titulo || g.Titulo || 'Registro';
+                li.appendChild(strong);
+                const depsG = g.dependencias || g.Dependencias || [];
+                if (depsG.length === 0) {
+                    const span = document.createElement('span');
+                    span.textContent = 'Registros relacionados en el sistema';
+                    li.appendChild(span);
+                } else {
+                    depsG.forEach((d) => li.appendChild(kyoCascadeDepSpan(d)));
+                }
                 ul.appendChild(li);
             });
+        } else {
+            ul.classList.remove('kyo-cascade__deps--grupos');
+            if (deps.length === 0) {
+                ul.innerHTML = '<li class="kyo-cascade__dep">Registros relacionados en el sistema</li>';
+            } else {
+                deps.forEach((d) => {
+                    const li = document.createElement('li');
+                    li.className = 'kyo-cascade__dep';
+                    const entidad = d.entidad || d.Entidad || 'Relación';
+                    const cantidad = d.cantidad ?? d.Cantidad ?? '';
+                    const detalle = d.detalle || d.Detalle || '';
+                    const cantTxt = cantidad !== '' && cantidad != null ? ` (${cantidad})` : '';
+                    li.innerHTML = `<strong>${entidad}${cantTxt}</strong>${detalle ? `<span>${detalle}</span>` : ''}`;
+                    ul.appendChild(li);
+                });
+            }
         }
 
         let done = false;
@@ -947,6 +980,7 @@ function formatearMiles(valor) {
  * Parsea números en formatos mixtos: 123.45 | 123,45 | 1.234,56 | 1,234.56
  */
 function parseNumeroLoose(txt) {
+    if (typeof txt === 'number') return isFinite(txt) ? txt : NaN;
     if (txt == null) return NaN;
 
     let s = String(txt).trim();
@@ -976,12 +1010,17 @@ function parseNumeroLoose(txt) {
         return parseFloat(s);
     }
 
-    // Solo puntos: un punto = decimal; varios = miles con decimal al final
+    // Solo puntos. "1.234" y "8.987.987.987" son miles.
+    // "1450.5" y "12.50" siguen siendo decimal.
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+        return parseFloat(s.replace(/\./g, ''));
+    }
     s = s.replace(/\.(?=.*\.)/g, '');
     return parseFloat(s);
 }
 
 function formatearSinMiles(valor) {
+    if (typeof valor === 'number') return isFinite(valor) ? valor : 0;
     if (valor == null || valor === '') return 0;
     const n = parseNumeroLoose(valor);
     return isNaN(n) ? 0 : n;
@@ -995,6 +1034,222 @@ function formatNumeroAR(num, decimales = 2) {
         maximumFractionDigits: decimales
     });
 }
+
+/* =========================================================
+   Miles en vivo (mismo criterio que Sistema Gian / AGS Mat)
+   1234567,89 → 1.234.567,89 mientras se escribe.
+   El punto agrupa miles. La coma es el decimal.
+   ========================================================= */
+function esSoloBorradoMiles(prev, actual) {
+    const d0 = String(prev || '').replace(/\D/g, '');
+    const d1 = String(actual || '').replace(/\D/g, '');
+    if (d1.length >= d0.length) return false;
+    let i = 0;
+    for (let j = 0; j < d0.length && i < d1.length; j++) {
+        if (d0[j] === d1[i]) i++;
+    }
+    return i === d1.length;
+}
+
+function formatearEntradaMiles(valor, prev) {
+    if (valor == null) return '';
+    const original = String(valor);
+    const neg = /^\s*-/.test(original);
+    const s = original.replace(/[^\d.,]/g, '');
+    if (!s) return neg ? '-' : '';
+
+    const borrado = esSoloBorradoMiles(prev, original);
+    let entero = '';
+    let dec = '';
+    let trailing = false;
+    const comma = s.indexOf(',');
+
+    if (comma >= 0) {
+        entero = s.slice(0, comma).replace(/\./g, '');
+        dec = s.slice(comma + 1).replace(/[.,]/g, '').slice(0, 6);
+        trailing = dec === '' && /,/.test(s.slice(comma));
+    } else if (s.endsWith('.')) {
+        entero = s.slice(0, -1).replace(/\./g, '');
+        trailing = true;
+    } else if (!borrado && /^\d+\.\d{1,2}$/.test(s)) {
+        const parts = s.split('.');
+        entero = parts[0];
+        dec = parts[1];
+    } else {
+        entero = s.replace(/\./g, '');
+    }
+
+    entero = entero.replace(/^0+(?=\d)/, '');
+    if (!entero && (dec || trailing)) entero = '0';
+    if (!entero && !dec && !trailing) return neg ? '-' : '';
+
+    const fmt = entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    let out = fmt + ((trailing || dec) ? ',' + dec : '');
+    if (neg && out) out = '-' + out;
+    return out;
+}
+
+function contarSignificativosMiles(str, hasta) {
+    const slice = hasta == null ? String(str) : String(str).slice(0, hasta);
+    return (slice.match(/[\d,]/g) || []).length;
+}
+
+function posicionDesdeSignificativosMiles(formateado, n) {
+    if (n <= 0) return formateado.charAt(0) === '-' ? 1 : 0;
+    let vistos = 0;
+    for (let i = 0; i < formateado.length; i++) {
+        if (/[\d,]/.test(formateado[i])) vistos++;
+        if (vistos >= n) return i + 1;
+    }
+    return formateado.length;
+}
+
+function normalizarValorMiles(texto) {
+    const s = texto == null ? '' : String(texto);
+    if (s.trim() === '') return '';
+    if (/[$€]/.test(s)) return s;
+    if (!/^-?[\d.\s,]+$/.test(s.trim())) return s;
+    return formatearEntradaMiles(s, '');
+}
+
+(function initMilesEnVivo() {
+    if (typeof document === 'undefined') return;
+
+    const descValor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    let teclado = false;
+
+    document.addEventListener('beforeinput', function (e) {
+        const el = e.target;
+        if (el && el.dataset && el.dataset.milesReady === '1') teclado = true;
+    }, true);
+    document.addEventListener('keyup', function () { teclado = false; }, true);
+    const TIPOS_NO = {
+        hidden: 1, date: 1, 'datetime-local': 1, time: 1, month: 1, week: 1,
+        checkbox: 1, radio: 1, file: 1, color: 1, search: 1, password: 1,
+        email: 1, url: 1, tel: 1, range: 1
+    };
+    const RE_ID = /(costo|cantidad|precio|importe|descuento|porcdesc|porcentaje|saldo|monto|subtotal|unitario|rendimiento|cotizacion|iva|minimo|declarado)/i;
+
+    function esCampoMiles(el) {
+        if (!el || el.tagName !== 'INPUT') return false;
+        if (el.dataset.milesOff === '1') return false;
+        if (el.closest('thead, .dataTables_filter, .select2-container, .rp-col-config')) return false;
+        const tipo = (el.type || 'text').toLowerCase();
+        if (TIPOS_NO[tipo]) return false;
+        if (el.classList.contains('miles-off') || el.classList.contains('kyo-col-filter')) return false;
+        if (el.classList.contains('miles-live') || el.classList.contains('pg-input-money') || el.classList.contains('compras-edit-input')) return true;
+        if ((el.getAttribute('inputmode') || '') === 'decimal') return true;
+        if (el.dataset.pgCompraField) return true;
+        if (el.classList.contains('vt-cant') || el.classList.contains('vt-precio') || el.classList.contains('vt-sub') || el.classList.contains('pd-cant')) return true;
+        const clave = el.dataset.k || '';
+        if (clave === 'Cantidad' || clave === 'PrecioUnitario') return true;
+        if (/anio|año|year/i.test(el.id || '')) return false;
+        if (tipo === 'number') return true;
+        return !!(el.id && RE_ID.test(el.id));
+    }
+
+    function engancharValor(input) {
+        if (input.dataset.milesHook === '1') return;
+        input.dataset.milesHook = '1';
+        Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() { return descValor.get.call(this); },
+            set(v) {
+                const texto = v == null ? '' : String(v);
+                if (teclado) {
+                    descValor.set.call(this, texto);
+                    return;
+                }
+                const fmt = normalizarValorMiles(texto);
+                descValor.set.call(this, fmt);
+                this.dataset.milesPrev = fmt;
+            }
+        });
+    }
+
+    function prepararCampoMiles(input) {
+        if (!input || input.dataset.milesReady === '1') return;
+        if ((input.type || '').toLowerCase() === 'number') {
+            const v = descValor.get.call(input);
+            input.type = 'text';
+            descValor.set.call(input, v);
+        }
+        if (!input.getAttribute('inputmode')) input.setAttribute('inputmode', 'decimal');
+        input.setAttribute('autocomplete', 'off');
+        input.dataset.milesReady = '1';
+        input.classList.add('miles-live');
+        engancharValor(input);
+        if (input.value) {
+            const fmt = normalizarValorMiles(input.value);
+            if (fmt !== input.value) descValor.set.call(input, fmt);
+        }
+        input.dataset.milesPrev = input.value;
+    }
+
+    function aplicarMilesInput(input, desdeFoco) {
+        if (!input || input.readOnly || input.disabled) return;
+        if (!esCampoMiles(input)) return;
+        prepararCampoMiles(input);
+        const antes = input.value;
+        const pos = input.selectionStart;
+        const despues = formatearEntradaMiles(antes, input.dataset.milesPrev || '');
+        input.dataset.milesPrev = despues;
+        if (despues === antes) return;
+        const alFinal = pos == null || pos >= antes.length;
+        const significativos = contarSignificativosMiles(antes, pos == null ? antes.length : pos);
+        teclado = false;
+        descValor.set.call(input, despues);
+        input.dataset.milesPrev = despues;
+        const nueva = (desdeFoco || alFinal) ? despues.length : posicionDesdeSignificativosMiles(despues, significativos);
+        try { input.setSelectionRange(nueva, nueva); } catch (e) { }
+    }
+
+    function prepararExistentes(raiz) {
+        const base = raiz && raiz.querySelectorAll ? raiz : document;
+        const nodos = base.querySelectorAll ? base.querySelectorAll('input') : [];
+        for (let i = 0; i < nodos.length; i++) {
+            if (esCampoMiles(nodos[i])) prepararCampoMiles(nodos[i]);
+        }
+    }
+
+    document.addEventListener('input', function (e) {
+        const el = e.target;
+        teclado = false;
+        if (!esCampoMiles(el) || el.readOnly || el.disabled) return;
+        aplicarMilesInput(el, false);
+    }, true);
+
+    document.addEventListener('focusin', function (e) {
+        const el = e.target;
+        if (!esCampoMiles(el) || el.readOnly || el.disabled) return;
+        aplicarMilesInput(el, true);
+    }, true);
+
+    const obs = new MutationObserver(function (muts) {
+        for (let i = 0; i < muts.length; i++) {
+            const nodes = muts[i].addedNodes;
+            for (let j = 0; j < nodes.length; j++) {
+                const n = nodes[j];
+                if (!n || n.nodeType !== 1) continue;
+                if (n.tagName === 'INPUT') {
+                    if (esCampoMiles(n)) prepararCampoMiles(n);
+                } else if (n.querySelectorAll) {
+                    prepararExistentes(n);
+                }
+            }
+        }
+    });
+
+    function arrancar() {
+        prepararExistentes(document);
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
+    else arrancar();
+
+    window.kyoPrepararMiles = prepararExistentes;
+})();
 
 
 let audioContext = null;
@@ -1180,7 +1435,7 @@ function setInfoAuditoria(vm, elementId = 'lblUltimaModif') {
         }
 
         if (min !== null && !isNaN(min)) {
-            const num = (input.type === 'number') ? parseFloat(input.value) : moneyToNumber(input.value);
+            const num = parseNumeroLoose(input.value);
             if (!(isFinite(num) && num > min - 1e-15)) return { valid: false, why: 'min' };
         }
         return { valid: true };

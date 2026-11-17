@@ -39,6 +39,14 @@
 
                     <!-- Controles top (botón Nuevo, toggle filtros, config columnas) -->
                     <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center">
+                        <button type="button" class="btn btn-outline-primary d-flex align-items-center px-3 py-2"
+                                onclick="descargarMaquetaInsumos()">
+                            <i class="fa fa-download me-2"></i> Descargar maqueta
+                        </button>
+                        <button type="button" class="btn btn-new d-flex align-items-center px-3 py-2"
+                                data-bs-toggle="modal" data-bs-target="#modalImportarInsumos">
+                            <i class="fa fa-file-excel-o me-2"></i> Importar Excel
+                        </button>
                         <button class="btn btn-new d-flex align-items-center px-3 py-2" onclick="nuevoInsumo()">
                             <i class="fa fa-plus-square me-2"></i> Nuevo
                         </button>
@@ -75,18 +83,27 @@
 
 
                     <!-- DataTable -->
-                    <div class="dt-dark-wrap">
+                    <div class="dt-dark-wrap ins-grid-wrap">
                         <table class="dt-dark display nowrap compact" id="grd_Insumos" data-dt-row-select="multi" style="width:100%">
                             <thead>
                                 <tr>
                                     <th></th>
                                     <th>Id</th>
+                                    <th>Orden</th>
                                     <th>Descripcion</th>
-                                    <th>Fecha Actualizacion</th>
                                     <th>Sku</th>
-                                    <th>Unidad Medida</th>
+                                    <th>Presentacion</th>
+                                    <th>Unidad</th>
+                                    <th>Tipo</th>
                                     <th>Categoria</th>
+                                    <th>Activo</th>
+                                    <th>Cod. rubro</th>
+                                    <th>Cod. producto</th>
+                                    <th>Stock dely</th>
+                                    <th>Stock salon</th>
+                                    <th>IVA %</th>
                                     <th>Stock</th>
+                                    <th>Fecha Actualizacion</th>
                                     <th>Proveedor Recomendado</th>
                                     <th>Costo Unitario</th>
                                     <th>Asociado</th>
@@ -181,7 +198,7 @@
 
 <!-- Modal Edición Insumo -->
 <div class="modal fade" id="modalEdicion" tabindex="-1" role="dialog" aria-labelledby="modalEdicionLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-edicion" role="document">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-edicion" role="document">
         <div class="modal-content">
 
             <div class="modal-header colorEncabezado">
@@ -211,7 +228,7 @@
                         <div class="invalid-feedback">Campo obligatorio</div>
                     </div>
 
-                    <div class="col-md-2">
+                    <div class="col-md-4">
                         <label for="UnidadesMedida" class="form-label lblDescripcion">Unidad de Medida</label>
 
                         <div class="input-group input-plus">
@@ -231,7 +248,7 @@
                     </div>
 
 
-                    <div class="col-md-5 position-relative">
+                    <div class="col-md-4 position-relative">
                         <label class="form-label lblDescripcion">U. de Negocio Asociadas</label>
                         <div id="btnUnidadesNegocio" class="form-select text-truncate" style="cursor: pointer;" tabindex="0" onclick="toggleUnidadesNegocio()">
                             Seleccionar Unidades
@@ -247,7 +264,28 @@
                         <div class="invalid-feedback">Campo obligatorio</div>
                     </div>
 
-                    <div class="col-md-5">
+                    <div class="col-md-8">
+                        <label for="txtPresentacion" class="form-label lblDescripcion">Presentacion</label>
+                        <input type="text" class="form-control" id="txtPresentacion">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="Tipos" class="form-label lblDescripcion">Tipo</label>
+                        <div class="input-group input-plus">
+                            <select id="Tipos" class="form-select" data-s2-allow-clear
+                                    data-s2-config-nombre="Tipos de insumo"
+                                    data-s2-config-controller="InsumosTipo"
+                                    data-s2-config-reload="/InsumosTipo/Lista"
+                                    data-s2-config-title="Nuevo tipo">
+                                <option value="" selected disabled>Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nuevo tipo">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
                         <label for="Categorias" class="form-label lblDescripcion">Categoria</label>
 
                         <div class="input-group input-plus">
@@ -267,7 +305,46 @@
                         <div class="invalid-feedback">Campo obligatorio</div>
                     </div>
 
+                    <div class="col-md-4">
+                        <label for="txtOrden" class="form-label lblDescripcion">Orden</label>
+                        <input type="number" class="form-control" id="txtOrden" step="1">
+                    </div>
 
+                    <div class="col-md-4">
+                        <label for="txtCodRubro" class="form-label lblDescripcion">Cod. rubro</label>
+                        <input type="text" class="form-control" id="txtCodRubro" maxlength="20">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="txtCodProducto" class="form-label lblDescripcion">Cod. producto</label>
+                        <input type="text" class="form-control" id="txtCodProducto" maxlength="40">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="txtIva" class="form-label lblDescripcion">IVA %</label>
+                        <input type="number" class="form-control" id="txtIva" step="0.01" min="0" max="100">
+                    </div>
+
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="chkActivo" checked>
+                            <label class="form-check-label" for="chkActivo">Activo</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="chkStockDely">
+                            <label class="form-check-label" for="chkStockDely">Stock dely</label>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="chkStockSalon">
+                            <label class="form-check-label" for="chkStockSalon">Stock salon</label>
+                        </div>
+                    </div>
 
                     <!-- Validación -->
                     <div id="errorCampos" class="alert alert-danger d-none">
@@ -289,6 +366,109 @@
                 </button>
             </div>
 
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalImportarInsumos" tabindex="-1" aria-labelledby="modalImportarInsumosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content cc-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="modalImportarInsumosLabel">Importar insumos</h5>
+                <button type="button" class="btn-close custom-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body ins-import-body">
+                <div class="ins-import-toolbar">
+                    <label class="ins-import-file" for="archivoInsumos">
+                        <span class="visually-hidden">Archivo Excel</span>
+                        <input type="file" class="form-control" id="archivoInsumos" accept=".xlsx,.xlsm" />
+                    </label>
+                    <button type="button" class="btn btn-outline-primary ins-import-maqueta" onclick="descargarMaquetaInsumos()">
+                        <i class="fa fa-download"></i> Descargar maqueta
+                    </button>
+                </div>
+                <div id="importInsLoader" class="ins-import-loader d-none">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span>Comparando con los insumos cargados…</span>
+                </div>
+                <div id="importInsStats" class="ins-import-stats d-none" aria-live="polite"></div>
+                <div id="importInsAviso" class="ins-import-aviso d-none" role="status"></div>
+                <div id="importInsRubros" class="ins-import-rubros d-none"></div>
+                <div id="importInsFiltros" class="ins-import-filters d-none">
+                    <input type="search" id="importInsBuscar" class="form-control form-control-sm" placeholder="Buscar en la vista previa..." />
+                    <select id="importInsEstado" class="form-select form-select-sm" aria-label="Filtrar filas">
+                        <option value="todas" selected>Todas las filas</option>
+                        <option value="alta">Altas</option>
+                        <option value="actualizacion">Actualizaciones</option>
+                        <option value="afuera">Errores / afuera</option>
+                        <option value="error">Errores</option>
+                        <option value="faltantes">Con campos vacíos</option>
+                    </select>
+                </div>
+                <div class="ins-import-table d-none" id="bloqueTablaIns">
+                    <table id="tablaImportIns">
+                        <thead class="colorEncabezadoTabla"></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="importInsError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+            <div class="modal-footer modal-footer-cc">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="btnConfirmarImportIns" class="btn btn-new" disabled onclick="confirmarImportacionInsumos()">
+                    Importar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditarFilaIns" tabindex="-1" aria-labelledby="modalEditarFilaInsLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content cc-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="modalEditarFilaInsLabel">Editar fila</h5>
+                <button type="button" class="btn-close custom-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formEditarFilaIns" class="ins-edit-grid"></form>
+                <div id="importInsEditError" class="alert alert-danger d-none mb-0 mt-2"></div>
+            </div>
+            <div class="modal-footer modal-footer-cc">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" form="formEditarFilaIns" class="btn btn-new" id="btnGuardarFilaIns">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade kyo-modal-system kyo-modal-system--confirm" id="modalInsumosCatalogos" tabindex="-1" aria-labelledby="modalInsumosCatalogosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-edicion">
+        <div class="modal-content cc-modal">
+            <div class="modal-header cc-modal-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="ins-modal-icon"><i class="fa fa-tags"></i></span>
+                    <div>
+                        <h5 class="modal-title mb-0" id="modalInsumosCatalogosLabel">Datos sin alta</h5>
+                        <small class="text-muted" id="modalInsumosCatalogosSub">Hay datos del Excel que no existen en el sistema</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="kyo-modal-msg mb-3" id="modalInsumosCatalogosMsg">
+                    Si continuás, se crean y después se importan los insumos.
+                </p>
+                <div class="ins-catalogo-list" id="modalInsumosCatalogosList"></div>
+            </div>
+            <div class="modal-footer cc-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="btnInsumosCatalogosCancelar">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-new" id="btnInsumosCatalogosCrear">
+                    <i class="fa fa-plus-circle me-1"></i> Crear e importar
+                </button>
+            </div>
         </div>
     </div>
 </div>

@@ -1,421 +1,325 @@
-<nav class="navbar navbar-expand-lg rp-navbar sticky-top">
+<script>
+    (function () {
+        try {
+            var t = localStorage.getItem("rp_theme");
+            if (t !== "dark") t = "light";
+            document.documentElement.dataset.theme = t;
+            if (document.body) document.body.dataset.theme = t;
+            var navPlace = localStorage.getItem("rp_nav_place");
+            if (navPlace !== "right" && navPlace !== "top") navPlace = "left";
+            document.body.dataset.nav = navPlace;
+            var state = { mode: "full", open: "full", w: 268 };
+            var raw = localStorage.getItem("rp-side");
+            if (raw) {
+                var saved = JSON.parse(raw);
+                if (saved && (saved.mode === "full" || saved.mode === "icons" || saved.mode === "hidden")) {
+                    state.mode = saved.mode;
+                    state.open = saved.open === "icons" ? "icons" : "full";
+                    var ww = parseInt(saved.w, 10);
+                    if (ww >= 180 && ww <= 360) state.w = ww;
+                }
+            }
+            document.body.classList.add("rp-app");
+            document.body.dataset.pref = state.mode;
+            var w = window.innerWidth;
+            if (navPlace === "top") {
+                document.body.dataset.side = state.mode === "hidden" ? "hidden" : "full";
+                document.body.style.setProperty("--rp-side", "0px");
+                document.body.style.setProperty("--rp-panel-w", "100%");
+            } else if (w < 768) {
+                document.body.dataset.side = "hidden";
+                document.body.style.setProperty("--rp-side", "0px");
+            } else if (w <= 1024) {
+                if (state.mode === "hidden") {
+                    document.body.dataset.side = "hidden";
+                    document.body.style.setProperty("--rp-side", "0px");
+                } else if (state.mode === "full") {
+                    document.body.dataset.side = "tablet-open";
+                    document.body.style.setProperty("--rp-side", "76px");
+                    document.body.style.setProperty("--rp-panel-w", "300px");
+                } else {
+                    document.body.dataset.side = "icons";
+                    document.body.style.setProperty("--rp-side", "76px");
+                    document.body.style.setProperty("--rp-panel-w", "76px");
+                }
+            } else if (state.mode === "hidden") {
+                document.body.dataset.side = "hidden";
+                document.body.style.setProperty("--rp-side", "0px");
+                document.body.style.setProperty("--rp-panel-w", state.w + "px");
+            } else if (state.mode === "icons") {
+                document.body.dataset.side = "icons";
+                document.body.style.setProperty("--rp-side", "76px");
+                document.body.style.setProperty("--rp-panel-w", "76px");
+            } else {
+                document.body.dataset.side = "full";
+                document.body.style.setProperty("--rp-side", state.w + "px");
+                document.body.style.setProperty("--rp-panel-w", state.w + "px");
+            }
+        } catch (e) { }
+    })();
+</script>
 <link href="~/css/RpAvatar.css?v=1.0" rel="stylesheet" />
-
-    <div class="container-fluid px-3 px-lg-4">
-
-        <a class="navbar-brand rp-brand" href="@Url.Action("Index", "Proveedores")">
-
-            <img src="/Imagenes/logo.png" alt="KyO Group" class="rp-brand-logo" />
-
-            <span class="rp-brand-text">
-
-                <strong>KyO Group</strong>
-
-                <small>Sushi Club</small>
-
-            </span>
-
-        </a>
-
-
-
-        <button class="navbar-toggler rp-navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Menú">
-
-            <span class="navbar-toggler-icon"></span>
-
-        </button>
-
-
-
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0 rp-nav-main">
-
-
-
-                <li class="nav-item dropdown" id="seccionProveedores">
-
-                    <a class="nav-link dropdown-toggle rp-nav-link" href="#" id="proveedoresDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-
-                        <i class="fa fa-truck"></i><span>Proveedores</span>
-
-                    </a>
-
-                    <ul class="dropdown-menu rp-nav-dropdown" aria-labelledby="proveedoresDropdown">
-
-                        <li class="rp-nav-dropdown-header">Gestión de proveedores</li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "Proveedores")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-list"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Listado</span>
-
-                                    <span class="rp-nav-item-sub">Todos los proveedores</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Gestion", "Proveedores", new { id = 0 })">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-pencil-square-o"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Gestión</span>
-
-                                    <span class="rp-nav-item-sub">Alta y edición por pestañas</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "ProveedoresCuentaCorriente")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-money"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Cuentas corrientes</span>
-
-                                    <span class="rp-nav-item-sub">Saldos y movimientos</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Analisis", "Proveedores")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-bar-chart"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Análisis</span>
-
-                                    <span class="rp-nav-item-sub">Indicadores por proveedor</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "ProveedoresInsumos")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-tags"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Lista precios</span>
-
-                                    <span class="rp-nav-item-sub">Insumos por proveedor</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li><hr class="dropdown-divider rp-nav-divider" /></li>
-
-                        <li class="rp-nav-dropdown-header">Operaciones</li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item rp-nav-item-accent" href="@Url.Action("Index", "Compras")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-shopping-cart"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Compras</span>
-
-                                    <span class="rp-nav-item-sub">Registro de compras</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item rp-nav-item-accent" href="@Url.Action("Index", "OrdenesCompras")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-file-text-o"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Órdenes de compra</span>
-
-                                    <span class="rp-nav-item-sub">Pedidos a proveedores</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                    </ul>
-
-                </li>
-
-
-
-                <li class="nav-item dropdown" id="seccionRecetas">
-
-                    <a class="nav-link dropdown-toggle rp-nav-link" href="#" id="recetasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-
-                        <i class="fa fa-cutlery"></i><span>Recetas</span>
-
-                    </a>
-
-                    <ul class="dropdown-menu rp-nav-dropdown" aria-labelledby="recetasDropdown">
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "Recetas")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-book"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Recetas</span>
-
-                                    <span class="rp-nav-item-sub">Platos finales</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "SubRecetas")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-flask"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">SubRecetas</span>
-
-                                    <span class="rp-nav-item-sub">Preparaciones base</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                    </ul>
-
-                </li>
-
-
-
-                <li class="nav-item" id="seccionInsumos">
-
-                    <a class="nav-link rp-nav-link" href="@Url.Action("Index", "Insumos")">
-
-                        <i class="fa fa-cubes"></i><span>Insumos</span>
-
-                    </a>
-
-                </li>
-
-
-
-                <li class="nav-item" id="seccionStock">
-
-                    <a class="nav-link rp-nav-link" href="@Url.Action("Index", "Stock")">
-
-                        <i class="fa fa-archive"></i><span>Stock</span>
-
-                    </a>
-
-                </li>
-
-
-
-                <li class="nav-item dropdown" id="seccionVentas">
-
-                    <a class="nav-link dropdown-toggle rp-nav-link" href="#" id="ventasDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-
-                        <i class="fa fa-shopping-bag"></i><span>Ventas</span>
-
-                    </a>
-
-                    <ul class="dropdown-menu rp-nav-dropdown" aria-labelledby="ventasDropdown">
-
-                        <li class="rp-nav-dropdown-header">Ventas Maxi Rest</li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "Ventas")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-list"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Importaciones</span>
-
-                                    <span class="rp-nav-item-sub">Histórico por local y fecha</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Importar", "Ventas")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-upload"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Importar</span>
-
-                                    <span class="rp-nav-item-sub">Excel RankingVentas</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                        <li>
-
-                            <a class="dropdown-item rp-nav-item" href="@Url.Action("Analisis", "Ventas")">
-
-                                <span class="rp-nav-item-icon"><i class="fa fa-bar-chart"></i></span>
-
-                                <span class="rp-nav-item-body">
-
-                                    <span class="rp-nav-item-title">Análisis</span>
-
-                                    <span class="rp-nav-item-sub">Promedios, top y matriz</span>
-
-                                </span>
-
-                            </a>
-
-                        </li>
-
-                    </ul>
-
-                </li>
-
-
-
-                <li class="nav-item" id="seccionFinanzas">
-                    <a class="nav-link rp-nav-link" href="@Url.Action("Index", "Finanzas")">
-                        <i class="fa fa-line-chart"></i><span>Finanzas</span>
-                    </a>
-                </li>
-
-
-
-                <li class="nav-item" id="seccionAnalisisDatos">
-
-                    <a class="nav-link rp-nav-link" href="@Url.Action("Index", "AnalisisDatos")">
-
-                        <i class="fa fa-line-chart"></i><span>Análisis</span>
-
-                    </a>
-
-                </li>
-
-
-
-                <li class="nav-item dropdown" id="seccionConfiguraciones" hidden>
-
-                    <a class="nav-link dropdown-toggle rp-nav-link" href="#" id="configDropdownLink" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-
-                        <i class="fa fa-cogs"></i><span>Configuraciones</span>
-
-                    </a>
-
-                    <ul class="dropdown-menu rp-nav-dropdown dropdown-menu-end" aria-labelledby="configDropdownLink">
-
-                        <li><a class="dropdown-item rp-nav-item" href="@Url.Action("Index", "Usuarios")">Usuarios</a></li>
-
-                        <li><a class="dropdown-item rp-nav-item" href="#" onclick="abrirConfiguraciones()">Otras</a></li>
-
-                    </ul>
-
-                </li>
-
-            </ul>
-
-
-
-            <ul class="navbar-nav ms-auto rp-nav-user">
-
-                <li class="nav-item d-flex align-items-center me-2 d-none" id="sessionCountdownNav">
-
-                    <div class="rp-session-timer" id="sessionCountdown" title="Tiempo restante de sesión">
-
-                        <i class="fa fa-clock-o" aria-hidden="true"></i>
-
-                        <span class="rp-session-timer-label">Sesión</span>
-
-                        <strong id="sessionCountdownText">--:--:--</strong>
-
-                    </div>
-
-                </li>
-
-                <li class="nav-item dropdown">
-
-                    <a class="nav-link dropdown-toggle rp-user-pill" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-
-                        <span class="rp-user-avatar"><i class="fa fa-user"></i></span>
-
-                        <span class="rp-user-name" id="userName">Usuario</span>
-
-                    </a>
-
-                    <ul class="dropdown-menu dropdown-menu-end rp-nav-dropdown rp-user-menu" aria-labelledby="userDropdown">
-
-                        <li><a class="dropdown-item rp-nav-item" href="/Usuarios/Configuracion"><i class="fa fa-sliders me-2"></i> Configuración</a></li>
-
-                        <li><hr class="dropdown-divider rp-nav-divider" /></li>
-
-                        <li><a class="dropdown-item rp-nav-item rp-nav-item-danger" href="#" onclick="cerrarSesion()"><i class="fa fa-sign-out me-2"></i> Cerrar sesión</a></li>
-
-                    </ul>
-
-                </li>
-
-            </ul>
-
+<aside class="rp-sidebar" id="rpSidebar" aria-label="Menú principal">
+    <a class="rp-side-brand" href="@Url.Action("Index", "Proveedores")">
+        <img src="/Imagenes/logo.png" alt="KyO Group" />
+        <span class="rp-side-brand-text">
+            <strong>KyO Group</strong>
+            <small>Sushi Club</small>
+        </span>
+    </a>
+
+    <div class="rp-side-search">
+        <label class="visually-hidden" for="rpNavSearch">Buscar en el menú</label>
+        <i class="fa fa-search" aria-hidden="true"></i>
+        <input type="search" id="rpNavSearch" placeholder="Buscar en el menú..." autocomplete="off" spellcheck="false" />
+        <button type="button" class="rp-search-open" id="rpSearchOpen" aria-label="Buscar en el menú" title="Buscar"></button>
+    </div>
+    <p class="rp-side-empty" id="rpNavEmpty" hidden>No hay nada con ese nombre.</p>
+
+    <div class="rp-nav-personal" id="rpNavPersonal">
+        <div class="rp-nav-tools" role="group" aria-label="Personalizar el menú">
+            <button type="button" id="rpArrangeBtn" aria-pressed="false" title="Ordenar las categorías" aria-label="Ordenar las categorías">
+                <i class="fa fa-hand-paper-o" aria-hidden="true"></i>
+            </button>
+            <button type="button" id="rpStyleBtn" aria-pressed="false" title="Cambiar el estilo de los títulos" aria-label="Cambiar el estilo de los títulos">
+                <i class="fa fa-font" aria-hidden="true"></i>
+            </button>
         </div>
-
+        <p class="rp-nav-hint" id="rpNavHint" hidden>
+            <span id="rpNavHintText"></span>
+            <button type="button" id="rpNavHintReset"></button>
+        </p>
     </div>
 
+    <div class="rp-style-pop" id="rpStylePop" hidden role="dialog" aria-label="Estilo del título">
+        <p class="rp-style-pop-name" id="rpStylePopName">Estilo</p>
+        <div class="rp-style-swatches">
+            <button type="button" data-rp-swatch="#111111" title="Negro" aria-label="Negro" style="background:#111111"></button>
+            <button type="button" data-rp-swatch="#ffffff" title="Blanco" aria-label="Blanco" style="background:#ffffff"></button>
+            <button type="button" data-rp-swatch="#d32f2f" title="Rojo" aria-label="Rojo" style="background:#d32f2f"></button>
+            <button type="button" data-rp-swatch="#1565c0" title="Azul" aria-label="Azul" style="background:#1565c0"></button>
+            <button type="button" data-rp-swatch="#0f8a4b" title="Verde" aria-label="Verde" style="background:#0f8a4b"></button>
+            <button type="button" data-rp-swatch="#e08a00" title="Naranja" aria-label="Naranja" style="background:#e08a00"></button>
+            <button type="button" data-rp-swatch="#6d3adf" title="Violeta" aria-label="Violeta" style="background:#6d3adf"></button>
+            <button type="button" data-rp-swatch="#d81b60" title="Rosa" aria-label="Rosa" style="background:#d81b60"></button>
+            <button type="button" data-rp-swatch="#0d8a86" title="Verde agua" aria-label="Verde agua" style="background:#0d8a86"></button>
+            <button type="button" class="rp-swatch-reset" data-rp-swatch="reset" title="Color original" aria-label="Color original">
+                <i class="fa fa-ban" aria-hidden="true"></i>
+            </button>
+        </div>
+        <label class="rp-style-custom">
+            <span>Otro color</span>
+            <input type="color" id="rpStyleCustom" value="#d32f2f" aria-label="Elegir otro color" />
+        </label>
+        <div class="rp-type-row" role="group" aria-label="Negrita y subrayado">
+            <button type="button" data-rp-style="bold" aria-pressed="false" title="Negrita">Negrita</button>
+            <button type="button" data-rp-style="underline" aria-pressed="false" title="Subrayado">Subrayado</button>
+        </div>
+    </div>
+
+    <nav class="rp-side-nav" id="rpSideNav">
+        <section class="rp-side-group" id="seccionProveedores">
+            <p class="rp-side-label"><i class="fa fa-truck rp-label-ico" aria-hidden="true"></i><span>Proveedores</span></p>
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Proveedores")" title="Proveedores">
+                <i class="fa fa-truck"></i>
+                <span class="rp-side-text"><strong>Proveedores</strong><small>Todos los proveedores</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("Gestion", "Proveedores", new { id = 0 })" title="Nuevo proveedor">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nuevo proveedor</strong></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "ProveedoresCuentaCorriente")" title="Cuentas corrientes">
+                <i class="fa fa-money"></i>
+                <span class="rp-side-text"><strong>Cuentas corrientes</strong><small>Saldos y movimientos</small></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Analisis", "Proveedores")" title="Análisis">
+                <i class="fa fa-bar-chart"></i>
+                <span class="rp-side-text"><strong>Análisis</strong><small>Indicadores por proveedor</small></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "ProveedoresInsumos")" title="Lista precios">
+                <i class="fa fa-tags"></i>
+                <span class="rp-side-text"><strong>Lista precios</strong><small>Insumos por proveedor</small></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "Compras")" title="Compras">
+                <i class="fa fa-shopping-cart"></i>
+                <span class="rp-side-text"><strong>Compras</strong><small>Registro de compras</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("NuevoModif", "Compras")" title="Nueva compra">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nueva compra</strong></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "Pedidos")" title="Armar pedidos">
+                <i class="fa fa-clipboard"></i>
+                <span class="rp-side-text"><strong>Armar pedidos</strong><small>Pedido semanal por local</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("Editor", "Pedidos")" title="Nuevo pedido">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nuevo pedido</strong></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "OrdenesCompras")" title="Órdenes de compra">
+                <i class="fa fa-file-text-o"></i>
+                <span class="rp-side-text"><strong>Órdenes de compra</strong><small>Pedidos ya emitidos</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("NuevoModif", "OrdenesCompras")" title="Nueva orden">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nueva orden</strong></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionRecetas">
+            <p class="rp-side-label"><i class="fa fa-cutlery rp-label-ico" aria-hidden="true"></i><span>Recetas</span></p>
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Recetas")" title="Recetas">
+                <i class="fa fa-book"></i>
+                <span class="rp-side-text"><strong>Recetas</strong><small>Platos finales</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("NuevoModif", "Recetas")" title="Nueva receta">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nueva receta</strong></span>
+            </a>
+            <a class="rp-side-link" href="@Url.Action("Index", "SubRecetas")" title="SubRecetas">
+                <i class="fa fa-flask"></i>
+                <span class="rp-side-text"><strong>SubRecetas</strong><small>Preparaciones base</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("NuevoModif", "SubRecetas")" title="Nueva subreceta">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nueva subreceta</strong></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionInsumos">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Insumos")" title="Insumos">
+                <i class="fa fa-cubes"></i>
+                <span class="rp-side-text"><strong>Insumos</strong><small>Materias primas</small></span>
+            </a>
+            <button type="button" class="rp-side-link rp-side-action" data-rp-alta="insumo" title="Nuevo insumo">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nuevo insumo</strong></span>
+            </button>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionStock">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Stock")" title="Stock">
+                <i class="fa fa-archive"></i>
+                <span class="rp-side-text"><strong>Stock</strong><small>Existencias</small></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionVentas">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Ventas")" title="Ventas">
+                <i class="fa fa-shopping-bag"></i>
+                <span class="rp-side-text"><strong>Ventas</strong><small>Operaciones, importar y conciliación</small></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionRankingVentas">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "RankingVentas")" title="Ranking de ventas">
+                <i class="fa fa-trophy"></i>
+                <span class="rp-side-text"><strong>Ranking de ventas</strong><small>Productos, mix e importación</small></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionFinanzas">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Finanzas")" title="Finanzas">
+                <i class="fa fa-line-chart"></i>
+                <span class="rp-side-text"><strong>Finanzas</strong><small>Cajas, gastos y control</small></span>
+            </a>
+            <a class="rp-side-link rp-side-action" href="@Url.Action("NuevoModif", "Gastos")" title="Nuevo gasto">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nuevo gasto</strong></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionAnalisisDatos">
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "AnalisisDatos")" title="Análisis">
+                <i class="fa fa-pie-chart"></i>
+                <span class="rp-side-text"><strong>Análisis</strong><small>Datos del negocio</small></span>
+            </a>
+            </div>
+        </section>
+
+        <section class="rp-side-group" id="seccionConfiguraciones" hidden>
+            <p class="rp-side-label"><i class="fa fa-cogs rp-label-ico" aria-hidden="true"></i><span>Configuraciones</span></p>
+            <div class="rp-side-links">
+            <a class="rp-side-link" href="@Url.Action("Index", "Usuarios")" title="Usuarios">
+                <i class="fa fa-users"></i>
+                <span class="rp-side-text"><strong>Usuarios</strong><small>Accesos del sistema</small></span>
+            </a>
+            <button type="button" class="rp-side-link rp-side-action" data-rp-alta="usuario" title="Nuevo usuario">
+                <i class="fa fa-plus"></i>
+                <span class="rp-side-text"><strong>Nuevo usuario</strong></span>
+            </button>
+            <a class="rp-side-link" href="#" title="Otras" onclick="abrirConfiguraciones(); return false;">
+                <i class="fa fa-cogs"></i>
+                <span class="rp-side-text"><strong>Otras</strong><small>Catálogos y preferencias</small></span>
+            </a>
+            </div>
+        </section>
+    </nav>
+
+    <div class="rp-resize" id="rpResize" role="separator" aria-orientation="vertical" aria-label="Arrastrá para cambiar el ancho del menú" title="Arrastrá para cambiar el ancho"></div>
+</aside>
+
+<div class="rp-backdrop" id="rpBackdrop" hidden></div>
+
+<header class="rp-top" id="rpTop">
+    <button type="button" class="rp-menu-btn" id="rpMenuBtn" aria-label="Abrir o cerrar el menú">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+    </button>
+    <div class="rp-crumb">@(ViewData["Title"] ?? "Sushi Club")</div>
+    <div class="rp-top-spacer"></div>
+    <div class="d-none" id="sessionCountdownNav">
+        <div class="rp-session-timer" id="sessionCountdown" title="Tiempo restante de sesión">
+            <i class="fa fa-clock-o" aria-hidden="true"></i>
+            <span class="rp-session-timer-label">Sesión</span>
+            <strong id="sessionCountdownText">--:--:--</strong>
+        </div>
+    </div>
+    <div class="rp-theme" role="group" aria-label="Apariencia">
+        <button type="button" data-rp-theme="light" aria-label="Modo claro" title="Modo claro">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m4.9 19.1 1.4-1.4"/><path d="m17.7 6.3 1.4-1.4"/></svg>
+        </button>
+        <button type="button" data-rp-theme="dark" aria-label="Modo oscuro" title="Modo oscuro">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3 7 7 0 0 0 21 14.5z"/></svg>
+        </button>
+    </div>
+    <ul class="navbar-nav">
+        <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle rp-user-pill" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="rp-user-avatar"><i class="fa fa-user"></i></span>
+                <span class="rp-user-name" id="userName">Usuario</span>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end rp-nav-dropdown rp-user-menu" aria-labelledby="userDropdown">
+                <li><a class="dropdown-item rp-nav-item" href="/Usuarios/Configuracion"><i class="fa fa-sliders me-2"></i> Configuración</a></li>
+                <li><hr class="dropdown-divider rp-nav-divider" /></li>
+                <li><a class="dropdown-item rp-nav-item rp-nav-item-danger" href="#" onclick="cerrarSesion()"><i class="fa fa-sign-out me-2"></i> Cerrar sesión</a></li>
+            </ul>
+        </li>
+    </ul>
+</header>
+
+<nav class="rp-tabbar" id="rpTabbar" aria-label="Accesos principales">
+    <a href="@Url.Action("Index", "Proveedores")" data-tab="proveedores"><i class="fa fa-truck"></i><span>Proveedores</span></a>
+    <a href="@Url.Action("Index", "Recetas")" data-tab="recetas"><i class="fa fa-cutlery"></i><span>Recetas</span></a>
+    <a href="@Url.Action("Index", "Insumos")" data-tab="insumos"><i class="fa fa-cubes"></i><span>Insumos</span></a>
+    <a href="@Url.Action("Index", "Ventas")" data-tab="ventas"><i class="fa fa-shopping-bag"></i><span>Ventas</span></a>
+    <button type="button" id="rpTabMore" data-tab="mas" aria-expanded="false" aria-label="Abrir el menú"><i class="fa fa-bars"></i><span>Menú</span></button>
 </nav>
+
 
 <!-- Modal: panel de configuraciones -->
 <div class="modal fade rp-modal" id="ModalEdicionConfiguraciones" tabindex="-1" aria-labelledby="ModalEdicionConfiguracionesLabel" aria-hidden="true">
@@ -458,9 +362,25 @@
                         <div class="rp-config-icon rose"><i class="fa fa-bookmark"></i></div>
                         <div><div class="rp-config-title">Rubros de ventas</div><div class="rp-config-sub">ROLLS, NIGUIRIS, DELIVERY…</div></div>
                     </button>
+                    <button type="button" class="rp-config-card" data-buscar="rubros proveedores comestible" onclick="abrirConfiguracion('Rubro de proveedor', 'ProveedoresRubros')">
+                        <div class="rp-config-icon rose"><i class="fa fa-tags"></i></div>
+                        <div><div class="rp-config-title">Rubros de proveedor</div><div class="rp-config-sub">COMESTIBLE, NO INSUMO…</div></div>
+                    </button>
+                    <button type="button" class="rp-config-card" data-buscar="subrubros proveedores almacen" onclick="abrirConfiguracion('Subrubro de proveedor', 'ProveedoresSubrubros')">
+                        <div class="rp-config-icon rose"><i class="fa fa-tags"></i></div>
+                        <div><div class="rp-config-title">Subrubros de proveedor</div><div class="rp-config-sub">ALMACEN, BEBIDAS…</div></div>
+                    </button>
+                    <button type="button" class="rp-config-card" data-buscar="formas pago proveedores echeq transferencia" onclick="abrirConfiguracion('Forma de pago', 'ProveedoresFormasPago')">
+                        <div class="rp-config-icon rose"><i class="fa fa-money"></i></div>
+                        <div><div class="rp-config-title">Formas de pago</div><div class="rp-config-sub">ECHEQ, transferencia…</div></div>
+                    </button>
                     <button type="button" class="rp-config-card" data-buscar="insumos categorias" onclick="abrirConfiguracion('Insumos Categorias', 'InsumosCategoria')">
                         <div class="rp-config-icon blue"><i class="fa fa-tags"></i></div>
-                        <div><div class="rp-config-title">Insumos Categorias</div><div class="rp-config-sub">Tipos de insumos</div></div>
+                        <div><div class="rp-config-title">Insumos Categorias</div><div class="rp-config-sub">Rubros del insumo</div></div>
+                    </button>
+                    <button type="button" class="rp-config-card" data-buscar="insumos tipos" onclick="abrirConfiguracion('Tipos de insumo', 'InsumosTipo')">
+                        <div class="rp-config-icon blue"><i class="fa fa-bookmark"></i></div>
+                        <div><div class="rp-config-title">Tipos de insumo</div><div class="rp-config-sub">Materia prima, envase…</div></div>
                     </button>
                     <button type="button" class="rp-config-card" data-buscar="subrecetas categorias" onclick="abrirConfiguracion('SubRecetas Categorias', 'SubRecetasCategoria')">
                         <div class="rp-config-icon blue"><i class="fa fa-cutlery"></i></div>
@@ -469,6 +389,10 @@
                     <button type="button" class="rp-config-card" data-buscar="recetas categorias" onclick="abrirConfiguracion('Recetas Categorias', 'RecetasCategoria')">
                         <div class="rp-config-icon blue"><i class="fa fa-book"></i></div>
                         <div><div class="rp-config-title">Recetas Categorias</div><div class="rp-config-sub">Platos finales</div></div>
+                    </button>
+                    <button type="button" class="rp-config-card" data-buscar="pedidos estados" onclick="abrirConfiguracion('Estados de pedido', 'PedidosEstados')">
+                        <div class="rp-config-icon blue"><i class="fa fa-clipboard"></i></div>
+                        <div><div class="rp-config-title">Pedidos - Estados</div><div class="rp-config-sub">Borrador, confirmado y los que agregues</div></div>
                     </button>
                     <button type="button" class="rp-config-card" data-buscar="ordenes compra estados" onclick="abrirConfiguracion('Ordenes de Compra - Estados', 'OrdenesComprasEstado')">
                         <div class="rp-config-icon purple"><i class="fa fa-list-alt"></i></div>
@@ -575,6 +499,7 @@
 </div>
 
 <script src="~/js/RpAvatar.js?v=1.0" asp-append-version="true"></script>
-<script src="~/js/NavBarLogin.js?v=1.9" asp-append-version="true"></script>
+<script src="~/js/NavBarLogin.js?v=2.6" asp-append-version="true"></script>
+<script src="~/js/rp-shell.js" asp-append-version="true"></script>
 
 

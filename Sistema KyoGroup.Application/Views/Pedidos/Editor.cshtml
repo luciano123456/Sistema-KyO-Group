@@ -1,0 +1,139 @@
+@{
+    Layout = "_LayoutModulo";
+    var idPedido = ViewData["IdPedido"] as int? ?? 0;
+    ViewData["Title"] = idPedido > 0 ? "Pedido #" + idPedido : "Nuevo pedido";
+}
+
+@section Estilos {
+    <link href="~/css/Pedidos.css" rel="stylesheet" asp-append-version="true" />
+}
+
+<div class="container page-99 pd-page pd-editor" data-id="@idPedido">
+    <div class="cc-header shadow-lg rounded-4 p-4 mb-4">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <a class="btn btn-outline-primary" href="/Pedidos" title="Volver"><i class="fa fa-arrow-left"></i></a>
+            <span class="cc-badge"><i class="fa fa-clipboard"></i></span>
+            <div>
+                <h2 class="m-0 fw-800" id="pdTitulo">@(idPedido > 0 ? $"Pedido #{idPedido}" : "Nuevo pedido")</h2>
+                <small class="text-muted-cc">El sugerido toma las ventas del local, las pasa por la receta y les resta el stock.</small>
+            </div>
+            <div class="ms-auto d-flex gap-2 flex-wrap">
+                <button class="btn btn-outline-danger" type="button" id="pdEliminar"><i class="fa fa-trash-o me-1"></i> Eliminar</button>
+                <button class="btn btn-outline-primary" type="button" id="pdEmitir"><i class="fa fa-file-text-o me-1"></i> Emitir órdenes</button>
+                <button class="btn btn-new" type="button" id="pdGuardar"><i class="fa fa-check me-1"></i> Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="pd-split">
+        <section class="card-glass p-3">
+            <div class="pd-panel-head">
+                <h2><i class="fa fa-map-marker"></i> Datos del pedido</h2>
+            </div>
+            <div class="pd-form">
+                <div class="pd-field pd-field--wide">
+                    <label for="pdLocal">Local</label>
+                    <select id="pdLocal" class="form-select"></select>
+                </div>
+                <div class="pd-field">
+                    <label for="pdFecha">Fecha</label>
+                    <input type="date" id="pdFecha" class="form-control" />
+                </div>
+                <div class="pd-field">
+                    <label for="pdDias">Días a cubrir</label>
+                    <input type="number" id="pdDias" class="form-control" min="1" max="31" value="7" />
+                </div>
+                <div class="pd-field">
+                    <label for="pdIva">IVA %</label>
+                    <input type="number" id="pdIva" class="form-control" min="0" step="0.01" value="21" />
+                </div>
+                <div class="pd-field">
+                    <label for="pdEstado">Estado</label>
+                    <div class="input-group input-plus">
+                        <select id="pdEstado" class="form-select"
+                                data-s2-config-nombre="Estados de pedido"
+                                data-s2-config-controller="PedidosEstados"
+                                data-s2-config-reload="/PedidosEstados/Lista"
+                                data-s2-config-title="Nuevo estado">
+                        </select>
+                        <button type="button" class="btn btn-plus" title="Nuevo estado">
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="pd-field pd-field--full">
+                    <label for="pdNota">Nota</label>
+                    <input type="text" id="pdNota" class="form-control" maxlength="500" placeholder="Semana, observación interna" />
+                </div>
+            </div>
+        </section>
+
+        <section class="card-glass p-3">
+            <div class="pd-panel-head">
+                <h2><i class="fa fa-line-chart"></i> Sugerir desde ventas</h2>
+            </div>
+            <div class="pd-form">
+                <div class="pd-field">
+                    <label for="pdDesde">Ventas desde</label>
+                    <input type="date" id="pdDesde" class="form-control" />
+                </div>
+                <div class="pd-field">
+                    <label for="pdHasta">Ventas hasta</label>
+                    <input type="date" id="pdHasta" class="form-control" />
+                </div>
+                <div class="pd-field pd-field--action">
+                    <label class="pd-label-spacer">&nbsp;</label>
+                    <button class="btn btn-primary w-100" type="button" id="pdSugerir"><i class="fa fa-magic me-1"></i> Calcular sugerido</button>
+                </div>
+            </div>
+            <div id="pdAvisos" class="pd-avisos" hidden></div>
+        </section>
+    </div>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-panel-head">
+            <div>
+                <h2><i class="fa fa-cubes"></i> A pedir</h2>
+                <p id="pdResumenLineas">Sin líneas</p>
+            </div>
+            <div class="pd-item-pick">
+                <select id="pdItem" class="form-select">
+                    <option value="" disabled selected>Agregar insumo, receta o subreceta</option>
+                </select>
+            </div>
+        </div>
+        <div id="pdLineas"></div>
+        <div class="pd-empty pd-empty--inset" id="pdLineasVacio">
+            <span class="pd-empty-icon"><i class="fa fa-cubes"></i></span>
+            <p>Agregá insumos, recetas o subrecetas, o calculá el sugerido con las ventas del local.</p>
+        </div>
+    </section>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-panel-head">
+            <h2><i class="fa fa-money"></i> Control de pago</h2>
+            <div class="d-flex gap-3 flex-wrap">
+                <div class="cc-stat"><div class="label">Neto</div><div class="value" id="pdNeto">$ 0</div></div>
+                <div class="cc-stat"><div class="label">IVA</div><div class="value" id="pdIvaTot">$ 0</div></div>
+                <div class="cc-stat"><div class="label">Total</div><div class="value" id="pdConIva">$ 0</div></div>
+            </div>
+        </div>
+        <div class="pd-table-wrap">
+            <table class="table dt-dark mb-0">
+                <thead>
+                    <tr>
+                        <th>Proveedor</th>
+                        <th class="num">Neto</th>
+                        <th class="num">IVA</th>
+                        <th class="num">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="pdPago"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/PedidosEditor.js" asp-append-version="true"></script>
+}

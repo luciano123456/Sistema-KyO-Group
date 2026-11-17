@@ -91,13 +91,21 @@
         }
     }
 
-    const chartBase = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: { labels: { color: '#7a7088', font: { weight: '600', size: 11 } } }
-        }
-    };
+    function darkCharts() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    function axisColor() { return darkCharts() ? '#b7cbe6' : '#7a7088'; }
+    function gridColor() { return darkCharts() ? 'rgba(90,170,255,0.18)' : 'rgba(244,164,184,0.12)'; }
+    function sliceBorder() { return darkCharts() ? '#0e1c36' : '#fff'; }
+    function chartBase() {
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { labels: { color: axisColor(), font: { weight: '600', size: 11 } } }
+            }
+        };
+    }
 
     function renderKpis(k) {
         setText('paKpiTotal', fmtMoney(k.TotalComprado));
@@ -211,12 +219,12 @@
                 }]
             },
             options: {
-                ...chartBase,
+                ...chartBase(),
                 indexAxis: opts.horizontal ? 'y' : 'x',
                 plugins: { legend: { display: false } },
                 scales: {
-                    x: { ticks: { color: '#7a7088', maxRotation: 45 }, grid: { color: 'rgba(244,164,184,0.12)' } },
-                    y: { ticks: { color: '#7a7088' }, grid: { color: 'rgba(244,164,184,0.12)' } }
+                    x: { ticks: { color: axisColor(), maxRotation: 45 }, grid: { color: gridColor() } },
+                    y: { ticks: { color: axisColor() }, grid: { color: gridColor() } }
                 }
             }
         });
@@ -261,13 +269,13 @@
                         data: (data.TopProveedores || []).map(x => x.Total),
                         backgroundColor: PASTEL,
                         borderWidth: 2,
-                        borderColor: '#fff'
+                        borderColor: sliceBorder()
                     }]
                 },
                 options: {
-                    ...chartBase,
+                    ...chartBase(),
                     plugins: {
-                        legend: { position: 'bottom', labels: { color: '#7a7088', padding: 10, font: { size: 11, weight: '600' } } }
+                        legend: { position: 'bottom', labels: { color: axisColor(), padding: 10, font: { size: 11, weight: '600' } } }
                     }
                 }
             });
@@ -282,20 +290,20 @@
                     datasets: [{
                         label: 'Compras',
                         data: serie.map(x => x.Total),
-                        borderColor: '#e8879f',
-                        backgroundColor: 'rgba(232, 135, 159, 0.18)',
+                        borderColor: darkCharts() ? '#3ec5ff' : '#e8879f',
+                        backgroundColor: darkCharts() ? 'rgba(62,197,255,0.18)' : 'rgba(232, 135, 159, 0.18)',
                         fill: true,
                         tension: 0.35,
                         pointRadius: 3,
-                        pointBackgroundColor: '#c45d78'
+                        pointBackgroundColor: darkCharts() ? '#2f7dff' : '#c45d78'
                     }]
                 },
                 options: {
-                    ...chartBase,
+                    ...chartBase(),
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { ticks: { color: '#7a7088' }, grid: { display: false } },
-                        y: { ticks: { color: '#7a7088' }, grid: { color: 'rgba(244,164,184,0.12)' } }
+                        x: { ticks: { color: axisColor() }, grid: { display: false } },
+                        y: { ticks: { color: axisColor() }, grid: { color: gridColor() } }
                     }
                 }
             });
@@ -320,13 +328,13 @@
                         data: (data.OcPorEstado || []).map(x => x.Cantidad),
                         backgroundColor: PASTEL,
                         borderWidth: 2,
-                        borderColor: '#fff'
+                        borderColor: sliceBorder()
                     }]
                 },
                 options: {
-                    ...chartBase,
+                    ...chartBase(),
                     plugins: {
-                        legend: { position: 'bottom', labels: { color: '#7a7088', font: { size: 11, weight: '600' } } }
+                        legend: { position: 'bottom', labels: { color: axisColor(), font: { size: 11, weight: '600' } } }
                     }
                 }
             });
@@ -354,10 +362,10 @@
                     ]
                 },
                 options: {
-                    ...chartBase,
+                    ...chartBase(),
                     scales: {
-                        x: { stacked: false, ticks: { color: '#7a7088' }, grid: { display: false } },
-                        y: { ticks: { color: '#7a7088' }, grid: { color: 'rgba(244,164,184,0.12)' } }
+                        x: { stacked: false, ticks: { color: axisColor() }, grid: { display: false } },
+                        y: { ticks: { color: axisColor() }, grid: { color: gridColor() } }
                     }
                 }
             });

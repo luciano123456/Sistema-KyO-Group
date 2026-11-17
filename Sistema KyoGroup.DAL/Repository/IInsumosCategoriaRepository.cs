@@ -15,5 +15,6 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<bool> Insertar(InsumosCategoria model);
         Task<InsumosCategoria> Obtener(int id);
         Task<IQueryable<InsumosCategoria>> ObtenerTodos();
+        Task<List<InsumosCategoria>> CrearSiNoExistenAsync(IEnumerable<string> nombres);
     }
 }

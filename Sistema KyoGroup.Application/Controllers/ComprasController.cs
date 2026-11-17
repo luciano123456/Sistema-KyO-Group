@@ -19,12 +19,18 @@ namespace SistemaKyoGroup.Application.Controllers
         private readonly ICompraService _svc;
         private readonly IOrdenCompraService _oc;
         private readonly ICostoPropagacionService _costoPropagacion;
+        private readonly IProveedoresCuentaCorrienteService _cuentaCorriente;
 
-        public ComprasController(ICompraService svc, IOrdenCompraService oc, ICostoPropagacionService costoPropagacion)
+        public ComprasController(
+            ICompraService svc,
+            IOrdenCompraService oc,
+            ICostoPropagacionService costoPropagacion,
+            IProveedoresCuentaCorrienteService cuentaCorriente)
         {
             _svc = svc;
             _oc = oc;
             _costoPropagacion = costoPropagacion;
+            _cuentaCorriente = cuentaCorriente;
         }
 
         [AllowAnonymous]
@@ -44,16 +50,25 @@ namespace SistemaKyoGroup.Application.Controllers
                 IdUnidadNegocio, IdLocal, IdProveedor,
                 FechaDesde, FechaHasta, userId);
 
-            var list = data.Select(c => new
+            var saldos = await _cuentaCorriente.SaldosPorCompra();
+
+            var list = data.Select(c =>
             {
-                c.Id,
-                c.Fecha,
-                UnidadNegocio = c.IdUnidadNegocioNavigation.Nombre,
-                Local = c.IdLocalNavigation.Nombre,
-                Proveedor = c.IdProveedorNavigation.Nombre,
-                OrdenCompra = c.IdOrdenCompra,
-                c.SubtotalFinal,
-                c.NotaInterna
+                saldos.TryGetValue(c.Id, out var saldo);
+                return new
+                {
+                    c.Id,
+                    c.Fecha,
+                    UnidadNegocio = c.IdUnidadNegocioNavigation.Nombre,
+                    Local = c.IdLocalNavigation.Nombre,
+                    Proveedor = c.IdProveedorNavigation.Nombre,
+                    OrdenCompra = c.IdOrdenCompra,
+                    c.SubtotalFinal,
+                    c.NotaInterna,
+                    Pagado = saldo?.Pagado ?? 0m,
+                    Pendiente = saldo?.Pendiente ?? 0m,
+                    EstadoPago = saldo?.Estado ?? "Sin cargo"
+                };
             });
 
             return Ok(list);

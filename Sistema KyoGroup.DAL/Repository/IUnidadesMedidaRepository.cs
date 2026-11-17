@@ -15,5 +15,6 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<bool> Insertar(UnidadesMedida model);
         Task<UnidadesMedida> Obtener(int id);
         Task<IQueryable<UnidadesMedida>> ObtenerTodos();
+        Task<List<UnidadesMedida>> CrearSiNoExistenAsync(IEnumerable<string> nombres);
     }
 }

@@ -18,7 +18,7 @@ async function fetchJson(url, options = {}) {
 }
 
 /* ================== CONFIG DE FILTROS POR COLUMNA ================== */
-/* 0 Acciones | 1 Id | 2 N° | 3 Fecha | 4 UN | 5 Local | 6 Proveedor | 7 O.C. | 8 Subtotal | 9 SubtotalFinal | 10 Nota */
+/* 0 Acciones | 1 Id | 2 N° | 3 Fecha | 4 UN | 5 Local | 6 Proveedor | 7 O.C. | 8 Subtotal | 9 SubtotalFinal | 10 Nota | 11 Pagado | 12 Pendiente | 13 Estado */
 const columnConfig = [
     { index: 2, filterType: 'text' },                                          // N°
     { index: 3, filterType: 'text' },                                          // Fecha
@@ -34,6 +34,9 @@ const columnConfig = [
     { index: 8, filterType: 'text' },                                          // Subtotal
     { index: 9, filterType: 'text' },                                          // Subtotal Final
     { index: 10, filterType: 'text' },                                          // Nota
+    { index: 11, filterType: 'text' },                                          // Pagado
+    { index: 12, filterType: 'text' },                                          // Pendiente
+    { index: 13, filterType: 'text' },                                          // Estado
 ];
 
 /* ================== FORMATOS / KPIs ================== */
@@ -58,9 +61,10 @@ function renderKpis(rows) {
         const totFinal = data.reduce((a, r) => a + _num(r.SubtotalFinal), 0);
 
         const $ = id => document.getElementById(id);
+        const pend = data.reduce((a, r) => a + _num(r.Pendiente), 0);
         $('kpiCantidadCompras') && ($('kpiCantidadCompras').textContent = fmtDec(cant));
         $('kpiSubtotalFinalCompras') && ($('kpiSubtotalFinalCompras').textContent = fmtARS(totFinal));
-        $('kpiPendientesCompras') && ($('kpiPendientesCompras').textContent = '—');
+        $('kpiPendientesCompras') && ($('kpiPendientesCompras').textContent = fmtARS(pend));
     } catch { /* noop */ }
 }
 
@@ -248,11 +252,7 @@ async function configurarDataTableCompras(data) {
 
         gridCompras = $('#grd_Compras').DataTable({
             data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
@@ -303,6 +303,18 @@ async function configurarDataTableCompras(data) {
                     render: d => fmtARS(d)
                 },
                 { data: 'NotaInterna', title: 'Nota Interna', render: d => d || '' },
+                { data: 'Pagado', title: 'Pagado', render: d => fmtARS(d) },
+                { data: 'Pendiente', title: 'Pendiente', render: d => fmtARS(d) },
+                {
+                    data: 'EstadoPago',
+                    title: 'Pago',
+                    render: (d, t) => {
+                        if (t !== 'display') return d || '';
+                        const map = { Pagada: 'success', Parcial: 'warning', Pendiente: 'danger', 'Sin cargo': 'secondary' };
+                        const cls = map[d] || 'secondary';
+                        return `<span class="badge bg-${cls}">${d || '—'}</span>`;
+                    }
+                },
             ],
 
             dom: 'Bfrtip',

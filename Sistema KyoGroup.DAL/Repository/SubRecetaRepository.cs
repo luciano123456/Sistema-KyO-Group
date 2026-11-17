@@ -472,6 +472,7 @@ namespace SistemaKyoGroup.DAL.Repository
             try
             {
                 var model = await _dbcontext.SubRecetas
+                    .AsSplitQuery()
                     .Include(p => p.SubRecetasInsumos)
                         .ThenInclude(p => p.IdInsumoNavigation)
                     .Include(p => p.SubRecetasSubRecetaIdSubRecetaPadreNavigations)

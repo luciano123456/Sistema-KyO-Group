@@ -1,4 +1,4 @@
-﻿/********************  OrdenesComprasNuevoModif.js (COMPLETO)  ********************/
+/********************  OrdenesComprasNuevoModif.js (COMPLETO)  ********************/
 let gridDetalleOC = null;
 let detalleOC = []; // líneas de OrdenesComprasInsumo
 
@@ -21,21 +21,21 @@ const fmtDec = v => new Intl.NumberFormat('es-AR', {
     maximumFractionDigits: 4
 }).format(_num(v));
 
-/** Convierte "$ 12.000,00" / "12000,5" / "12000.50" a Number */
+/** Convierte "$ 12.000,00" / "1.234" / "12000,5" / "12000.50" a Number */
 function parseMoneda(v) {
+    if (typeof formatearSinMiles === 'function') return formatearSinMiles(v);
     if (v == null) return 0;
     let s = String(v).trim();
     if (!s) return 0;
 
-    // dejamos sólo dígitos, coma, punto y signo menos
     s = s.replace(/[^\d,.,,-]/g, '');
 
-    // Caso "12.000,50" (., miles / , decimal)
     if (s.includes('.') && s.includes(',')) {
         s = s.replace(/\./g, '').replace(',', '.');
     } else if (s.includes(',') && !s.includes('.')) {
-        // "12000,50" -> "12000.50"
         s = s.replace(',', '.');
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+        s = s.replace(/\./g, '');
     }
 
     const n = Number(s);
@@ -305,10 +305,7 @@ async function poblarLocales(idUnidadNegocio) {
 async function inicializarTablaDetalle() {
     gridDetalleOC = $('#grd_Detalle').DataTable({
         data: [],
-        language: {
-            sLengthMenu: "Mostrar MENU registros",
-            url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-        },
+        language: window.kyoDtLanguageEs,
         paging: false,
         searching: false,
         info: false,
@@ -529,7 +526,7 @@ async function poblarInsumosModal(idUnidadNegocio, idProveedor) {
 
 function recalcularSubTotalModal() {
     const precio = parseMoneda($('#PrecioUnitario').val());
-    const cant = _num($('#Cantidad').val());
+    const cant = formatearSinMiles($('#Cantidad').val());
     const sub = precio * cant;
     $('#SubTotal').val(sub ? fmtARS(sub) : '');
 }
@@ -668,7 +665,7 @@ function guardarDetalle() {
 
         const nombreInsumo = $('#InsumoSelect option:selected').text();
         const precio = parseMoneda($('#PrecioUnitario').val());
-        const cant = _num($('#Cantidad').val());
+        const cant = formatearSinMiles($('#Cantidad').val());
         const sub = precio * cant;
 
         if (!idProveedorLista && idx !== '' && detalleOC[idx])

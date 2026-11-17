@@ -26,6 +26,7 @@ public static class EntidadHistorialHelper
     public const string UnidadNegocio = "UnidadNegocio";
     public const string UnidadMedida = "UnidadMedida";
     public const string CategoriaInsumo = "CategoriaInsumo";
+    public const string TipoInsumo = "TipoInsumo";
     public const string CategoriaReceta = "CategoriaReceta";
     public const string CategoriaSubReceta = "CategoriaSubReceta";
     public const string Rol = "Rol";
@@ -34,6 +35,9 @@ public static class EntidadHistorialHelper
     public const string Cuenta = "Cuenta";
     public const string Importacion = "Importacion";
     public const string Rubro = "Rubro";
+    public const string ProveedorRubro = "ProveedorRubro";
+    public const string ProveedorSubrubro = "ProveedorSubrubro";
+    public const string ProveedorFormaPago = "ProveedorFormaPago";
     public const string Gasto = "Gasto";
     public const string CategoriaGasto = "CategoriaGasto";
     public const string MedioPago = "MedioPago";
@@ -54,6 +58,7 @@ public static class EntidadHistorialHelper
         (UnidadNegocio, "UnidadesNegocio_Historial"),
         (UnidadMedida, "UnidadesMedida_Historial"),
         (CategoriaInsumo, "InsumosCategorias_Historial"),
+        (TipoInsumo, "InsumosTipos_Historial"),
         (CategoriaReceta, "RecetasCategorias_Historial"),
         (CategoriaSubReceta, "SubRecetasCategorias_Historial"),
         (Rol, "Roles_Historial"),
@@ -62,6 +67,9 @@ public static class EntidadHistorialHelper
         (Cuenta, "Cuentas_Historial"),
         (Importacion, "Importaciones_Historial"),
         (Rubro, "Rubros_Historial"),
+        (ProveedorRubro, "ProveedoresRubros_Historial"),
+        (ProveedorSubrubro, "ProveedoresSubrubros_Historial"),
+        (ProveedorFormaPago, "ProveedoresFormasPago_Historial"),
         (Gasto, "Gastos_Historial"),
         (CategoriaGasto, "GastosCategorias_Historial"),
         (MedioPago, "MediosPago_Historial"),
@@ -143,6 +151,7 @@ public static class EntidadHistorialHelper
             case UnidadNegocio: db.UnidadesNegocioHistorial.Add((UnidadNegocioHistorial)row); break;
             case UnidadMedida: db.UnidadesMedidaHistorial.Add((UnidadMedidaHistorial)row); break;
             case CategoriaInsumo: db.InsumosCategoriasHistorial.Add((CategoriaInsumoHistorial)row); break;
+            case TipoInsumo: db.InsumosTiposHistorial.Add((TipoInsumoHistorial)row); break;
             case CategoriaReceta: db.RecetasCategoriasHistorial.Add((CategoriaRecetaHistorial)row); break;
             case CategoriaSubReceta: db.SubRecetasCategoriasHistorial.Add((CategoriaSubRecetaHistorial)row); break;
             case Rol: db.RolesHistorial.Add((RolHistorial)row); break;
@@ -151,6 +160,9 @@ public static class EntidadHistorialHelper
             case Cuenta: db.CuentasHistorial.Add((CuentaHistorial)row); break;
             case Importacion: db.ImportacionesHistorial.Add((ImportacionHistorial)row); break;
             case Rubro: db.RubrosHistorial.Add((RubroHistorial)row); break;
+            case ProveedorRubro: db.ProveedoresRubrosHistorial.Add((ProveedorRubroHistorial)row); break;
+            case ProveedorSubrubro: db.ProveedoresSubrubrosHistorial.Add((ProveedorSubrubroHistorial)row); break;
+            case ProveedorFormaPago: db.ProveedoresFormasPagoHistorial.Add((ProveedorFormaPagoHistorial)row); break;
             case Gasto: db.GastosHistorial.Add((GastoHistorial)row); break;
             case CategoriaGasto: db.GastosCategoriasHistorial.Add((CategoriaGastoHistorial)row); break;
             case MedioPago: db.MediosPagoHistorial.Add((MedioPagoHistorial)row); break;
@@ -195,6 +207,7 @@ public static class EntidadHistorialHelper
             UnidadNegocio => (await Query(db.UnidadesNegocioHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             UnidadMedida => (await Query(db.UnidadesMedidaHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             CategoriaInsumo => (await Query(db.InsumosCategoriasHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
+            TipoInsumo => (await Query(db.InsumosTiposHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             CategoriaReceta => (await Query(db.RecetasCategoriasHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             CategoriaSubReceta => (await Query(db.SubRecetasCategoriasHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             Rol => (await Query(db.RolesHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
@@ -203,6 +216,9 @@ public static class EntidadHistorialHelper
             Cuenta => (await Query(db.CuentasHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             Importacion => (await Query(db.ImportacionesHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             Rubro => (await Query(db.RubrosHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
+            ProveedorRubro => (await Query(db.ProveedoresRubrosHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
+            ProveedorSubrubro => (await Query(db.ProveedoresSubrubrosHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
+            ProveedorFormaPago => (await Query(db.ProveedoresFormasPagoHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             Gasto => (await Query(db.GastosHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             CategoriaGasto => (await Query(db.GastosCategoriasHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
             MedioPago => (await Query(db.MediosPagoHistorial, idEntidad, take)).Cast<EntidadHistorialBase>().ToList(),
@@ -247,11 +263,15 @@ public static class EntidadHistorialHelper
         string? nom = tipoFk switch
         {
             "CategoriaInsumo" => await db.InsumosCategorias.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
+            "TipoInsumo" => await db.InsumosTipos.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "CategoriaReceta" => await db.RecetasCategorias.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "CategoriaSubReceta" => await db.SubRecetasCategorias.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "UnidadMedida" => await db.UnidadesMedida.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "UnidadNegocio" => await db.UnidadesNegocios.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "Proveedor" => await db.Proveedores.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
+            "ProveedorRubro" => await db.ProveedoresRubros.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
+            "ProveedorSubrubro" => await db.ProveedoresSubrubros.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
+            "ProveedorFormaPago" => await db.ProveedoresFormasPago.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "Local" => await db.Locales.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "Rol" => await db.Roles.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
             "EstadoUsuario" => await db.EstadosUsuarios.AsNoTracking().Where(x => x.Id == idv).Select(x => x.Nombre).FirstOrDefaultAsync(),
@@ -356,6 +376,7 @@ public static class EntidadHistorialHelper
         UnidadNegocio => new UnidadNegocioHistorial(),
         UnidadMedida => new UnidadMedidaHistorial(),
         CategoriaInsumo => new CategoriaInsumoHistorial(),
+        TipoInsumo => new TipoInsumoHistorial(),
         CategoriaReceta => new CategoriaRecetaHistorial(),
         CategoriaSubReceta => new CategoriaSubRecetaHistorial(),
         Rol => new RolHistorial(),
@@ -364,6 +385,9 @@ public static class EntidadHistorialHelper
         Cuenta => new CuentaHistorial(),
         Importacion => new ImportacionHistorial(),
         Rubro => new RubroHistorial(),
+        ProveedorRubro => new ProveedorRubroHistorial(),
+        ProveedorSubrubro => new ProveedorSubrubroHistorial(),
+        ProveedorFormaPago => new ProveedorFormaPagoHistorial(),
         Gasto => new GastoHistorial(),
         CategoriaGasto => new CategoriaGastoHistorial(),
         MedioPago => new MedioPagoHistorial(),

@@ -9,9 +9,11 @@
     'use strict';
 
     const DEFAULT_MSG = 'Cargando tablas…';
+    const DEFAULT_HINT = 'Un momento por favor';
     let count = 0;
     let overlayEl = null;
     let textEl = null;
+    let hintEl = null;
     let showSince = 0;
     let hideTimer = null;
     const MIN_VISIBLE_MS = 280;
@@ -33,8 +35,15 @@
             '</div>';
 
         textEl = overlayEl.querySelector('.kyo-table-loading-text');
+        hintEl = overlayEl.querySelector('.kyo-table-loading-hint');
         document.body.appendChild(overlayEl);
         return overlayEl;
+    }
+
+    function applyLoadingCopy(message, hint) {
+        ensureOverlay();
+        if (textEl) textEl.textContent = message || DEFAULT_MSG;
+        if (hintEl && hint != null) hintEl.textContent = hint;
     }
 
     function renderVisible() {
@@ -47,12 +56,17 @@
         if (!overlayEl) return;
         overlayEl.classList.remove('is-visible');
         overlayEl.setAttribute('aria-busy', 'false');
+        if (textEl) textEl.textContent = DEFAULT_MSG;
+        if (hintEl) hintEl.textContent = DEFAULT_HINT;
     }
 
-    function kyoShowTableLoading(message) {
+    function kyoSetTableLoadingMessage(message, hint) {
+        applyLoadingCopy(message, hint);
+    }
+
+    function kyoShowTableLoading(message, hint) {
+        applyLoadingCopy(message, hint);
         count += 1;
-        if (message && textEl) textEl.textContent = message;
-        else if (textEl) textEl.textContent = DEFAULT_MSG;
 
         if (count === 1) {
             showSince = Date.now();
@@ -260,6 +274,7 @@
     }
 
     window.kyoShowTableLoading = kyoShowTableLoading;
+    window.kyoSetTableLoadingMessage = kyoSetTableLoadingMessage;
     window.kyoHideTableLoading = kyoHideTableLoading;
     window.kyoWithTableLoading = kyoWithTableLoading;
 

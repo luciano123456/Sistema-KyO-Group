@@ -17,6 +17,9 @@ namespace SistemaKyoGroup.BLL.Service
         Task RegistrarMovimientoCompra(int idProveedor, int idCompra, decimal importe, DateTime fecha);
         Task ActualizarMovimientoCompra(int idCompra, decimal importe, DateTime fecha);
         Task EliminarMovimientosCompra(int idCompra);
+        Task<List<DeudaProveedorVista>> ListarDeudaCompras();
+        Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra();
+        Task<ServiceResult> RegistrarPagoMasivo(PagoMasivoSolicitud solicitud, int idUsuario);
     }
 
     public class ProveedoresCuentaCorrienteService : IProveedoresCuentaCorrienteService
@@ -103,5 +106,32 @@ namespace SistemaKyoGroup.BLL.Service
 
         public Task EliminarMovimientosCompra(int idCompra)
             => _repo.EliminarMovimientosCompra(idCompra);
+
+        public Task<List<DeudaProveedorVista>> ListarDeudaCompras()
+            => _repo.ListarDeudaCompras();
+
+        public Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra()
+            => _repo.SaldosPorCompra();
+
+        public async Task<ServiceResult> RegistrarPagoMasivo(PagoMasivoSolicitud solicitud, int idUsuario)
+        {
+            if (solicitud == null)
+                return ServiceResult.Error("No llegó el pago.", "validacion");
+            if (solicitud.IdCuenta <= 0)
+                return ServiceResult.Error("Seleccioná la cuenta de la que sale el dinero.", "validacion");
+
+            var items = (solicitud.Items ?? new List<PagoMasivoItem>())
+                .Where(x => x != null && x.IdCompra > 0 && x.Importe > 0)
+                .ToList();
+            if (items.Count == 0)
+                return ServiceResult.Error("Elegí al menos una compra para pagar.", "validacion");
+
+            var (ok, mensaje) = await _repo.RegistrarPagoMasivo(
+                solicitud.Fecha, solicitud.IdCuenta, solicitud.Concepto, solicitud.NotaInterna, idUsuario, items);
+
+            return ok
+                ? ServiceResult.Success(mensaje)
+                : ServiceResult.Error(mensaje, "validacion");
+        }
     }
 }

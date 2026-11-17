@@ -142,14 +142,22 @@
             $wrap.before($cards);
         }
 
+        let $pager = $(`#rpCardsPager_${key}`);
+        if (!$pager.length) {
+            $pager = $(`<nav class="rp-cards-pager" id="rpCardsPager_${key}" aria-label="Paginación de tarjetas"></nav>`);
+            $cards.after($pager);
+        }
+
         let $panel = $wrap.closest(".rp-grid-panel");
         if (!$panel.length) {
-            $wrap.add($cards).wrapAll('<div class="rp-grid-panel"></div>');
+            $wrap.add($cards).add($pager).wrapAll('<div class="rp-grid-panel"></div>');
             $panel = $wrap.closest(".rp-grid-panel");
+        } else if (!$pager.closest($panel).length) {
+            $cards.after($pager);
         }
 
         $wrap.addClass("rp-table-wrap cg-table-wrap");
-        return { $cards, $panel };
+        return { $cards, $pager, $panel };
     }
 
     function escapeHtml(text) {
@@ -208,12 +216,22 @@
         return /nombre|descrip|ítem|item|concepto|titulo|título|producto/i.test(col.title || "");
     }
 
-    function buildGenericCard(api, rowIdx, schema) {
+    function bulkSelectControl(grid, rowId) {
+        const table = grid?.tableId ? document.getElementById(grid.tableId) : null;
+        if (!table || !rowId || window.KyoBulkSelect?.getMode(table) !== "multi") return "";
+        return `
+            <label class="rp-card-select" title="Agregar a la selección múltiple" aria-label="Seleccionar tarjeta">
+                <input type="checkbox" class="rp-card-select-input" data-row-id="${escapeHtml(rowId)}">
+                <span class="rp-card-select-mark"><i class="fa fa-check" aria-hidden="true"></i></span>
+            </label>`;
+    }
+
+    function buildGenericCard(api, rowIdx, schema, grid) {
         const row = api.row(rowIdx).data();
         if (!row) return "";
 
         if (schema && !schema.manual) {
-            return buildSchemaCard(row, schema);
+            return buildSchemaCard(row, schema, grid);
         }
 
         const visibleCols = collectVisibleCols(api, rowIdx);
@@ -235,6 +253,7 @@
 
         const rowId = row.Id ?? row.id ?? row.IdItem ?? "";
         const idDisplay = idCol?.display || "";
+        const bulkControl = bulkSelectControl(grid, rowId);
 
         return `
 <article class="rp-data-card cg-data-card rp-data-card--blue cg-data-card--blue rp-card-selectable" data-row-id="${escapeHtml(rowId)}" tabindex="0" role="button">
@@ -243,14 +262,17 @@
             <div class="rp-data-card-title cg-data-card-title">${titleCol?.display || "-"}</div>
             ${subCol ? `<div class="rp-data-card-sub cg-data-card-sub">${subCol.display || ""}</div>` : ""}
         </div>
-        ${idDisplay ? `<span class="rp-data-card-badge cg-data-card-badge">${idDisplay}</span>` : ""}
+        <div class="rp-data-card-tools">
+            ${idDisplay ? `<span class="rp-data-card-badge cg-data-card-badge">${idDisplay}</span>` : ""}
+            ${bulkControl}
+        </div>
     </div>
     ${fields ? `<div class="rp-data-card-body cg-data-card-body">${fields}</div>` : ""}
     ${actionsHtml ? `<div class="rp-data-card-foot cg-data-card-foot">${actionsHtml}</div>` : ""}
 </article>`;
     }
 
-    function buildSchemaCard(row, schema) {
+    function buildSchemaCard(row, schema, grid) {
         const fields = (schema.fields || []).map(f => `
             <div class="rp-card-field cg-card-field ${f.full ? "rp-card-field--full cg-card-field--full" : ""}">
                 <span>${escapeHtml(f.label)}</span>
@@ -262,6 +284,7 @@
         const actions = schema.actions ? schema.actions(row) : "";
 
         const rowId = row.Id ?? row.id ?? "";
+        const bulkControl = bulkSelectControl(grid, rowId);
         return `
 <article class="rp-data-card cg-data-card ${tone} rp-card-selectable" data-row-id="${escapeHtml(rowId)}" tabindex="0" role="button">
     <div class="rp-data-card-head cg-data-card-head">
@@ -269,11 +292,72 @@
             <div class="rp-data-card-title cg-data-card-title">${escapeHtml(schema.title ? schema.title(row) : "")}</div>
             ${schema.subtitle ? `<div class="rp-data-card-sub cg-data-card-sub">${escapeHtml(schema.subtitle(row) || "")}</div>` : ""}
         </div>
-        ${badge ? `<span class="rp-data-card-badge cg-data-card-badge">${escapeHtml(badge)}</span>` : ""}
+        <div class="rp-data-card-tools">
+            ${badge ? `<span class="rp-data-card-badge cg-data-card-badge">${escapeHtml(badge)}</span>` : ""}
+            ${bulkControl}
+        </div>
     </div>
     ${fields ? `<div class="rp-data-card-body cg-data-card-body">${fields}</div>` : ""}
     ${actions ? `<div class="rp-data-card-foot cg-data-card-foot">${actions}</div>` : ""}
 </article>`;
+    }
+
+    function pageButton(page, current) {
+        const isCurrent = page === current;
+        return `<button type="button" class="rp-cards-page${isCurrent ? " is-active" : ""}" data-rp-page="${page}"${isCurrent ? ' aria-current="page"' : ""}>${page + 1}</button>`;
+    }
+
+    function renderCardsPager(grid) {
+        if (!grid?.api || !grid.$pager?.length) return;
+
+        const info = grid.api.page.info();
+        if (!info || info.recordsDisplay <= 0 || info.pages <= 1) {
+            grid.$pager.empty().toggleClass("is-empty", true);
+            return;
+        }
+
+        const firstShown = info.start + 1;
+        const lastShown = info.end;
+        const current = info.page;
+        const lastPage = info.pages - 1;
+        const from = Math.max(0, current - 2);
+        const to = Math.min(lastPage, current + 2);
+        const pages = [];
+
+        if (from > 0) {
+            pages.push(pageButton(0, current));
+            if (from > 1) pages.push('<span class="rp-cards-page-gap" aria-hidden="true">…</span>');
+        }
+        for (let page = from; page <= to; page++) {
+            pages.push(pageButton(page, current));
+        }
+        if (to < lastPage) {
+            if (to < lastPage - 1) pages.push('<span class="rp-cards-page-gap" aria-hidden="true">…</span>');
+            pages.push(pageButton(lastPage, current));
+        }
+
+        grid.$pager
+            .toggleClass("is-empty", false)
+            .html(`
+                <div class="rp-cards-pager-info">
+                    <strong>${firstShown.toLocaleString("es-AR")}–${lastShown.toLocaleString("es-AR")}</strong>
+                    de ${info.recordsDisplay.toLocaleString("es-AR")} registros
+                </div>
+                <div class="rp-cards-pager-controls">
+                    <button type="button" class="rp-cards-page rp-cards-page--nav" data-rp-page="${current - 1}" ${current <= 0 ? "disabled" : ""} aria-label="Página anterior">
+                        <i class="fa fa-chevron-left" aria-hidden="true"></i><span>Anterior</span>
+                    </button>
+                    <div class="rp-cards-page-numbers">${pages.join("")}</div>
+                    <button type="button" class="rp-cards-page rp-cards-page--nav" data-rp-page="${current + 1}" ${current >= lastPage ? "disabled" : ""} aria-label="Página siguiente">
+                        <span>Siguiente</span><i class="fa fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <label class="rp-cards-page-size">
+                    <span>Mostrar</span>
+                    <select class="rp-cards-page-length" aria-label="Tarjetas por página">
+                        ${[10, 25, 50, 100].map(size => `<option value="${size}"${info.length === size ? " selected" : ""}>${size}</option>`).join("")}
+                    </select>
+                </label>`);
     }
 
     function renderCards(key) {
@@ -298,6 +382,7 @@
 
         const api = grid.api;
         const indexes = api.rows({ page: 'current', search: 'applied' }).indexes();
+        renderCardsPager(grid);
         if (!indexes.length) {
             $cards.html('<div class="rp-cards-empty cg-cards-empty"><i class="fa fa-inbox" aria-hidden="true"></i><span class="kyo-empty-text">Sin registros para mostrar.</span></div>');
             return;
@@ -305,10 +390,11 @@
 
         const html = [];
         indexes.each(idx => {
-            html.push(buildGenericCard(api, idx, schema));
+            html.push(buildGenericCard(api, idx, schema, grid));
         });
         $cards.html(html.join(""));
         restoreCardSelection($cards);
+        syncBulkCardSelection(grid);
     }
 
     function isInteractiveCardTarget(e) {
@@ -324,9 +410,54 @@
         return `idx:${$card.index()}`;
     }
 
-    function seleccionarCard($card) {
+    function tableForGrid(grid) {
+        return grid?.tableId ? document.getElementById(grid.tableId) : null;
+    }
+
+    function syncBulkCardSelection(grid) {
+        const table = tableForGrid(grid);
+        if (!table || !window.KyoBulkSelect) return;
+        const selected = new Set(window.KyoBulkSelect.getSelected(table).map(String));
+        grid.$cards?.find(".rp-data-card, .cg-data-card").each(function () {
+            const $card = $(this);
+            const isSelected = selected.has(String($card.data("rowId")));
+            $card.toggleClass("is-selected", isSelected);
+            $card.find(".rp-card-select-input").prop("checked", isSelected);
+        });
+    }
+
+    function seleccionarCard($card, event) {
         const $grid = $card.closest(".rp-cards-grid, .cg-cards-grid");
         if (!$grid.length) return;
+
+        const gridKey = gridKeyFromCardsContainer($grid);
+        const grid = grids[gridKey];
+        const table = tableForGrid(grid);
+        const rowId = $card.data("rowId");
+        if (table && window.KyoBulkSelect?.getMode(table) === "multi" && rowId !== undefined && rowId !== "") {
+            const $visibleCards = $grid.find(".rp-data-card, .cg-data-card");
+            const currentIndex = $visibleCards.index($card);
+            if (event?.shiftKey && Number.isInteger(grid.lastCardIndex) && grid.lastCardIndex >= 0) {
+                const start = Math.min(grid.lastCardIndex, currentIndex);
+                const end = Math.max(grid.lastCardIndex, currentIndex);
+                const items = $visibleCards.slice(start, end + 1).map(function () {
+                    const id = $(this).data("rowId");
+                    return { id, data: findRowForCard(gridKey, id) };
+                }).get();
+                window.KyoBulkSelect.setItems(table, items, { replace: true });
+                return;
+            }
+
+            const selected = window.KyoBulkSelect.getSelected(table).map(String);
+            const additive = !!(event?.ctrlKey || event?.metaKey);
+            const isSelected = selected.includes(String(rowId));
+            const row = findRowForCard(gridKey, rowId);
+            window.KyoBulkSelect.setSelected(table, rowId, row, additive ? !isSelected : true, {
+                replace: !additive
+            });
+            grid.lastCardIndex = currentIndex;
+            return;
+        }
 
         const key = cardSelectionKey($card);
         const wasSelected = $card.hasClass("is-selected");
@@ -409,7 +540,7 @@
             .off("click.rpCardSelect")
             .on("click.rpCardSelect", ".rp-cards-grid .rp-data-card, .rp-cards-grid .cg-data-card, .cg-cards-grid .rp-data-card, .cg-cards-grid .cg-data-card", function (e) {
                 if (isInteractiveCardTarget(e)) return;
-                seleccionarCard($(this));
+                seleccionarCard($(this), e);
             });
 
         $(document)
@@ -417,8 +548,43 @@
             .on("dblclick.rpCardNav", ".rp-cards-grid .rp-data-card, .rp-cards-grid .cg-data-card, .cg-cards-grid .rp-data-card, .cg-cards-grid .cg-data-card", function (e) {
                 if (isInteractiveCardTarget(e)) return;
                 e.preventDefault();
-                seleccionarCard($(this));
+                seleccionarCard($(this), e);
                 ejecutarDobleClickCard($(this));
+            });
+
+        $(document)
+            .off("change.rpCardBulkSelect")
+            .on("change.rpCardBulkSelect", ".rp-card-select-input", function () {
+                const $card = $(this).closest(".rp-data-card, .cg-data-card");
+                const $cards = $card.closest(".rp-cards-grid, .cg-cards-grid");
+                const gridKey = gridKeyFromCardsContainer($cards);
+                const grid = grids[gridKey];
+                const table = tableForGrid(grid);
+                const rowId = $card.data("rowId");
+                if (!table || rowId === undefined || rowId === "" || !window.KyoBulkSelect) return;
+                const row = findRowForCard(gridKey, rowId);
+                window.KyoBulkSelect.setSelected(table, rowId, row, this.checked, { replace: false });
+            });
+
+        $(document)
+            .off("click.rpCardsPager")
+            .on("click.rpCardsPager", ".rp-cards-pager [data-rp-page]", function () {
+                if (this.disabled) return;
+                const $pager = $(this).closest(".rp-cards-pager");
+                const key = String($pager.attr("id") || "").replace(/^rpCardsPager_/, "");
+                const grid = grids[key];
+                const page = Number($(this).data("rpPage"));
+                if (!grid?.api || !Number.isInteger(page)) return;
+                grid.api.page(page).draw("page");
+            })
+            .off("change.rpCardsPager")
+            .on("change.rpCardsPager", ".rp-cards-page-length", function () {
+                const $pager = $(this).closest(".rp-cards-pager");
+                const key = String($pager.attr("id") || "").replace(/^rpCardsPager_/, "");
+                const grid = grids[key];
+                const length = Number(this.value);
+                if (!grid?.api || !Number.isInteger(length)) return;
+                grid.api.page.len(length).draw();
             });
     }
 
@@ -510,7 +676,7 @@
         if (!$wrap.length) return;
 
         const pageRoot = findPageRoot($table);
-        const { $cards } = ensureCardsContainer($wrap, key);
+        const { $cards, $pager } = ensureCardsContainer($wrap, key);
 
         registerGrid(key, {
             key,
@@ -518,6 +684,7 @@
             selector: `#${tableId}`,
             api,
             $cards,
+            $pager,
             $wrap,
             pageRoot
         });
@@ -600,7 +767,7 @@
         return {
             data,
             columns,
-            language: { url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json" },
+            language: window.kyoDtLanguageEs,
             autoWidth: false,
             scrollX: false,
             pageLength: opts.pageLength ?? 10,
@@ -710,6 +877,14 @@
 
         $(document).on("rpGridViewChanged", function () {
             applyGlobalMode(getPref());
+        });
+
+        document.addEventListener("kyoBulkSelectionChanged", function (event) {
+            const tableId = event.detail?.tableId;
+            if (!tableId) return;
+            Object.keys(grids).forEach(key => {
+                if (grids[key].tableId === tableId) syncBulkCardSelection(grids[key]);
+            });
         });
     });
 })(window, window.jQuery);

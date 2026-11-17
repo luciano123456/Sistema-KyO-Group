@@ -1,19 +1,19 @@
-namespace SistemaKyoGroup.Models.Ventas;
+namespace SistemaKyoGroup.Models.RankingVentas;
 
-public static class VentaTipoVinculo
+public static class RankingVentaTipoVinculo
 {
     public const string Receta = "Receta";
     public const string Insumo = "Insumo";
     public const string Ninguno = "Ninguno";
 }
 
-public class InsumoMatchInfo
+public class RankingVentaInsumoMatchInfo
 {
     public int Id { get; set; }
     public decimal CostoUnitario { get; set; }
 }
 
-public class VentaImportacionListItem
+public class RankingVentaImportacionListItem
 {
     public int Id { get; set; }
     public DateTime Fecha { get; set; }
@@ -32,7 +32,7 @@ public class VentaImportacionListItem
     public DateTime FechaRegistra { get; set; }
 }
 
-public class VentaImportacionDetalleDto
+public class RankingVentaImportacionDetalleDto
 {
     public int Id { get; set; }
     public DateTime Fecha { get; set; }
@@ -48,10 +48,10 @@ public class VentaImportacionDetalleDto
     public decimal TotalGanancia { get; set; }
     public int CantidadItems { get; set; }
     public int ItemsMatched { get; set; }
-    public List<VentaLineaDto> Lineas { get; set; } = new();
+    public List<RankingVentaLineaDto> Lineas { get; set; } = new();
 }
 
-public class VentaLineaDto
+public class RankingVentaLineaDto
 {
     public int Id { get; set; }
     public string Codigo { get; set; } = "";
@@ -67,10 +67,11 @@ public class VentaLineaDto
     public bool Matched { get; set; }
     public int? IdReceta { get; set; }
     public int? IdInsumo { get; set; }
-    public string TipoVinculo { get; set; } = VentaTipoVinculo.Ninguno;
+    public int? IdRubro { get; set; }
+    public string TipoVinculo { get; set; } = RankingVentaTipoVinculo.Ninguno;
 }
 
-public class VentaResumenDto
+public class RankingVentaResumenDto
 {
     public decimal TotalVenta { get; set; }
     public decimal TotalCosto { get; set; }
@@ -86,7 +87,7 @@ public class VentaResumenDto
     public decimal PedidosAprox { get; set; }
 }
 
-public class VentaSeriePunto
+public class RankingVentaSeriePunto
 {
     public string Label { get; set; } = "";
     public DateTime Fecha { get; set; }
@@ -97,7 +98,7 @@ public class VentaSeriePunto
     public decimal Cantidad { get; set; }
 }
 
-public class VentaRubroPunto
+public class RankingVentaRubroPunto
 {
     public string Rubro { get; set; } = "";
     public decimal Cantidad { get; set; }
@@ -105,7 +106,7 @@ public class VentaRubroPunto
     public decimal TotalCosto { get; set; }
 }
 
-public class VentaTopProducto
+public class RankingVentaTopProducto
 {
     public string Codigo { get; set; } = "";
     public string Descripcion { get; set; } = "";
@@ -115,15 +116,15 @@ public class VentaTopProducto
     public decimal TotalCosto { get; set; }
 }
 
-public class VentaMatrizMensualDto
+public class RankingVentaMatrizMensualDto
 {
     public int Anio { get; set; }
     public int Mes { get; set; }
     public List<DateTime> Dias { get; set; } = new();
-    public List<VentaMatrizFila> Filas { get; set; } = new();
+    public List<RankingVentaMatrizFila> Filas { get; set; } = new();
 }
 
-public class VentaMatrizFila
+public class RankingVentaMatrizFila
 {
     public string Codigo { get; set; } = "";
     public string Descripcion { get; set; } = "";
@@ -135,7 +136,7 @@ public class VentaMatrizFila
     public decimal TotalVenta { get; set; }
 }
 
-public class VentaKpiIndexDto
+public class RankingVentaKpiIndexDto
 {
     public int Importaciones { get; set; }
     public decimal VentaPeriodo { get; set; }
@@ -143,10 +144,12 @@ public class VentaKpiIndexDto
     public int ItemsSinMatch { get; set; }
 }
 
-public class VentaPreviewArchivoDto
+public class RankingVentaPreviewArchivoDto
 {
     public string FileKey { get; set; } = "";
     public string NombreArchivo { get; set; } = "";
+    public string HashSHA256 { get; set; } = "";
+    public string Formato { get; set; } = "RankingVentas";
     public string? Informe { get; set; }
     public string? Empresa { get; set; }
     public string? UsuarioExport { get; set; }
@@ -161,13 +164,18 @@ public class VentaPreviewArchivoDto
     public int CantidadLineas { get; set; }
     public int LineasMatched { get; set; }
     public decimal TotalVenta { get; set; }
+    public decimal? TotalDeclarado { get; set; }
+    public decimal TotalCalculado { get; set; }
     public decimal TotalCosto { get; set; }
-    public List<VentaPreviewLineaDto> Lineas { get; set; } = new();
+    public List<RankingVentaPreviewLineaDto> Lineas { get; set; } = new();
+    public List<RankingVentaIncidenciaDto> Incidencias { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
 }
 
-public class VentaPreviewLineaDto
+public class RankingVentaPreviewLineaDto
 {
     public int TempId { get; set; }
+    public int NumeroFilaOrigen { get; set; }
     public string Codigo { get; set; } = "";
     public string Descripcion { get; set; } = "";
     public string? Rubro { get; set; }
@@ -175,30 +183,45 @@ public class VentaPreviewLineaDto
     public decimal Cantidad { get; set; }
     public decimal PrecioUnitario { get; set; }
     public decimal Subtotal { get; set; }
-    public decimal CostoUnitarioExcel { get; set; }
+    public decimal? CostoUnitarioExcel { get; set; }
     public decimal CostoUnitarioSistema { get; set; }
     public decimal SubtotalCosto { get; set; }
     public decimal Ganancia { get; set; }
     public bool Matched { get; set; }
     public int? IdReceta { get; set; }
     public int? IdInsumo { get; set; }
-    public string TipoVinculo { get; set; } = VentaTipoVinculo.Ninguno;
+    public string TipoVinculo { get; set; } = RankingVentaTipoVinculo.Ninguno;
     public bool Incluir { get; set; }
     public string? Warning { get; set; }
 }
 
-public class VentaConfirmArchivoDto
+public class RankingVentaIncidenciaDto
+{
+    public int? NumeroFilaOrigen { get; set; }
+    public string Codigo { get; set; } = "";
+    public string Severidad { get; set; } = "Warning";
+    public string Descripcion { get; set; } = "";
+}
+
+public class RankingVentaConfirmArchivoDto
 {
     public string NombreArchivo { get; set; } = "";
     public DateTime Fecha { get; set; }
+    public DateTime PeriodoDesde { get; set; }
+    public DateTime PeriodoHasta { get; set; }
+    public string TipoPeriodo { get; set; } = "Diario";
+    public string Moneda { get; set; } = "ARS";
+    public string HashSHA256 { get; set; } = "";
+    public decimal? TotalDeclarado { get; set; }
+    public decimal TotalCalculado { get; set; }
     public int IdLocal { get; set; }
     public int IdUnidadNegocio { get; set; }
     public string? Empresa { get; set; }
     public string? Informe { get; set; }
-    public List<VentaConfirmLineaDto> Lineas { get; set; } = new();
+    public List<RankingVentaConfirmLineaDto> Lineas { get; set; } = new();
 }
 
-public class VentaConfirmLineaDto
+public class RankingVentaConfirmLineaDto
 {
     public string Codigo { get; set; } = "";
     public string Descripcion { get; set; } = "";
@@ -210,7 +233,7 @@ public class VentaConfirmLineaDto
     public decimal CostoUnitarioExcel { get; set; }
 }
 
-public class VentaConfirmResultDto
+public class RankingVentaConfirmResultDto
 {
     public string NombreArchivo { get; set; } = "";
     public bool Ok { get; set; }
@@ -220,13 +243,13 @@ public class VentaConfirmResultDto
     public int Lineas { get; set; }
 }
 
-public class VentaConfirmBatchResultDto
+public class RankingVentaConfirmBatchResultDto
 {
     public bool Ok { get; set; }
     public string? Mensaje { get; set; }
     public string? Tipo { get; set; }
     public List<string> RubrosFaltantes { get; set; } = new();
-    public List<VentaConfirmResultDto> Resultados { get; set; } = new();
+    public List<RankingVentaConfirmResultDto> Resultados { get; set; } = new();
     public int? Id { get; set; }
     public int ArchivosOk { get; set; }
     public int ArchivosNuevos { get; set; }

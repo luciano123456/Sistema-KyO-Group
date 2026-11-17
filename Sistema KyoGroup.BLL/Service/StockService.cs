@@ -437,22 +437,84 @@ public class StockService : IStockService, IStockInventarioSync
     {
         if (idImportacion <= 0) return;
         await RevertirVentaImportacionAsync(idImportacion, idUsuario);
+
+        var items = new List<(string Tipo, int Id, decimal Cantidad, string Concepto)>();
         foreach (var l in lineas ?? Array.Empty<ImportacionesReceta>())
         {
             if (l.Cantidad == 0) continue;
+            var cant = -Math.Abs(decimal.Round(l.Cantidad, 4, MidpointRounding.AwayFromZero));
+            if (cant == 0) continue;
+            var concepto = $"Venta #{idImportacion} · {l.Descripcion}";
+            if (concepto.Length > 250) concepto = concepto[..250];
             if (l.IdReceta is int idR && idR > 0)
-            {
-                await Registrar(StockTipoItem.Receta, idR, -Math.Abs(l.Cantidad), fecha,
-                    StockOrigen.Venta, StockOrigen.Venta, idImportacion,
-                    idLocal, idUnidadNegocio, $"Venta #{idImportacion} · {l.Descripcion}", idUsuario);
-            }
+                items.Add((StockTipoItem.Receta, idR, cant, concepto));
             else if (l.IdInsumo is int idI && idI > 0)
-            {
-                await Registrar(StockTipoItem.Insumo, idI, -Math.Abs(l.Cantidad), fecha,
-                    StockOrigen.Venta, StockOrigen.Venta, idImportacion,
-                    idLocal, idUnidadNegocio, $"Venta #{idImportacion} · {l.Descripcion}", idUsuario);
-            }
+                items.Add((StockTipoItem.Insumo, idI, cant, concepto));
         }
+        if (items.Count == 0) return;
+
+        var loc = NormalizarLocal(idLocal);
+        var ahora = DateTime.Now;
+        var user = idUsuario > 0 ? idUsuario : 1;
+        var un = idUnidadNegocio > 0 ? (int?)idUnidadNegocio : null;
+        var recetaIds = items.Where(i => i.Tipo == StockTipoItem.Receta).Select(i => i.Id).Distinct().ToList();
+        var insumoIds = items.Where(i => i.Tipo == StockTipoItem.Insumo).Select(i => i.Id).Distinct().ToList();
+
+        var saldosQuery = _db.StockSaldos.Where(s => s.IdLocal == loc);
+        if (recetaIds.Count > 0 && insumoIds.Count > 0)
+            saldosQuery = saldosQuery.Where(s =>
+                (s.TipoItem == StockTipoItem.Receta && recetaIds.Contains(s.IdItem))
+                || (s.TipoItem == StockTipoItem.Insumo && insumoIds.Contains(s.IdItem)));
+        else if (recetaIds.Count > 0)
+            saldosQuery = saldosQuery.Where(s => s.TipoItem == StockTipoItem.Receta && recetaIds.Contains(s.IdItem));
+        else
+            saldosQuery = saldosQuery.Where(s => s.TipoItem == StockTipoItem.Insumo && insumoIds.Contains(s.IdItem));
+
+        var map = new Dictionary<(string Tipo, int Id), StockSaldo>();
+        foreach (var s in await saldosQuery.ToListAsync())
+            map[(s.TipoItem, s.IdItem)] = s;
+
+        var movimientos = new List<StockMovimiento>(items.Count);
+        foreach (var it in items)
+        {
+            if (!map.TryGetValue((it.Tipo, it.Id), out var saldo))
+            {
+                saldo = new StockSaldo
+                {
+                    TipoItem = it.Tipo,
+                    IdItem = it.Id,
+                    IdLocal = loc,
+                    StockActual = 0,
+                    StockMinimo = 0,
+                    FechaActualiza = ahora
+                };
+                _db.StockSaldos.Add(saldo);
+                map[(it.Tipo, it.Id)] = saldo;
+            }
+
+            saldo.StockActual = decimal.Round(saldo.StockActual + it.Cantidad, 4, MidpointRounding.AwayFromZero);
+            saldo.FechaActualiza = ahora;
+            movimientos.Add(new StockMovimiento
+            {
+                TipoItem = it.Tipo,
+                IdItem = it.Id,
+                Fecha = fecha,
+                Cantidad = it.Cantidad,
+                StockResultante = saldo.StockActual,
+                TipoMov = StockOrigen.Venta,
+                Origen = StockOrigen.Venta,
+                IdOrigen = idImportacion,
+                IdLocal = loc,
+                IdUnidadNegocio = un,
+                Concepto = it.Concepto,
+                Anulado = false,
+                IdUsuarioRegistra = user,
+                FechaRegistra = ahora
+            });
+        }
+
+        _db.StockMovimientos.AddRange(movimientos);
+        await _db.SaveChangesAsync();
     }
 
     public Task RevertirVentaImportacionAsync(int idImportacion, int idUsuario)

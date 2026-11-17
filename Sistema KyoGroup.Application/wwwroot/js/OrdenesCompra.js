@@ -240,11 +240,7 @@ async function configurarDataTableOC(data) {
 
         gridOrdenes = $('#grd_OrdenesCompra').DataTable({
             data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [

@@ -16,3 +16,16 @@ public class GridResult<T>
     public int Filtered { get; set; }
     public List<T> Items { get; set; } = new();
 }
+
+public static class GridQueryExtensions
+{
+    /// <summary>Take menor o igual a 0 no aplica límite: es la opción "Todos".</summary>
+    public static IQueryable<T> Paginar<T>(this IQueryable<T> query, int skip, int take)
+    {
+        if (skip > 0)
+            query = query.Skip(skip);
+        if (take > 0)
+            query = query.Take(take);
+        return query;
+    }
+}

@@ -1,88 +1,26 @@
 (function () {
     'use strict';
-
-    function authHeaders() {
-        return { Authorization: 'Bearer ' + (window.token || localStorage.getItem('JwtToken') || '') };
-    }
-    function money(n) {
-        return Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
-    }
-
-    function vinculoBadge(row) {
-        const tipo = (row.TipoVinculo || '').toString();
-        const title = 'Producto del Excel = SKU de una receta o insumo del sistema';
-        if (tipo === 'Receta' || row.IdReceta) {
-            return `<span class="vt-badge-ok" title="${title}">Receta</span>`;
-        }
-        if (tipo === 'Insumo' || row.IdInsumo) {
-            return `<span class="vt-badge-insumo" title="${title}">Insumo</span>`;
-        }
-        if (row.Matched) {
-            return `<span class="vt-badge-ok" title="${title}">Vinculado</span>`;
-        }
-        return `<span class="vt-badge-miss" title="${title}">Sin vínculo</span>`;
-    }
-
-    const id = Number(document.querySelector('[data-id]')?.dataset?.id || 0);
-
-    async function load() {
-        if (!id) return;
-        const r = await fetch('/Ventas/ObtenerDetalle?id=' + id, { headers: authHeaders() });
-        if (!r.ok) {
-            errorModal('No se encontró la importación');
-            return;
-        }
-        const d = await r.json();
-        const fecha = d.Fecha ? new Date(d.Fecha).toLocaleDateString('es-AR') : '';
-        document.getElementById('detTitulo').textContent = `${d.LocalNombre || 'Venta'} · ${fecha}`;
-        document.getElementById('detSub').textContent = `Importación #${d.Id || id}`;
-        document.getElementById('detVenta').textContent = money(d.TotalVenta);
-        document.getElementById('detCosto').textContent = money(d.TotalCosto);
-        document.getElementById('detGanancia').textContent = money(d.TotalGanancia);
-        const items = d.CantidadItems ?? (d.Lineas || []).length;
-        const matched = d.ItemsMatched ?? 0;
-        const pct = items ? Math.round(100 * matched / items) : 0;
-        document.getElementById('detItems').textContent = String(items);
-        document.getElementById('detMatch').textContent = `${matched}/${items} (${pct}%)`;
-        document.getElementById('detArchivo').textContent = d.NombreArchivo || '—';
-        document.getElementById('detUsuario').textContent = d.UsuarioNombre || '—';
-        document.getElementById('detUn').textContent = d.UnidadNegocioNombre || '—';
-        document.getElementById('detItemsMeta').textContent = `${items} ítems · ${matched} vinculados (${pct}%)`;
-
-        $('#grd_Detalle').DataTable({
-            data: d.Lineas || [],
-            pageLength: 50,
-            order: [[5, 'desc']],
-            language: window.kyoDtLanguageEs || undefined,
-            columns: [
-                { data: 'Codigo' },
-                {
-                    data: 'Descripcion',
-                    render: (v, t, row) => {
-                        if (row.IdReceta) return `<a href="/Recetas/NuevoModif?id=${row.IdReceta}">${v || ''}</a>`;
-                        if (row.IdInsumo) return `<a href="/Insumos?sku=${encodeURIComponent(row.Codigo || '')}">${v || ''}</a>`;
-                        return v || '';
-                    }
-                },
-                { data: 'Rubro' },
-                { data: 'Cantidad' },
-                { data: 'PrecioUnitario', render: money },
-                { data: 'Subtotal', render: money },
-                { data: 'SubtotalCosto', render: money },
-                { data: 'Ganancia', render: money },
-                {
-                    data: 'TipoVinculo',
-                    orderable: false,
-                    render: (v, t, row) => vinculoBadge(row)
-                }
-            ]
-        });
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('btnHistorialDet')?.addEventListener('click', () => {
-            if (typeof verHistorialEntidad === 'function') verHistorialEntidad('Importacion', id);
-        });
-        load();
+    const C = window.VentasCore, root = document.getElementById('vxDetail');
+    if (!C || !root) return;
+    const state = document.getElementById('vxDetailState'), content = document.getElementById('vxDetailContent');
+    const text = (id, value) => { document.getElementById(id).textContent = value; };
+    const entries = values => Object.entries(values).map(([label, value]) => `<div><dt>${C.esc(label)}</dt><dd>${C.esc(value ?? '—')}</dd></div>`).join('');
+    document.addEventListener('DOMContentLoaded', async () => {
+        const id = Number(root.dataset.id || 0);
+        if (!id) { C.state(state, 'error', 'La operación solicitada no es válida.'); return; }
+        C.state(state, 'loading', 'Cargando el detalle de la operación…');
+        try {
+            const d = await C.get('/Ventas/ObtenerOperacion?' + C.query({ id }));
+            state.hidden = true; content.classList.remove('d-none');
+            text('vxDetailSubtitle', `${d.IdVenta} · ${C.date(d.Fecha)} · ${d.LocalNombre}`);
+            text('dTotal', C.money(d.Total)); text('dStatus', d.Anulada ? 'Anulada' : d.EsNotaCredito ? 'Nota de crédito' : 'Activa');
+            text('dCobrado', C.money(d.ImporteCobrado)); text('dDifference', `Diferencia ${C.money(Number(d.Total || 0) - Number(d.ImporteCobrado || 0))}`);
+            text('dSubtotal', C.money(d.Subtotal)); text('dDiscount', `Descuento ${C.money(d.Descuento)}`);
+            text('dCubiertos', Number(d.Cubiertos || 0).toLocaleString('es-AR')); text('dChannel', `${d.Canal || 'Sin canal'} · ${d.Turno || 'Sin turno'}`);
+            document.getElementById('dOperation').innerHTML = entries({ 'ID venta': d.IdVenta, 'Fecha y hora': new Date(d.Fecha).toLocaleString('es-AR'), Local: d.LocalNombre, Canal: d.Canal, Turno: d.Turno, Mesa: d.Mesa, Concepto: d.Concepto, 'Forma de pago original': d.FormaPagoOriginal, 'Importación': `#${d.IdImportacion}` });
+            document.getElementById('dFiscal').innerHTML = entries({ Cliente: d.Cliente, Mozo: d.Mozo, 'Razón social': d.RazonSocial, Documento: d.NumeroDocumento, 'Tipo comprobante': d.TipoComprobante, 'Nº comprobante': d.NroComp });
+            const payments = d.Pagos || [];
+            document.getElementById('dPayments').innerHTML = payments.length ? payments.map(x => `<tr><td>${C.esc(x.Medio)}</td><td>${C.esc(x.Moneda)}</td><td class="text-end">${C.money(x.Importe)}</td></tr>`).join('') : '<tr><td colspan="3"><div class="vx-state-inline">Sin pagos desglosados.</div></td></tr>';
+        } catch (e) { C.state(state, 'error', e.message || 'No se pudo cargar la operación.'); }
     });
 })();

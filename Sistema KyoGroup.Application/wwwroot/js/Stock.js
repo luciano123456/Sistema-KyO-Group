@@ -326,13 +326,17 @@ async function cargarInventario() {
             data: rows,
             pageLength: 25,
             order: [[7, 'asc']],
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             columns: [
                 {
-                    data: null, orderable: false, className: 'text-center',
-                    render: (_, __, row) =>
-                        `<button type="button" class="btn btn-sm rp-act rp-act-edit" title="Ajustar" onclick="stkAbrirAjuste('${row.TipoItem}',${row.IdItem},${row.IdLocal || 0})"><i class="fa fa-pencil"></i></button>
-                         <button type="button" class="btn btn-sm rp-act" title="Transferir" onclick="stkAbrirTransferencia('${row.TipoItem}',${row.IdItem},${row.IdLocal || 0})"><i class="fa fa-exchange"></i></button>`
+                    data: null, orderable: false, searchable: false, className: 'text-center rp-col-acciones',
+                    render: (_, t, row) => {
+                        if (t !== 'display') return '';
+                        return `<div class="rp-row-actions">
+                            <button type="button" class="btn btn-sm rp-act rp-act-edit" title="Ajustar" onclick="stkAbrirAjuste('${row.TipoItem}',${row.IdItem},${row.IdLocal || 0})"><i class="fa fa-pencil-square-o"></i></button>
+                            <button type="button" class="btn btn-sm rp-act rp-act-view" title="Transferir" onclick="stkAbrirTransferencia('${row.TipoItem}',${row.IdItem},${row.IdLocal || 0})"><i class="fa fa-random"></i></button>
+                        </div>`;
+                    }
                 },
                 { data: 'TipoItem', render: (d, t) => renderTipoDt(d, t) },
                 { data: 'Nombre' },
@@ -374,7 +378,7 @@ async function cargarMovimientos() {
             data: rows,
             pageLength: 25,
             order: [[0, 'desc']],
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             columns: [
                 { data: 'Fecha', render: d => TS.dateTime(d) },
                 { data: 'TipoItem', render: (d, t) => renderTipoDt(d, t) },
@@ -430,7 +434,7 @@ async function cargarAlertas() {
         $t.DataTable({
             data: rows,
             pageLength: 25,
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             columns: [
                 { data: 'TipoItem', render: (d, t) => renderTipoDt(d, t) },
                 { data: 'Nombre' },
@@ -776,9 +780,9 @@ async function guardarAjuste() {
     const r = await TS.ejecutar(TS.post('/Stock/Movimiento', {
         TipoItem: document.getElementById('ajTipo').value,
         IdItem: Number(document.getElementById('ajItem').value || 0),
-        Cantidad: Number(document.getElementById('ajCantidad').value || 0),
+        Cantidad: formatearSinMiles(document.getElementById('ajCantidad').value),
         Sentido: STK.sentido === 'OUT' ? 'OUT' : 'IN',
-        StockMinimo: minRaw === '' ? null : Number(minRaw),
+        StockMinimo: minRaw === '' ? null : formatearSinMiles(minRaw),
         Concepto: document.getElementById('ajConcepto').value,
         Fecha: document.getElementById('ajFecha').value,
         IdLocal: Number(document.getElementById('ajLocal')?.value || 0)
@@ -849,7 +853,7 @@ async function guardarTransferencia() {
     const r = await TS.ejecutar(TS.post('/Stock/Transferir', {
         TipoItem: document.getElementById('trTipo').value,
         IdItem: Number(document.getElementById('trItem').value || 0),
-        Cantidad: Number(document.getElementById('trCantidad').value || 0),
+        Cantidad: formatearSinMiles(document.getElementById('trCantidad').value),
         IdLocalOrigen: Number(document.getElementById('trOrigen').value || 0),
         IdLocalDestino: Number(document.getElementById('trDestino').value || 0),
         Concepto: document.getElementById('trConcepto').value,

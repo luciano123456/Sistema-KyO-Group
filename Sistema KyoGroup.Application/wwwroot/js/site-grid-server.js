@@ -283,6 +283,10 @@
                 (opts.columns || opts.data !== undefined || opts.ajax || opts.serverSide);
 
             if (isInit) {
+                if (!opts.lengthMenu) {
+                    opts.lengthMenu = [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Todos']];
+                }
+
                 const wantScroll = opts.kyoScroll !== false;
                 // Preferir wrap CSS (.kyo-dt-scroll). scrollX nativo solo con kyoNativeScroll: true
                 if (wantScroll && opts.kyoNativeScroll !== true) {
@@ -338,7 +342,18 @@
                 };
             }
 
-            return original.apply(this, args);
+            const result = original.apply(this, args);
+
+            /* El wrap tiene que existir ya en el primer pintado. initComplete es async
+               y hasta que termina la tabla se estira al ancho de la página. */
+            if (isInit && opts.kyoScroll !== false && opts.kyoNativeScroll !== true) {
+                try {
+                    const api = (result && typeof result.table === 'function') ? result : null;
+                    if (api) window.kyoEnsureTableScrollWrap(api);
+                } catch (e) { /* ignore */ }
+            }
+
+            return result;
         };
 
         Object.keys(original).forEach(function (key) {
@@ -384,18 +399,11 @@
         let controller = null;
         let lastDraw = 0;
 
-        return function (data, callback) {
-            if (controller) {
-                try { controller.abort(); } catch { /* ignore */ }
-            }
-            controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-            const myDraw = data.draw;
-            lastDraw = myDraw;
-
+        function buildParams(data, start, length) {
             const params = new URLSearchParams();
             params.set('draw', String(data.draw));
-            params.set('start', String(data.start));
-            params.set('length', String(data.length));
+            params.set('start', String(start));
+            params.set('length', String(length));
 
             if (data.search && data.search.value) {
                 params.set('search[value]', data.search.value);
@@ -419,17 +427,69 @@
                 const v = extra[k];
                 if (v !== undefined && v !== null) params.set(k, String(v));
             });
+            return params;
+        }
 
+        function fetchPage(data, start, length, signal) {
             const fetchOpts = { method: 'GET', headers: authHeaders() };
-            if (controller) fetchOpts.signal = controller.signal;
+            if (signal) fetchOpts.signal = signal;
+            return fetch(url + '?' + buildParams(data, start, length).toString(), fetchOpts)
+                .then(function (r) { return r.json(); });
+        }
 
-            fetch(url + '?' + params.toString(), fetchOpts)
-                .then(function (r) { return r.json(); })
-                .then(function (json) {
-                    // Ignorar respuestas viejas si llegó otra más nueva
+        return function (data, callback) {
+            if (controller) {
+                try { controller.abort(); } catch { /* ignore */ }
+            }
+            controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const myDraw = data.draw;
+            lastDraw = myDraw;
+            const signal = controller ? controller.signal : undefined;
+            const quiereTodos = !(data.length > 0);
+
+            const finish = function (json) {
+                if (myDraw !== lastDraw) return;
+                callback(json);
+            };
+
+            const run = async function () {
+                if (!quiereTodos) {
+                    finish(await fetchPage(data, data.start, data.length, signal));
+                    return;
+                }
+
+                const first = await fetchPage(data, 0, -1, signal);
+                if (myDraw !== lastDraw) return;
+                const filtered = Number(first && first.recordsFiltered) || 0;
+                const rows = first && Array.isArray(first.data) ? first.data : [];
+                if (rows.length >= filtered) {
+                    finish(first);
+                    return;
+                }
+
+                // El servidor devolvió menos filas que el total (length=-1 recortado).
+                // Se pide de a 200, que es el tope de página, hasta completar.
+                const size = rows.length > 1 ? rows.length : 200;
+                const all = rows.length > 1 ? rows.slice() : [];
+                let start = all.length;
+                let guard = 0;
+                while (start < filtered && guard < 100) {
+                    guard += 1;
                     if (myDraw !== lastDraw) return;
-                    callback(json);
-                })
+                    const page = await fetchPage(data, start, size, signal);
+                    const chunk = page && Array.isArray(page.data) ? page.data : [];
+                    if (!chunk.length) break;
+                    all.push.apply(all, chunk);
+                    start += chunk.length;
+                    if (chunk.length < size) break;
+                }
+                finish(Object.assign({}, first, {
+                    recordsFiltered: filtered,
+                    data: all
+                }));
+            };
+
+            run()
                 .catch(function (err) {
                     if (err && (err.name === 'AbortError' || err.code === 20)) return;
                     if (myDraw !== lastDraw) return;
@@ -454,7 +514,7 @@
         decimal: ',',
         thousands: '.',
         processing: 'Procesando...',
-        search: 'Buscar:',
+        search: '',
         lengthMenu: 'Mostrar _MENU_ registros',
         info: 'Mostrando _START_ a _END_ de _TOTAL_ registros',
         infoEmpty: 'Mostrando 0 a 0 de 0 registros',
@@ -472,6 +532,29 @@
         aria: {
             sortAscending: ': activar para ordenar ascendente',
             sortDescending: ': activar para ordenar descendente'
+        },
+        buttons: {
+            pageLength: {
+                _: 'Mostrar %d registros',
+                '-1': 'Todos'
+            }
         }
     };
+
+    function kyoDecorateDtSearch(root) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('.dataTables_filter input, .dt-search input').forEach(function (input) {
+            if (input.dataset.rpSearch === '1') return;
+            input.dataset.rpSearch = '1';
+            if (!input.getAttribute('placeholder')) input.setAttribute('placeholder', 'Buscar…');
+            if (!input.getAttribute('aria-label')) input.setAttribute('aria-label', 'Buscar en la tabla');
+        });
+    }
+
+    if (window.jQuery) {
+        window.jQuery(document).on('init.dt', function (e, settings) {
+            kyoDecorateDtSearch(settings && settings.nTableWrapper);
+        });
+        window.jQuery(function () { kyoDecorateDtSearch(document); });
+    }
 })(window);

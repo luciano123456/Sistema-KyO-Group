@@ -15,6 +15,7 @@ namespace SistemaKyoGroup.BLL.Service
         Task<Proveedor> Obtener(int id);
         Task<IQueryable<Proveedor>> ObtenerTodos();
         Task<Proveedor?> BuscarDuplicado(string nombre, string? cuit, int idExcluir);
+        Task<string?> GuardarImportacion(IReadOnlyList<Proveedor> altas, IReadOnlyList<Proveedor> actualizaciones, int? userId);
         Task<GridResult<Proveedor>> ListarPaginado(GridQuery query);
     }
 }

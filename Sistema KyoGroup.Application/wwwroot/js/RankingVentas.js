@@ -1,4 +1,4 @@
-let gridVentas;
+var gridRankingVentas;
 
 function money(n) {
     return Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
@@ -8,8 +8,12 @@ function authHeaders() {
     return { Authorization: 'Bearer ' + (window.token || localStorage.getItem('JwtToken') || '') };
 }
 
+function rkEl(id) {
+    return document.getElementById(id);
+}
+
 function verVenta(id) {
-    window.location.href = '/Ventas/Detalle?id=' + id;
+    window.location.href = '/RankingVentas/Detalle?id=' + id;
 }
 
 function verHistorialVenta(id) {
@@ -24,14 +28,14 @@ async function eliminarVenta(id) {
     });
     if (!ok) return;
     try {
-        const r = await fetch('/Ventas/Eliminar', {
+        const r = await fetch('/RankingVentas/Eliminar', {
             method: 'POST',
             headers: { ...authHeaders(), 'Content-Type': 'application/json' },
             body: JSON.stringify({ Id: id })
         });
         const d = await r.json();
         if (d.valor) {
-            kyoGridReload(gridVentas);
+            kyoGridReload(gridRankingVentas);
             cargarKpis();
             exitoModal('Importación eliminada correctamente.');
         } else {
@@ -43,7 +47,7 @@ async function eliminarVenta(id) {
 }
 
 async function cargarLocalesFiltro() {
-    const sel = document.getElementById('fltLocal');
+    const sel = rkEl('rkFltLocal');
     if (!sel) return;
     try {
         const r = await fetch('/Locales/Lista', { headers: authHeaders() });
@@ -59,20 +63,24 @@ async function cargarLocalesFiltro() {
 }
 
 async function cargarKpis() {
+    const fltDesde = rkEl('rkFltDesde');
+    const fltHasta = rkEl('rkFltHasta');
     const p = new URLSearchParams();
-    if (fltDesde.value) p.set('fechaDesde', fltDesde.value);
-    if (fltHasta.value) p.set('fechaHasta', fltHasta.value);
-    const r = await fetch('/Ventas/Kpis?' + p.toString(), { headers: authHeaders() });
+    if (fltDesde?.value) p.set('fechaDesde', fltDesde.value);
+    if (fltHasta?.value) p.set('fechaHasta', fltHasta.value);
+    const r = await fetch('/RankingVentas/Kpis?' + p.toString(), { headers: authHeaders() });
     if (!r.ok) return;
     const d = await r.json();
-    document.getElementById('kpiImportaciones').textContent = d.Importaciones ?? 0;
-    document.getElementById('kpiVenta').textContent = money(d.VentaPeriodo);
-    document.getElementById('kpiLocales').textContent = d.LocalesCargados ?? 0;
-    document.getElementById('kpiSinMatch').textContent = d.ItemsSinMatch ?? 0;
+    const set = (id, v) => { const el = rkEl(id); if (el) el.textContent = v; };
+    set('rkKpiImportaciones', d.Importaciones ?? 0);
+    set('rkKpiVenta', money(d.VentaPeriodo));
+    set('rkKpiLocales', d.LocalesCargados ?? 0);
+    set('rkKpiSinMatch', d.ItemsSinMatch ?? 0);
 }
 
 async function initVentasGrid() {
-    gridVentas = $('#grd_Ventas').DataTable({
+    if (!document.getElementById('grd_RankingVentas')) return;
+    gridRankingVentas = $('#grd_RankingVentas').DataTable({
         processing: true,
         serverSide: true,
         searching: true,
@@ -81,10 +89,10 @@ async function initVentasGrid() {
         language: window.kyoDtLanguageEs || undefined,
         columnDefs: columnDefsGridLista(),
         kyoColumnFilterSkip: [0],
-        ajax: kyoServerGridAjax('/Ventas/ListaPaginada', () => ({
-            fechaDesde: fltDesde.value || '',
-            fechaHasta: fltHasta.value || '',
-            idLocal: fltLocal.value || 0
+        ajax: kyoServerGridAjax('/RankingVentas/ListaPaginada', () => ({
+            fechaDesde: rkEl('rkFltDesde')?.value || '',
+            fechaHasta: rkEl('rkFltHasta')?.value || '',
+            idLocal: rkEl('rkFltLocal')?.value || 0
         })),
         columns: [
             columnaGridAcciones({ ver: 'verVenta', historial: 'verHistorialVenta', eliminar: 'eliminarVenta' }),
@@ -109,34 +117,38 @@ async function initVentasGrid() {
             }, 50);
         }
     });
+    window.gridRankingVentas = gridRankingVentas;
 }
 
 $(document).ready(async () => {
-    const vf = window.kyoVentasFiltros;
+    const fltDesde = rkEl('rkFltDesde');
+    const fltHasta = rkEl('rkFltHasta');
+    const fltLocal = rkEl('rkFltLocal');
+    if (!fltDesde || !fltHasta || !fltLocal) return;
+
     await cargarLocalesFiltro();
 
-    if (vf) vf.applyToDom(vf.load());
-    else {
-        const hoy = new Date();
-        const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-        fltDesde.value = desde.toISOString().slice(0, 10);
-        fltHasta.value = hoy.toISOString().slice(0, 10);
-    }
+    const hoy = new Date();
+    const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    fltDesde.value = desde.toISOString().slice(0, 10);
+    fltHasta.value = hoy.toISOString().slice(0, 10);
 
     await cargarKpis();
     await initVentasGrid();
 
-    if (vf) {
-        // Guarda al cambiar; al Filtrar también (ver handler abajo)
-        [fltDesde, fltHasta, fltLocal].forEach(el => {
-            if (!el) return;
-            el.addEventListener('change', () => vf.persistFromDom());
-        });
-    }
-
     $('#btnFiltrar').on('click', () => {
-        if (vf) vf.persistFromDom();
         cargarKpis();
-        kyoGridReload(gridVentas);
+        kyoGridReload(gridRankingVentas);
+    });
+
+    document.addEventListener('ventas:importadas', () => {
+        cargarKpis();
+        if (gridRankingVentas) kyoGridReload(gridRankingVentas);
+    });
+
+    window.addEventListener('rk:section', ev => {
+        if (ev.detail?.name === 'historial' && gridRankingVentas) {
+            try { gridRankingVentas.columns.adjust().draw(false); } catch { /* ignore */ }
+        }
     });
 });

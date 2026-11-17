@@ -4,90 +4,335 @@
 }
 
 @section Estilos {
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
-    <link rel="stylesheet" href="~/css/Ventas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/VentasTransaccional.css" asp-append-version="true" />
 }
 
-<div class="container page-99 vt-page">
-    <header class="vt-hero">
-        <div class="vt-hero-glow vt-hero-glow--rose"></div>
-        <div class="vt-hero-glow vt-hero-glow--sage"></div>
-        <div class="vt-hero-inner">
-            <div class="vt-hero-left">
-                <span class="vt-hero-icon"><i class="fa fa-shopping-bag"></i></span>
+<div class="container page-99 vx-page vx-shell">
+    <header class="vx-hero">
+        <div class="vx-hero-inner">
+            <div class="vx-hero-left">
+                <span class="vx-hero-icon"><i class="fa fa-shopping-bag"></i></span>
                 <div>
-                    <h1 class="vt-hero-title">Ventas</h1>
-                    <p class="vt-hero-sub">Importaciones Maxi Rest por local y fecha</p>
-                </div>
-            </div>
-            <div class="vt-hero-actions">
-                <a href="@Url.Action("Analisis", "Ventas")" class="cc-header-link cc-header-link--analisis cc-header-link--compact">
-                    <span class="cc-header-link-icon"><i class="fa fa-bar-chart"></i></span>
-                    <span class="cc-header-link-text">
-                        <span class="cc-header-link-title">Análisis</span>
-                        <span class="cc-header-link-sub">Promedios y rankings</span>
-                    </span>
-                </a>
-                <div class="vt-kpi-row">
-                    <div class="vt-kpi"><div class="label">Importaciones</div><div class="value" id="kpiImportaciones">0</div></div>
-                    <div class="vt-kpi"><div class="label">Venta período</div><div class="value" id="kpiVenta">$0</div></div>
-                    <div class="vt-kpi vt-kpi--sage"><div class="label">Locales</div><div class="value" id="kpiLocales">0</div></div>
-                    <div class="vt-kpi vt-kpi--warn" title="Producto del Excel = SKU de una receta o insumo del sistema">
-                        <div class="label">Sin vínculo</div><div class="value" id="kpiSinMatch">0</div>
-                    </div>
+                    <div class="vx-eyebrow">Ventas transaccionales</div>
+                    <h1 class="vx-hero-title">Ventas</h1>
+                    <p class="vx-hero-sub">Dashboard, importación, operaciones, análisis y conciliación en un solo módulo.</p>
                 </div>
             </div>
         </div>
     </header>
 
-    <div class="card-glass vt-toolbar">
-        <div class="vt-filters">
-            <div class="vt-filter-field">
-                <label for="fltDesde">Desde</label>
-                <input type="date" class="form-control vt-toolbar-control" id="fltDesde" />
-            </div>
-            <div class="vt-filter-field">
-                <label for="fltHasta">Hasta</label>
-                <input type="date" class="form-control vt-toolbar-control" id="fltHasta" />
-            </div>
-            <div class="vt-filter-field vt-filter-field--grow">
-                <label for="fltLocal">Local</label>
-                <select class="form-select vt-toolbar-control" id="fltLocal"><option value="0">Todos</option></select>
-            </div>
-            <div class="vt-filter-field vt-filter-field--action">
-                <label class="vt-label-spacer" aria-hidden="true">&nbsp;</label>
-                <button type="button" class="btn btn-outline-secondary vt-toolbar-btn" id="btnFiltrar">
-                    <i class="fa fa-filter"></i> Filtrar
-                </button>
-            </div>
+    <nav class="vx-tabs" id="vxTabs" role="tablist" aria-label="Secciones de ventas">
+        <button type="button" class="vx-tab is-active" role="tab" data-vx-tab="dashboard" aria-selected="true"><i class="fa fa-dashboard"></i><span>Dashboard</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="importar" aria-selected="false"><i class="fa fa-upload"></i><span>Importar</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="operaciones" aria-selected="false"><i class="fa fa-list-alt"></i><span>Operaciones</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="analisis" aria-selected="false"><i class="fa fa-bar-chart"></i><span>Análisis</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="conciliacion" aria-selected="false"><i class="fa fa-check-square-o"></i><span>Conciliación</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="ajustes" aria-selected="false"><i class="fa fa-sliders"></i><span>Ajustes</span></button>
+        <button type="button" class="vx-tab" role="tab" data-vx-tab="calidad" aria-selected="false"><i class="fa fa-shield"></i><span>Calidad</span></button>
+    </nav>
+
+    <div id="vxSetupBanner" class="vx-setup-banner d-none" role="status">
+        <i class="fa fa-database" aria-hidden="true"></i>
+        <div>
+            <strong>Falta aplicar el script SQL 026</strong>
+            <p>Las tablas de ventas todavía no están en la base. Ejecutá <code>026_Ventas_Ranking_Completo.sql</code> y volvé a entrar.</p>
         </div>
-        <a class="btn btn-new vt-toolbar-cta" href="@Url.Action("Importar", "Ventas")">
-            <i class="fa fa-upload me-1"></i> Importar Excel
-        </a>
     </div>
 
-    <div class="card-glass vt-table-card">
-        <div class="dt-dark-wrap">
-            <table class="dt-dark display nowrap compact" id="grd_Ventas" data-dt-row-select="multi" style="width:100%">
-                <thead>
-                    <tr>
-                        <th></th>
-                        <th>Id</th>
-                        <th>Fecha</th>
-                        <th>Local</th>
-                        <th>UN</th>
-                        <th>Venta</th>
-                        <th>Costo</th>
-                        <th>Usuario</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-    </div>
+    <!-- Dashboard -->
+    <section class="vx-panel is-active" data-ventas-panel="dashboard" role="tabpanel">
+        <section class="vx-card">
+            <form class="vx-filters" id="vxDashboardFilters">
+                <div>
+                    <label for="vxDashLocal">Local</label>
+                    <select class="form-select" id="vxDashLocal"></select>
+                </div>
+                <div>
+                    <label for="vxDashDesde">Desde</label>
+                    <input class="form-control" type="date" id="vxDashDesde" />
+                </div>
+                <div>
+                    <label for="vxDashHasta">Hasta</label>
+                    <input class="form-control" type="date" id="vxDashHasta" />
+                </div>
+                <div></div>
+                <button class="btn btn-new" type="submit"><i class="fa fa-refresh"></i> Actualizar</button>
+            </form>
+        </section>
+
+        <section class="vx-kpis" aria-label="Indicadores de ventas">
+            <article class="vx-kpi"><small>Venta neta</small><strong id="kpiVenta">$0</strong><span id="kpiVentaSub">Bruta $0</span></article>
+            <article class="vx-kpi vx-kpi--blue"><small>Operaciones</small><strong id="kpiOperaciones">0</strong><span id="kpiTicket">Ticket $0</span></article>
+            <article class="vx-kpi vx-kpi--sage"><small>Total cobrado</small><strong id="kpiCobrado">$0</strong><span id="kpiDiferencia">Diferencia $0</span></article>
+            <article class="vx-kpi vx-kpi--warn"><small>Completitud</small><strong id="kpiCompletitud">0%</strong><span id="kpiDias">0 de 0 días/local</span></article>
+        </section>
+
+        <section class="vx-card">
+            <div class="vx-section-head">
+                <div>
+                    <h2>Historial de importaciones</h2>
+                    <p>Fuentes de detalle y consolidado confirmadas.</p>
+                </div>
+                <a class="btn btn-sm btn-outline-secondary" href="#" data-vx-goto="calidad">Ver incidencias</a>
+            </div>
+            <div id="vxHistoryState"></div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead>
+                        <tr>
+                            <th>Importada</th><th>Período</th><th>Local</th><th>Fuente</th>
+                            <th>Archivo</th><th class="text-end">Registros</th><th class="text-end">Total</th><th>Calidad</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vxHistoryRows"></tbody>
+                </table>
+            </div>
+            <div class="vx-pager" id="vxHistoryPager"></div>
+        </section>
+    </section>
+
+    <!-- Importar -->
+    <section class="vx-panel" data-ventas-panel="importar" role="tabpanel" hidden>
+        <ol class="vx-wizard" id="vxWizard">
+            <li class="is-active">1. Archivo</li>
+            <li>2. Previsualización</li>
+            <li>3. Mapeo</li>
+            <li>4. Confirmación</li>
+        </ol>
+        <section class="vx-card">
+            <div class="vx-upload" id="vxDrop">
+                <i class="fa fa-file-excel-o"></i>
+                <h2>Seleccioná un Excel</h2>
+                <p>.xlsx o .xlsm, hasta 25 MB. BASE se inspecciona pero no se importa.</p>
+                <input id="vxFile" type="file" accept=".xlsx,.xlsm" hidden />
+                <button class="btn btn-new" id="vxChoose" type="button">Elegir archivo</button>
+            </div>
+            <div class="vx-prelocal">
+                <label for="vxImportLocal">Local para detalle transaccional</label>
+                <select class="form-select" id="vxImportLocal"><option value="">Seleccionar después de leer</option></select>
+                <small>Obligatorio para archivos de detalle. También detecta idempotencia por hash/local.</small>
+            </div>
+        </section>
+        <div id="vxImportState"></div>
+        <section class="vx-card d-none" id="vxPreview">
+            <div class="vx-section-head">
+                <div>
+                    <div class="vx-eyebrow" id="vxFormat">Formato</div>
+                    <h2 id="vxFileName">Previsualización</h2>
+                </div>
+                <span class="vx-badge vx-badge--info" id="vxHash"></span>
+            </div>
+            <div class="vx-counts" id="vxCounts"></div>
+            <div class="vx-import-meta" id="vxMeta"></div>
+            <div id="vxMapping"></div>
+            <div class="vx-incidents">
+                <h3>Incidencias</h3>
+                <div id="vxIncidents"></div>
+            </div>
+            <div class="vx-section-head">
+                <div>
+                    <h3>Muestra de filas</h3>
+                    <p>Se muestran como máximo 20; al confirmar se envía la previsualización completa.</p>
+                </div>
+            </div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead id="vxSampleHead"></thead>
+                    <tbody id="vxSampleRows"></tbody>
+                </table>
+            </div>
+            <div class="form-check form-switch mt-3">
+                <input class="form-check-input" type="checkbox" id="vxReplace" />
+                <label class="form-check-label" for="vxReplace">Reemplazar si el hash, operación o período ya existe</label>
+            </div>
+            <div class="vx-confirm-actions">
+                <button class="btn btn-outline-secondary" type="button" id="vxReset">Elegir otro</button>
+                <button class="btn btn-new" type="button" id="vxConfirm"><i class="fa fa-check"></i> Confirmar importación</button>
+            </div>
+        </section>
+    </section>
+
+    <!-- Operaciones -->
+    <section class="vx-panel" data-ventas-panel="operaciones" role="tabpanel" hidden>
+        <section class="vx-card">
+            <form class="vx-filters" data-role="filters">
+                <div><label>Local</label><select class="form-select" data-role="local"></select></div>
+                <div><label>Desde</label><input class="form-control" type="date" data-role="desde" /></div>
+                <div><label>Hasta</label><input class="form-control" type="date" data-role="hasta" /></div>
+                <div><label>Buscar</label><input class="form-control" data-role="buscar" placeholder="Venta, comprobante o canal" /></div>
+                <button class="btn btn-new" type="submit">Aplicar</button>
+            </form>
+        </section>
+        <section class="vx-card">
+            <div data-role="state"></div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th><th>Local</th><th>ID venta</th><th>Canal</th><th>Turno</th>
+                            <th class="text-end">Total</th><th>Estado</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody data-role="rows"></tbody>
+                </table>
+            </div>
+            <div class="vx-pager" data-role="pager"></div>
+        </section>
+    </section>
+
+    <!-- Análisis -->
+    <section class="vx-panel" data-ventas-panel="analisis" role="tabpanel" hidden>
+        <section class="vx-card">
+            <form class="vx-filters" id="vxAnalysisFilters">
+                <div><label for="vxAnLocal">Local</label><select class="form-select" id="vxAnLocal"></select></div>
+                <div><label for="vxAnDesde">Desde</label><input class="form-control" type="date" id="vxAnDesde" /></div>
+                <div><label for="vxAnHasta">Hasta</label><input class="form-control" type="date" id="vxAnHasta" /></div>
+                <div></div>
+                <button class="btn btn-new" type="submit">Analizar</button>
+            </form>
+        </section>
+        <div id="vxAnalysisState"></div>
+        <section class="vx-kpis" id="vxAnalysisKpis">
+            <article class="vx-kpi"><small>Venta neta</small><strong id="aVenta">$0</strong><span id="aGross">—</span></article>
+            <article class="vx-kpi vx-kpi--blue"><small>Ticket promedio</small><strong id="aTicket">$0</strong><span id="aOps">—</span></article>
+            <article class="vx-kpi vx-kpi--sage"><small>Venta salón</small><strong id="aSalon">$0</strong><span id="aOutside">—</span></article>
+            <article class="vx-kpi vx-kpi--warn"><small>Cobrado</small><strong id="aCollected">$0</strong><span id="aAdjustments">—</span></article>
+        </section>
+        <section class="vx-analysis-grid">
+            <article class="vx-card vx-chart-wide">
+                <div class="vx-section-head"><div><h2>Evolución diaria</h2><p>Venta neta y total cobrado.</p></div></div>
+                <div class="vx-chart"><canvas id="chartDaily"></canvas></div>
+            </article>
+            <article class="vx-card">
+                <h2>Canales</h2>
+                <div class="vx-chart"><canvas id="chartChannels"></canvas></div>
+                <div class="vx-mini-list" id="channelRows"></div>
+            </article>
+            <article class="vx-card">
+                <h2>Medios de pago</h2>
+                <div class="vx-chart"><canvas id="chartPayments"></canvas></div>
+                <div class="vx-mini-list" id="paymentRows"></div>
+            </article>
+        </section>
+    </section>
+
+    <!-- Conciliación -->
+    <section class="vx-panel" data-ventas-panel="conciliacion" role="tabpanel" hidden>
+        <section class="vx-card">
+            <form class="vx-filters" data-role="filters">
+                <div><label>Local</label><select class="form-select" data-role="local"></select></div>
+                <div><label>Desde</label><input class="form-control" type="date" data-role="desde" /></div>
+                <div><label>Hasta</label><input class="form-control" type="date" data-role="hasta" /></div>
+                <div></div>
+                <button class="btn btn-new" type="submit">Conciliar</button>
+            </form>
+        </section>
+        <section class="vx-card">
+            <div data-role="state"></div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead>
+                        <tr>
+                            <th>Período</th><th>Local</th>
+                            <th class="text-end">Detalle</th><th class="text-end">Consolidado</th>
+                            <th class="text-end">Cierre Z</th><th class="text-end">Diferencia</th><th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody data-role="rows"></tbody>
+                </table>
+            </div>
+            <div class="vx-pager" data-role="pager"></div>
+        </section>
+    </section>
+
+    <!-- Ajustes -->
+    <section class="vx-panel" data-ventas-panel="ajustes" role="tabpanel" hidden>
+        <section class="vx-card">
+            <form class="vx-filters" data-role="filters">
+                <div><label>Local</label><select class="form-select" data-role="local"></select></div>
+                <div><label>Desde</label><input class="form-control" type="date" data-role="desde" /></div>
+                <div><label>Hasta</label><input class="form-control" type="date" data-role="hasta" /></div>
+                <div>
+                    <label>Estado</label>
+                    <select class="form-select" data-role="estado">
+                        <option value="">Todos</option>
+                        <option>REVISAR</option>
+                        <option>CLASIFICADO</option>
+                    </select>
+                </div>
+                <button class="btn btn-new" type="submit">Aplicar</button>
+            </form>
+        </section>
+        <section class="vx-card">
+            <div data-role="state"></div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th><th>Local</th><th>ID venta</th><th>Categoría / regla</th>
+                            <th class="text-end">Original</th><th class="text-end">Cobrado</th>
+                            <th class="text-end">Diferencia</th><th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody data-role="rows"></tbody>
+                </table>
+            </div>
+            <div class="vx-pager" data-role="pager"></div>
+        </section>
+    </section>
+
+    <!-- Calidad -->
+    <section class="vx-panel" data-ventas-panel="calidad" role="tabpanel" hidden>
+        <section class="vx-card">
+            <form class="vx-filters" data-role="filters">
+                <div>
+                    <label>Estado</label>
+                    <select class="form-select" data-role="estado">
+                        <option value="">Todos</option>
+                        <option>Abierta</option>
+                        <option>Resuelta</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Severidad</label>
+                    <select class="form-select" data-role="severidad">
+                        <option value="">Todas</option>
+                        <option>Alta</option>
+                        <option>Media</option>
+                        <option>Baja</option>
+                        <option>Error</option>
+                        <option>Warning</option>
+                    </select>
+                </div>
+                <div></div>
+                <div></div>
+                <button class="btn btn-new" type="submit">Aplicar</button>
+            </form>
+        </section>
+        <section class="vx-card">
+            <div data-role="state"></div>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th><th>Tipo</th><th>Severidad</th><th>Código</th>
+                            <th>Descripción</th><th>Estado</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody data-role="rows"></tbody>
+                </table>
+            </div>
+            <div class="vx-pager" data-role="pager"></div>
+        </section>
+    </section>
 </div>
 
 @section Scripts {
-    <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
-    <script src="~/js/VentasFiltros.js" asp-append-version="true"></script>
-    <script src="~/js/Ventas.js" asp-append-version="true"></script>
+    <script src="~/js/VentasCore.js" asp-append-version="true"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="~/js/VentasShell.js" asp-append-version="true"></script>
+    <script src="~/js/VentasDashboard.js" asp-append-version="true"></script>
+    <script src="~/js/VentasImportar.js" asp-append-version="true"></script>
+    <script src="~/js/VentasOperativas.js" asp-append-version="true"></script>
+    <script src="~/js/VentasAnalisis.js" asp-append-version="true"></script>
 }

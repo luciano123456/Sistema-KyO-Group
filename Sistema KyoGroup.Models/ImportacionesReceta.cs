@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace SistemaKyoGroup.Models;
 
@@ -14,12 +13,9 @@ public partial class ImportacionesReceta
 
     public int? IdReceta { get; set; }
 
-    /// <summary>En memoria/preview. No hay columna en DB (sin permiso ALTER).</summary>
-    [NotMapped]
     public int? IdInsumo { get; set; }
 
-    /// <summary>Receta | Insumo | Ninguno — no mapeado a SQL.</summary>
-    [NotMapped]
+    /// <summary>Receta | Insumo | Ninguno.</summary>
     public string? TipoVinculo { get; set; }
 
     public string Codigo { get; set; } = null!;
@@ -30,8 +26,6 @@ public partial class ImportacionesReceta
 
     public int? RubroCodigo { get; set; }
 
-    /// <summary>FK opcional al catálogo Rubros (si la columna existe en DB).</summary>
-    [NotMapped]
     public int? IdRubro { get; set; }
 
     public bool Matched { get; set; }
@@ -57,6 +51,10 @@ public partial class ImportacionesReceta
     public DateTime? FechaModifica { get; set; }
 
     public virtual Importacion IdImportacionNavigation { get; set; } = null!;
+
+    public virtual Insumo? IdInsumoNavigation { get; set; }
+
+    public virtual Rubro? IdRubroNavigation { get; set; }
 
     public virtual User? IdUsuarioModificaNavigation { get; set; }
 

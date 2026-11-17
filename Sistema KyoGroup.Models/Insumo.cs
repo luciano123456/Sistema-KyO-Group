@@ -15,6 +15,22 @@ public partial class Insumo
 
     public int IdCategoria { get; set; }
 
+    public int? Orden { get; set; }
+
+    public int? IdTipo { get; set; }
+
+    public bool Activo { get; set; } = true;
+
+    public string? CodRubro { get; set; }
+
+    public string? CodProducto { get; set; }
+
+    public bool? StockDely { get; set; }
+
+    public bool? StockSalon { get; set; }
+
+    public decimal? IvaPorc { get; set; }
+
     public DateTime FechaActualizacion { get; set; }
 
     public int? IdUsuarioRegistra { get; set; }
@@ -28,6 +44,16 @@ public partial class Insumo
     public virtual ICollection<ComprasInsumo> ComprasInsumos { get; set; } = new List<ComprasInsumo>();
 
     public virtual InsumosCategoria IdCategoriaNavigation { get; set; } = null!;
+
+    public virtual InsumosTipo? IdTipoNavigation { get; set; }
+
+    public virtual InsumoFicha? Ficha { get; set; }
+
+    /// <summary>No es columna. La presentación vive en Insumos_Ficha.</summary>
+    public string? Presentacion { get; set; }
+
+    /// <summary>El ABM manual pisa la presentación. El import solo la toca si la celda tiene valor.</summary>
+    public bool ActualizarPresentacion { get; set; }
 
     public virtual UnidadesMedida IdUnidadMedidaNavigation { get; set; } = null!;
 

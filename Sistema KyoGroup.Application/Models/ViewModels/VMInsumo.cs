@@ -16,6 +16,16 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
         public int IdCategoria { get; set; }
         public string Categoria { get; set; }
         public string UnidadMedida { get; set; }
+        public int? Orden { get; set; }
+        public int? IdTipo { get; set; }
+        public string? Tipo { get; set; }
+        public bool Activo { get; set; } = true;
+        public string? CodRubro { get; set; }
+        public string? CodProducto { get; set; }
+        public bool? StockDely { get; set; }
+        public bool? StockSalon { get; set; }
+        public decimal? IvaPorc { get; set; }
+        public string? Presentacion { get; set; }
 
         public string ProveedorDestacado { get; set; }
         public int IdProveedorLista { get; set; }

@@ -90,6 +90,21 @@ namespace SistemaKyoGroup.Application.Controllers
             return Ok(new { valor = result.Ok, mensaje = result.Mensaje, tipo = result.Tipo });
         }
 
+        [HttpGet]
+        public async Task<IActionResult> DeudaCompras()
+        {
+            var lista = await _service.ListarDeudaCompras();
+            return Ok(lista);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> PagarMasivo([FromBody] PagoMasivoSolicitud model)
+        {
+            var userId = User.GetUserId() ?? 1;
+            var result = await _service.RegistrarPagoMasivo(model, userId);
+            return Ok(new { valor = result.Ok, mensaje = result.Mensaje, tipo = result.Tipo });
+        }
+
         [HttpDelete]
         public async Task<IActionResult> Eliminar(int id)
         {

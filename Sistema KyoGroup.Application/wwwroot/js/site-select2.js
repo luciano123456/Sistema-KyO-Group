@@ -55,13 +55,14 @@
         return {
             width: inPlusGroup ? 'resolve' : '100%',
             placeholder: placeholder,
-            allowClear: filter,
+            allowClear: filter || el.hasAttribute('data-s2-allow-clear'),
             minimumResultsForSearch: filter ? 8 : 6,
             dropdownParent: getDropdownParent(el),
             language: {
                 noResults: () => 'Sin resultados',
                 searching: () => 'Buscando…'
-            }
+            },
+            kyoPlusDropdown: inPlusGroup
         };
     }
 
@@ -86,7 +87,18 @@
         }
 
         const opts = Object.assign(buildOptions(el), extraOpts || {});
+        const plusDropdown = !!opts.kyoPlusDropdown;
+        delete opts.kyoPlusDropdown;
+        // select2.min.js no incluye compat/dropdownCss: si se pasa dropdownCssClass
+        // (aunque sea ""), tira la excepción no controlada "dropdownCss".
+        delete opts.dropdownCssClass;
         $el.select2(opts);
+        if (plusDropdown) {
+            $el.off('select2:open.kyoPlus').on('select2:open.kyoPlus', function () {
+                const dropdown = document.querySelector('.select2-container--open .select2-dropdown');
+                if (dropdown) dropdown.classList.add('s2-plus-dropdown');
+            });
+        }
         fixInputPlusLayout(el);
 
         if (isFilterSelect(el)) {

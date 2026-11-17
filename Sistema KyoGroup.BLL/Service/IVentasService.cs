@@ -1,21 +1,27 @@
-using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.Models.Ventas;
 
 namespace SistemaKyoGroup.BLL.Service;
 
+public interface IVentasExcelPreviewParser
+{
+    VentasExcelPreviewDto Parse(Stream stream, string nombreArchivo);
+}
+
 public interface IVentasService
 {
-    Task<VentaConfirmBatchResultDto> ConfirmarImportacionAsync(IEnumerable<VentaConfirmArchivoDto> archivos, int idUsuario, bool reemplazarSiExiste, bool crearRubrosFaltantes);
-    Task<GridResult<VentaImportacionListItem>> ListarPaginado(GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio);
-    Task<VentaKpiIndexDto> ObtenerKpisIndex(DateTime? desde, DateTime? hasta);
-    Task<VentaImportacionDetalleDto?> ObtenerDetalle(int id);
-    Task<bool> Eliminar(int id, int idUsuario);
-    Task<VentaPreviewArchivoDto> EnriquecerPreviewAsync(VentaPreviewArchivoDto preview);
-    Task<VentaConfirmResultDto> ConfirmarArchivoAsync(VentaConfirmArchivoDto archivo, int idUsuario, bool reemplazarSiExiste);
-    Task<VentaResumenDto> Resumen(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio);
-    Task<List<VentaSeriePunto>> SerieDiaria(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio);
-    Task<List<VentaSeriePunto>> ComparativaLocales(DateTime? desde, DateTime? hasta, int idUnidadNegocio);
-    Task<List<VentaRubroPunto>> PorRubro(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio);
-    Task<List<VentaTopProducto>> TopProductos(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, int top = 25);
-    Task<VentaMatrizMensualDto> MatrizMensual(int anio, int mes, int idLocal, int idUnidadNegocio);
+    Task<VentasExcelPreviewDto> PrevisualizarAsync(Stream stream, string nombreArchivo, int? idLocal);
+    Task MarcarIdempotenciaAsync(VentasExcelPreviewDto preview, int? idLocal);
+    Task<VentaImportacionResultadoDto> ConfirmarImportacionAsync(VentaImportacionRequestDto request, int idUsuario);
+    Task<VentaPaginaDto<VentaTransaccionalListItemDto>> HistorialAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta);
+    Task<VentaPaginaDto<VentaOperacionListItemDto>> OperacionesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? buscar);
+    Task<VentaOperacionDetalleDto?> ObtenerOperacionAsync(long id);
+    Task<VentaDashboardCompletoDto> DashboardAsync(int? idLocal, DateTime desde, DateTime hasta);
+    Task<List<VentaSnapshotDiarioDto>> SerieDiariaAsync(int? idLocal, DateTime desde, DateTime hasta);
+    Task<List<VentaDimensionDto>> CanalesAsync(int? idLocal, DateTime desde, DateTime hasta);
+    Task<List<VentaMedioPagoResumenDto>> MediosAsync(int? idLocal, DateTime desde, DateTime hasta);
+    Task<List<VentaDimensionDto>> LocalesAsync(DateTime desde, DateTime hasta);
+    Task<List<VentaConciliacionDto>> ConciliacionesAsync(int? idLocal, DateTime desde, DateTime hasta, int idUsuario);
+    Task<VentaPaginaDto<VentaAjusteDto>> AjustesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? estado);
+    Task<VentaPaginaDto<VentaIncidenciaDto>> IncidenciasAsync(int pagina, int tamano, string? estado, string? severidad);
+    Task<bool> ResolverIncidenciaAsync(long id, string estado, int idUsuario);
 }

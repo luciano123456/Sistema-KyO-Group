@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SistemaKyoGroup.DAL;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.Models;
 
@@ -58,6 +59,39 @@ namespace SistemaKyoGroup.DAL.Repository
         {
             IQueryable<UnidadesMedida> query = _dbcontext.UnidadesMedida;
             return await Task.FromResult(query);
+        }
+
+        public async Task<List<UnidadesMedida>> CrearSiNoExistenAsync(IEnumerable<string> nombres)
+        {
+            var existentes = await _dbcontext.UnidadesMedida.ToListAsync();
+            var map = existentes
+                .GroupBy(r => CatalogoNombre.Normalizar(r.Nombre))
+                .Where(g => g.Key.Length > 0)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+            var creados = new List<UnidadesMedida>();
+            foreach (var raw in nombres
+                .Select(n => (n ?? "").Trim())
+                .Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var key = CatalogoNombre.Normalizar(raw);
+                if (key.Length == 0 || map.ContainsKey(key)) continue;
+                var item = new UnidadesMedida { Nombre = raw };
+                _dbcontext.UnidadesMedida.Add(item);
+                creados.Add(item);
+                map[key] = item;
+            }
+
+            if (creados.Count == 0) return creados;
+            await _dbcontext.SaveChangesAsync();
+            foreach (var item in creados)
+            {
+                await EntidadHistorialHelper.LogNombreCatalogoAsync(
+                    _dbcontext, EntidadHistorialHelper.UnidadMedida, item.Id,
+                    EntidadHistorialHelper.AccionCreacion, $"unidad de medida \"{item.Nombre}\"", null, item.Nombre);
+            }
+            return creados;
         }
     }
 }

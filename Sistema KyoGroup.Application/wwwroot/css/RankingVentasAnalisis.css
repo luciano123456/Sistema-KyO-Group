@@ -1,4 +1,4 @@
-@charset "UTF-8";
+﻿@charset "UTF-8";
 /* ============================================================
    Ventas · Análisis — tema Oro Ambiental
    Dorado cálido + sage / verde ambiental (KyO)
@@ -12,9 +12,9 @@
     --oa-sage: #8bc34a;
     --oa-sage-soft: #e8f5e0;
     --oa-sage-mid: #b5d99c;
-    --oa-ink: #3d3548;
-    --oa-muted: #7a7088;
-    --oa-border: rgba(90, 70, 90, 0.1);
+    --oa-ink: #1e293b;
+    --oa-muted: #64748b;
+    --oa-border: rgba(15, 23, 42, 0.1);
     --oa-surface: #ffffff;
     --oa-cream: #fbf7ef;
     --oa-leaf: #5f8f4a;
@@ -210,7 +210,7 @@
     border-radius: 18px;
     background: var(--oa-surface);
     border: 1px solid var(--oa-border);
-    box-shadow: 0 4px 22px rgba(90, 70, 90, 0.05);
+    box-shadow: 0 4px 22px rgba(15, 23, 42, 0.05);
 }
 
 .vt-ax-chips {
@@ -377,7 +377,7 @@
     border-radius: 18px;
     background: var(--oa-surface);
     border: 1px solid var(--oa-border);
-    box-shadow: 0 4px 18px rgba(90, 70, 90, 0.05);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
     transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 .vt-ax-kpi:hover {
@@ -399,14 +399,14 @@
 .vt-ax-kpi--gold { border-top: 3px solid var(--oa-gold); }
 .vt-ax-kpi--sage { border-top: 3px solid var(--oa-sage-mid); }
 .vt-ax-kpi--peach { border-top: 3px solid #ffd4b8; }
-.vt-ax-kpi--lavender { border-top: 3px solid #c5b3e8; }
+.vt-ax-kpi--coral { border-top: 3px solid #ef9a9a; }
 .vt-ax-kpi--sky { border-top: 3px solid #90caf9; }
 .vt-ax-kpi--mint { border-top: 3px solid #80cbc4; }
 
 .vt-ax-kpi--gold .vt-ax-kpi-icon { background: #f8efd4; color: var(--oa-gold-deep); }
 .vt-ax-kpi--sage .vt-ax-kpi-icon { background: var(--oa-sage-soft); color: var(--oa-sage); }
 .vt-ax-kpi--peach .vt-ax-kpi-icon { background: #fff3e8; color: #ff9a6c; }
-.vt-ax-kpi--lavender .vt-ax-kpi-icon { background: #e8dff5; color: #9b7fd4; }
+.vt-ax-kpi--coral .vt-ax-kpi-icon { background: #ffebee; color: #e53935; }
 .vt-ax-kpi--sky .vt-ax-kpi-icon { background: #e3f2fd; color: #42a5f5; }
 .vt-ax-kpi--mint .vt-ax-kpi-icon { background: #e0f7f4; color: #26a69a; }
 
@@ -430,7 +430,7 @@
     display: block;
     margin-top: 0.2rem;
     font-size: 0.72rem;
-    color: #a89bb0;
+    color: #64748b;
 }
 
 /* ── Cards / charts ── */
@@ -439,7 +439,7 @@
     border: 1px solid var(--oa-border);
     border-radius: 20px;
     padding: 1.15rem 1.25rem 1.25rem;
-    box-shadow: 0 4px 22px rgba(90, 70, 90, 0.05);
+    box-shadow: 0 4px 22px rgba(15, 23, 42, 0.05);
     height: 100%;
 }
 .vt-ax-card--flush { padding: 0; overflow: hidden; }
@@ -505,7 +505,7 @@
 .vt-ax-table tbody td {
     padding: 0.65rem 1rem;
     vertical-align: middle;
-    border-color: rgba(90, 70, 90, 0.06);
+    border-color: rgba(15, 23, 42, 0.06);
     font-size: 0.86rem;
 }
 .vt-ax-table tbody tr:hover { background: #fffaf0; }
@@ -526,7 +526,7 @@
     color: #fff;
 }
 .vt-ax-rank--2 { background: var(--oa-sage-soft); color: var(--oa-leaf); }
-.vt-ax-rank--3 { background: #e8dff5; color: #9b7fd4; }
+.vt-ax-rank--3 { background: #ffebee; color: #e53935; }
 
 /* ── Matriz multi-mes ── */
 .vt-ax-matriz-toolbar {
@@ -683,8 +683,8 @@
     text-align: center;
     font-size: 0.72rem;
     padding: 0.28rem 0.35rem;
-    border-bottom: 1px solid rgba(90, 70, 90, 0.06);
-    border-right: 1px solid rgba(90, 70, 90, 0.04);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    border-right: 1px solid rgba(15, 23, 42, 0.04);
     white-space: nowrap;
 }
 .vt-ax-matriz thead th {

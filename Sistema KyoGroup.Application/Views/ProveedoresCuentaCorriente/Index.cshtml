@@ -12,35 +12,37 @@
 <div class="container-fluid page-99 pg-cc-page">
     <!-- Header -->
     <div class="cc-header shadow-lg rounded-4 p-4 mb-3">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-            <div class="d-flex align-items-center gap-3">
-                <span class="cc-badge"><i class="fa fa-exchange"></i></span>
-                <div>
-                    <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
-                    <small class="text-muted-cc">Saldos y movimientos por proveedor</small>
-                </div>
+        <div class="pg-cc-hero">
+            <span class="cc-badge"><i class="fa fa-exchange"></i></span>
+            <div>
+                <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
+                <small class="text-muted-cc">Saldos y movimientos por proveedor</small>
             </div>
-            <div class="ms-auto d-flex gap-3 flex-wrap" id="pccKpiRow">
-                <div class="cc-stat">
-                    <div class="label">Proveedor</div>
-                    <div class="value pg-cc-kpi-name" id="pccKpiProveedor">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Saldo anterior</div>
-                    <div class="value" id="pccKpiSaldoAnterior">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Debe período</div>
-                    <div class="value" id="pccKpiDebe">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Haber período</div>
-                    <div class="value" id="pccKpiHaber">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Saldo actual</div>
-                    <div class="value" id="pccKpiSaldoActual">—</div>
-                </div>
+            <button type="button" class="pg-cc-btn-masivo" id="pccBtnPagoMasivo">
+                <i class="fa fa-money" aria-hidden="true"></i>
+                <span>Pago masivo</span>
+            </button>
+        </div>
+        <div class="pg-cc-kpis" id="pccKpiRow">
+            <div class="cc-stat">
+                <div class="label">Proveedor</div>
+                <div class="value pg-cc-kpi-name" id="pccKpiProveedor">Sin seleccionar</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Saldo anterior</div>
+                <div class="value" id="pccKpiSaldoAnterior">—</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Debe período</div>
+                <div class="value" id="pccKpiDebe">—</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Haber período</div>
+                <div class="value" id="pccKpiHaber">—</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Saldo actual</div>
+                <div class="value" id="pccKpiSaldoActual">—</div>
             </div>
         </div>
     </div>
@@ -123,13 +125,80 @@
                                     <th>Saldo</th>
                                 </tr>
                             </thead>
-                            <tbody></tbody>
+                            <tbody>
+                                <tr class="pg-cc-placeholder">
+                                    <td colspan="7">Elegí un proveedor de la lista para ver sus movimientos.</td>
+                                </tr>
+                            </tbody>
                         </table>
                     </div>
                 </div>
             </div>
         </div>
     </div>
+</div>
+
+<div class="pcc-masivo" id="pccMasivo" hidden>
+    <div class="pcc-masivo-scrim" data-pcc-masivo-cerrar></div>
+    <section class="pcc-masivo-panel" role="dialog" aria-modal="true" aria-labelledby="pccMasivoTitulo">
+        <header class="pcc-masivo-head">
+            <div>
+                <h2 id="pccMasivoTitulo">Pago masivo</h2>
+                <p>Cada proveedor con lo que le debés, compra por compra. Destildá lo que no quieras pagar ahora.</p>
+            </div>
+            <button type="button" class="pcc-masivo-x" data-pcc-masivo-cerrar aria-label="Cerrar">
+                <i class="fa fa-times"></i>
+            </button>
+        </header>
+
+        <div class="pcc-masivo-tools">
+            <label class="pcc-masivo-field">
+                <span>Fecha</span>
+                <input type="date" id="pccMasivoFecha" />
+            </label>
+            <label class="pcc-masivo-field pcc-masivo-field--cuenta">
+                <span>Sale de</span>
+                <select id="pccMasivoCuenta">
+                    <option value="">Elegí la cuenta…</option>
+                </select>
+            </label>
+            <label class="pcc-masivo-field">
+                <span>Concepto</span>
+                <input type="text" id="pccMasivoConcepto" maxlength="200" placeholder="Si lo dejás vacío, se arma con los números de compra" />
+            </label>
+            <label class="pcc-masivo-field">
+                <span>Nota</span>
+                <input type="text" id="pccMasivoNota" maxlength="200" placeholder="Opcional" />
+            </label>
+            <label class="pcc-masivo-field pcc-masivo-field--buscar">
+                <span>Buscar</span>
+                <input type="search" id="pccMasivoBuscar" placeholder="Proveedor, compra o producto" autocomplete="off" />
+            </label>
+        </div>
+
+        <div class="pcc-masivo-bar">
+            <div class="pcc-masivo-chips" id="pccMasivoChips"></div>
+            <div class="pcc-masivo-bar-actions">
+                <button type="button" id="pccMasivoTodas">Marcar todas</button>
+                <button type="button" id="pccMasivoNinguna">Destildar</button>
+            </div>
+        </div>
+
+        <div class="pcc-masivo-body" id="pccMasivoBody">
+            <div class="pcc-masivo-empty">Cargando deudas…</div>
+        </div>
+
+        <footer class="pcc-masivo-foot">
+            <div>
+                <div class="pcc-masivo-foot-kicker" id="pccMasivoResumen">Nada seleccionado</div>
+                <div class="pcc-masivo-foot-total" id="pccMasivoTotal">$ 0,00</div>
+            </div>
+            <button type="button" class="pcc-masivo-pagar" id="pccMasivoPagar" disabled>
+                <i class="fa fa-check"></i>
+                <span>Registrar pagos</span>
+            </button>
+        </footer>
+    </section>
 </div>
 
 <partial name="~/Views/Utils/Modals.cshtml" />
