@@ -16,7 +16,7 @@
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 240);
-        const prefix = status ? `HTTP ${status}. ` : '';
+        const prefix = status ? `(código ${status}) ` : '';
         if (!snippet) return prefix + fallback;
         return prefix + snippet;
     }
@@ -29,10 +29,10 @@
             try {
                 return JSON.parse(text);
             } catch {
-                throw new Error(resumenCuerpoError(r.status, text, 'El servidor devolvió un JSON inválido.'));
+                throw new Error(resumenCuerpoError(r.status, text, 'El servidor respondió algo que no se pudo leer. Probá de nuevo.'));
             }
         }
-        throw new Error(resumenCuerpoError(r.status, text, 'El servidor no devolvió JSON (posible error interno de ASP.NET).'));
+        throw new Error(resumenCuerpoError(r.status, text, 'Hubo un problema en el servidor. Probá de nuevo en unos minutos.'));
     }
 
     function money(n) {
@@ -87,7 +87,7 @@
     }
 
     function vinculoBadge(l) {
-        const title = 'Producto del Excel = SKU de una receta o insumo del sistema';
+        const title = 'El código del producto en el Excel coincide con el código de una receta o insumo del sistema';
         const tipo = (l.TipoVinculo || '').toString();
         if (tipo === 'Receta' || l.IdReceta) {
             return `<span class="vt-badge-ok" title="${title}">Receta</span>`;
@@ -136,7 +136,7 @@
     }
 
     async function loadLocales() {
-        const r = await fetch('/Locales/Lista', { headers: authHeaders() });
+        const r = await fetch('/Locales/Asignados', { headers: authHeaders() });
         if (!r.ok) return [];
         const data = await r.json();
         return (data || []).map(l => ({
@@ -213,7 +213,7 @@
                         <div class="val">${escapeHtml(sessionUser)}</div>
                     </div>
                     <div class="vt-meta-item"><label>Fecha archivo</label><div class="val">${p.FechaExportacion ? new Date(p.FechaExportacion).toLocaleString('es-AR') : '—'}</div></div>
-                    <div class="vt-meta-item" title="Producto del Excel = SKU de una receta o insumo del sistema">
+                    <div class="vt-meta-item" title="El código del producto en el Excel coincide con el código de una receta o insumo del sistema">
                         <label>Ítems / vinculados</label>
                         <div class="val vt-meta-lineas">${p.CantidadLineas} · ${p.LineasMatched} vinculados</div>
                     </div>
@@ -248,16 +248,15 @@
                     </div>
                 </div>
                 <div class="vt-meta-grid">
-                    <div class="vt-meta-item"><label>Hash SHA-256</label><div class="val" title="${escapeAttr(p.HashSHA256 || '')}">${escapeHtml((p.HashSHA256 || '—').slice(0, 16))}${p.HashSHA256 ? '…' : ''}</div></div>
-                    <div class="vt-meta-item"><label>Total declarado</label><div class="val">${p.TotalDeclarado == null ? '—' : money(p.TotalDeclarado)}</div></div>
-                    <div class="vt-meta-item"><label>Total calculado</label><div class="val">${money(p.TotalCalculado ?? p.TotalVenta)}</div></div>
-                    <div class="vt-meta-item"><label>Calidad</label><div class="val">${(p.Incidencias || []).filter(x => /error|alta/i.test(x.Severidad || '')).length ? 'Requiere revisión' : 'Validado'}</div></div>
+                    <div class="vt-meta-item"><label>Total según el Excel</label><div class="val">${p.TotalDeclarado == null ? '—' : money(p.TotalDeclarado)}</div></div>
+                    <div class="vt-meta-item"><label>Suma de los productos</label><div class="val">${money(p.TotalCalculado ?? p.TotalVenta)}</div></div>
+                    <div class="vt-meta-item"><label>Revisión</label><div class="val">${(p.Incidencias || []).filter(x => /error|alta/i.test(x.Severidad || '')).length ? 'Hay filas con errores para revisar' : 'Todo en orden'}</div></div>
                 </div>
                 ${p.Error ? '' : `<p class="vt-lines-hint"><i class="fa fa-info-circle"></i> Solo las líneas con receta o insumo vienen marcadas. Marcá manualmente las que estén sin vínculo si querés importarlas. <span class="vt-badge-ok">Receta</span> · <span class="vt-badge-insumo">Insumo</span> · <span class="vt-badge-miss">Sin vínculo</span></p>
                 <div class="vt-lines-wrap">
                     <table class="table table-sm table-hover">
                         <thead><tr>
-                            <th title="Incluir"></th><th>SKU</th><th>Descripción</th><th>Rubro</th><th>Cant.</th><th>Precio</th><th>Total</th><th>Costo sist.</th><th title="Producto del Excel = SKU de una receta o insumo del sistema">Vínculo</th><th></th>
+                            <th title="Incluir"></th><th>Código</th><th>Descripción</th><th>Rubro</th><th>Cant.</th><th>Precio</th><th>Total</th><th>Costo sist.</th><th title="El código del producto en el Excel coincide con el código de una receta o insumo del sistema">Vínculo</th><th></th>
                         </tr></thead>
                         <tbody>${rows}</tbody>
                     </table>
@@ -337,8 +336,8 @@
             previews = previews.concat(incoming);
             render();
         } catch (e) {
-            if (typeof errorModal === 'function') errorModal('Error al previsualizar: ' + (e.message || e));
-            else await vtAviso('Error al previsualizar: ' + (e.message || e), { soloOk: true, title: 'Error' });
+            if (typeof errorModal === 'function') errorModal('No se pudo leer el archivo: ' + (e.message || e));
+            else await vtAviso('No se pudo leer el archivo: ' + (e.message || e), { soloOk: true, title: 'Error' });
         } finally {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa fa-folder-open me-1"></i> Elegir archivos';

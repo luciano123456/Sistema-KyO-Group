@@ -49,17 +49,16 @@ async function eliminarVenta(id) {
 async function cargarLocalesFiltro() {
     const sel = rkEl('rkFltLocal');
     if (!sel) return;
+    sel.innerHTML = '<option value="0">Todos los locales</option>';
     try {
-        const r = await fetch('/Locales/Lista', { headers: authHeaders() });
-        if (!r.ok) return;
-        const data = await r.json();
-        (data || []).forEach(l => {
-            const o = document.createElement('option');
-            o.value = l.Id;
-            o.textContent = l.Nombre;
-            sel.appendChild(o);
-        });
-    } catch { /* ignore */ }
+        const r = await fetch('/Locales/Asignados', { headers: authHeaders() });
+        if (r.ok) {
+            const data = await r.json();
+            (data || []).forEach(l => sel.appendChild(new Option(l.Nombre, l.Id)));
+        }
+    } catch { /* sin lista: queda solo «Todos los locales» */ }
+    sel.value = '0';
+    if (window.jQuery && $(sel).data('select2')) $(sel).trigger('change.select2');
 }
 
 async function cargarKpis() {

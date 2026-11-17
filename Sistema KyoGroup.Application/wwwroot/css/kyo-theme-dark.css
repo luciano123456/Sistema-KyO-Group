@@ -1405,6 +1405,25 @@ html[data-theme="dark"] .select2-search--dropdown .select2-search__field::placeh
     -webkit-text-fill-color: #ffffff !important;
     opacity: 1 !important;
 }
+/* Buscador dentro de la lista: caja fina del mismo tono que la lista (kyo-theme.css le pone una sombra clara grande). */
+html[data-theme="dark"] .select2-container--default .select2-search--dropdown {
+    background: transparent !important;
+    padding: 8px !important;
+}
+html[data-theme="dark"] .select2-container--default .select2-search--dropdown .select2-search__field {
+    background: #13274a !important;
+    border: 1px solid rgba(110, 186, 255, 0.22) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    outline: 0 !important;
+    padding: 6px 10px !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+html[data-theme="dark"] .select2-container--default .select2-search--dropdown .select2-search__field:focus {
+    border-color: #2f7dff !important;
+    box-shadow: 0 0 0 3px rgba(47, 125, 255, 0.22) !important;
+}
 
 /* ============================================================
    Cartel "Cargando tablas..."

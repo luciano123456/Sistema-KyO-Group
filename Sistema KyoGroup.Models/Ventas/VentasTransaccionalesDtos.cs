@@ -207,6 +207,14 @@ public class VentaAjusteDto
     public string? ObservacionAjuste { get; set; }
     public string? ArchivoOrigen { get; set; }
     public Dictionary<string, string?> CamposOrigen { get; set; } = new();
+
+    // Datos para la pestaña «Diferencias de cobro».
+    public string? LocalNombre { get; set; }
+    /// <summary>FuenteConsolidada (hoja CONTROL $1) o FuenteDetalle (calculado desde el Excel por ticket).</summary>
+    public string? Fuente { get; set; }
+    public string? Motivo { get; set; }
+    public decimal? TotalVenta { get; set; }
+    public decimal? Descuento { get; set; }
 }
 
 public class VentaMedioPagoResumenDto
@@ -252,4 +260,5 @@ public class VentaConciliacionDto
     public decimal? DiferenciaSnapshotZ { get; set; }
     public decimal? DiferenciaDetalleZ { get; set; }
     public string? Observaciones { get; set; }
+    public int CantidadVentas { get; set; }
 }

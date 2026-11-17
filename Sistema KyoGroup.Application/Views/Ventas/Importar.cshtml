@@ -44,46 +44,10 @@
         </div>
     </section>
 
-    <div id="vxImportState"></div>
-
-    <section class="vx-card d-none" id="vxPreview">
-        <div class="vx-section-head">
-            <div>
-                <div class="vx-eyebrow" id="vxFormat">Formato</div>
-                <h2 id="vxFileName">Previsualización</h2>
-            </div>
-            <span class="vx-badge vx-badge--info" id="vxHash"></span>
-        </div>
-        <div class="vx-counts" id="vxCounts"></div>
-        <div class="vx-import-meta" id="vxMeta"></div>
-        <div id="vxMapping"></div>
-        <div class="vx-incidents">
-            <h3>Avisos</h3>
-            <div id="vxIncidents"></div>
-        </div>
-        <div class="vx-section-head">
-            <div>
-                <h3>Muestra de filas</h3>
-                <p>Se muestran como máximo 20; al confirmar se envía la previsualización completa.</p>
-            </div>
-        </div>
-        <div class="vx-table-wrap">
-            <table class="vx-table">
-                <thead id="vxSampleHead"></thead>
-                <tbody id="vxSampleRows"></tbody>
-            </table>
-        </div>
-        <div class="form-check form-switch mt-3">
-            <input class="form-check-input" type="checkbox" id="vxReplace" />
-            <label class="form-check-label" for="vxReplace">Reemplazar si el hash, operación o período ya existe</label>
-        </div>
-        <div class="vx-confirm-actions">
-            <button class="btn btn-outline-secondary" type="button" id="vxReset">Elegir otro</button>
-            <button class="btn btn-new" type="button" id="vxConfirm"><i class="fa fa-check"></i> Confirmar importación</button>
-        </div>
-    </section>
+    <div class="vxi-preview d-none" id="vxPreview" aria-live="polite"></div>
 </div>
 @section Scripts {
     <script src="~/js/VentasCore.js" asp-append-version="true"></script>
+    <script src="~/js/VentasImportarUI.js" asp-append-version="true"></script>
     <script src="~/js/VentasImportar.js" asp-append-version="true"></script>
 }

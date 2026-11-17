@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
     'use strict';
 
     const charts = {};
@@ -62,6 +62,46 @@
 
     function destroyChart(id) {
         if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+        const canvas = qs(id);
+        const stray = canvas && window.Chart && Chart.getChart ? Chart.getChart(canvas) : null;
+        if (stray) stray.destroy();
+    }
+
+    /** $ 1,2 M / $ 850 mil: legible en el eje sin ocupar mucho lugar. */
+    function shortMoney(v) {
+        const n = Number(v) || 0, a = Math.abs(n);
+        const f = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+        if (a >= 1e9) return '$ ' + f(n / 1e9) + ' mil M';
+        if (a >= 1e6) return '$ ' + f(n / 1e6) + ' M';
+        if (a >= 1e3) return '$ ' + f(n / 1e3) + ' mil';
+        return '$ ' + f(n);
+    }
+    function tooltipMoney() {
+        const dark = isDarkChart();
+        return {
+            backgroundColor: dark ? '#0b1426' : '#0f172a', titleColor: '#fff', bodyColor: '#fff',
+            padding: 10, cornerRadius: 8,
+            callbacks: { label: ctx => ' ' + money(ctx.parsed.y) }
+        };
+    }
+
+    /** Repinta los gráficos al tamaño real de su caja (al mostrar la pestaña, cambiar el menú lateral, girar el celular…). */
+    function resizeAll() {
+        Object.values(charts).forEach(c => { try { c.resize(); } catch { /* gráfico ya destruido */ } });
+    }
+    let resizePending = false;
+    function scheduleResize() {
+        if (resizePending) return;
+        resizePending = true;
+        requestAnimationFrame(() => { resizePending = false; resizeAll(); });
+    }
+    const boxObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleResize) : null;
+    const watchedBoxes = new WeakSet();
+    function watchBox(canvas) {
+        const box = canvas && canvas.closest('.vt-ax-chart');
+        if (!boxObserver || !box || watchedBoxes.has(box)) return;
+        watchedBoxes.add(box);
+        boxObserver.observe(box);
     }
 
     function isDarkChart() {
@@ -73,7 +113,7 @@
         return {
             y: {
                 beginAtZero: true,
-                ticks: { color: tick, font: CHART_FONT },
+                ticks: { color: tick, font: CHART_FONT, maxTicksLimit: 6, callback: v => shortMoney(v) },
                 grid: { color: grid },
                 border: { display: false }
             },
@@ -103,10 +143,11 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                plugins: { legend: { display: false }, tooltip: tooltipMoney() },
                 scales: chartScales()
             }
         });
+        watchBox(ctx);
     }
 
     function makeLine(canvasId, labels, values) {
@@ -133,25 +174,26 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                plugins: { legend: { display: false }, tooltip: tooltipMoney() },
                 scales: chartScales()
             }
         });
+        watchBox(ctx);
     }
 
     async function loadLocales() {
         const sel = qs('fltLocal');
         if (!sel) return;
+        sel.innerHTML = '<option value="0">Todos los locales</option>';
         try {
-            const r = await fetch('/Locales/Lista', { headers: authHeaders() });
-            if (!r.ok) return;
-            const data = await r.json();
-            (data || []).forEach(l => {
-                const o = document.createElement('option');
-                o.value = l.Id; o.textContent = l.Nombre;
-                sel.appendChild(o);
-            });
-        } catch { /* ignore */ }
+            const r = await fetch('/Locales/Asignados', { headers: authHeaders() });
+            if (r.ok) {
+                const data = await r.json();
+                (data || []).forEach(l => sel.appendChild(new Option(l.Nombre, l.Id)));
+            }
+        } catch { /* sin lista: queda solo «Todos los locales» */ }
+        sel.value = '0';
+        if (window.jQuery && jQuery(sel).data('select2')) jQuery(sel).trigger('change.select2');
     }
 
     let matrizTimer = null;
@@ -228,7 +270,7 @@
         filas.forEach(f => (f.CantidadesPorDia || []).forEach(c => { if (c > max) max = c; }));
 
         const head = `<thead><tr>
-            <th>SKU</th><th>Producto</th>
+            <th>Código</th><th>Producto</th>
             ${dias.map(x => {
                 const dt = new Date(x);
                 return `<th>${String(dt.getDate()).padStart(2, '0')}</th>`;
@@ -493,14 +535,18 @@
             aplicarPeriodo('mes');
         }
 
-        if (vf) {
-            [qs('fltDesde'), qs('fltHasta'), qs('fltLocal')].forEach(el => {
-                if (!el) return;
-                el.addEventListener('change', () => {
-                    vf.persistFromDom();
-                    markCustom();
-                    if (el.id === 'fltLocal') programarMatriz(120);
-                });
+        [qs('fltDesde'), qs('fltHasta')].forEach(el => {
+            el?.addEventListener('change', () => {
+                if (vf) vf.persistFromDom();
+                markCustom();
+            });
+        });
+        // Select2 avisa el cambio por jQuery: addEventListener no lo recibe.
+        const fltLocal = qs('fltLocal');
+        if (fltLocal && window.jQuery) {
+            jQuery(fltLocal).off('change.rkLocal').on('change.rkLocal', () => {
+                if (vf) vf.persistFromDom();
+                programarMatriz(120);
             });
         }
 
@@ -533,7 +579,13 @@
         if (shouldBoot && new URLSearchParams(location.search).get('sec') === 'analisis') bootAnalisis();
         else if (!panel) bootAnalisis();
         window.addEventListener('rk:section', ev => {
-            if (ev.detail?.name === 'analisis') bootAnalisis();
+            if (ev.detail?.name === 'analisis') {
+                bootAnalisis();
+                scheduleResize();
+                setTimeout(scheduleResize, 120);
+            }
         });
+        window.addEventListener('resize', scheduleResize);
+        new MutationObserver(scheduleResize).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-nav'] });
     });
 })();

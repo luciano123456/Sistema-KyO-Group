@@ -10,7 +10,7 @@
 
     function vinculoBadge(row) {
         const tipo = (row.TipoVinculo || '').toString();
-        const title = 'Producto del Excel = SKU de una receta o insumo del sistema';
+        const title = 'El código del producto en el Excel coincide con el código de una receta o insumo del sistema';
         if (tipo === 'Receta' || row.IdReceta) {
             return `<span class="vt-badge-ok" title="${title}">Receta</span>`;
         }

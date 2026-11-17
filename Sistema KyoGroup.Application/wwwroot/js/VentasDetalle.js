@@ -7,8 +7,8 @@
     const entries = values => Object.entries(values).map(([label, value]) => `<div><dt>${C.esc(label)}</dt><dd>${C.esc(value ?? '—')}</dd></div>`).join('');
     document.addEventListener('DOMContentLoaded', async () => {
         const id = Number(root.dataset.id || 0);
-        if (!id) { C.state(state, 'error', 'La operación solicitada no es válida.'); return; }
-        C.state(state, 'loading', 'Cargando el detalle de la operación…');
+        if (!id) { C.state(state, 'error', 'No encontramos esta venta.'); return; }
+        C.state(state, 'loading', 'Cargando el detalle de la venta…');
         try {
             const d = await C.get('/Ventas/ObtenerOperacion?' + C.query({ id }));
             state.hidden = true; content.classList.remove('d-none');
@@ -17,10 +17,10 @@
             text('dCobrado', C.money(d.ImporteCobrado)); text('dDifference', `Diferencia ${C.money(Number(d.Total || 0) - Number(d.ImporteCobrado || 0))}`);
             text('dSubtotal', C.money(d.Subtotal)); text('dDiscount', `Descuento ${C.money(d.Descuento)}`);
             text('dCubiertos', Number(d.Cubiertos || 0).toLocaleString('es-AR')); text('dChannel', `${d.Canal || 'Sin canal'} · ${d.Turno || 'Sin turno'}`);
-            document.getElementById('dOperation').innerHTML = entries({ 'ID venta': d.IdVenta, 'Fecha y hora': new Date(d.Fecha).toLocaleString('es-AR'), Local: d.LocalNombre, Canal: d.Canal, Turno: d.Turno, Mesa: d.Mesa, Concepto: d.Concepto, 'Forma de pago original': d.FormaPagoOriginal, 'Importación': `#${d.IdImportacion}` });
+            document.getElementById('dOperation').innerHTML = entries({ 'N° de venta': d.IdVenta, 'Fecha y hora': new Date(d.Fecha).toLocaleString('es-AR'), Local: d.LocalNombre, Canal: d.Canal, Turno: d.Turno, Mesa: d.Mesa, Concepto: d.Concepto, 'Forma de pago (como figura en el Excel)': d.FormaPagoOriginal, 'Archivo de carga': `N° ${d.IdImportacion}` });
             document.getElementById('dFiscal').innerHTML = entries({ Cliente: d.Cliente, Mozo: d.Mozo, 'Razón social': d.RazonSocial, Documento: d.NumeroDocumento, 'Tipo comprobante': d.TipoComprobante, 'Nº comprobante': d.NroComp });
             const payments = d.Pagos || [];
-            document.getElementById('dPayments').innerHTML = payments.length ? payments.map(x => `<tr><td>${C.esc(x.Medio)}</td><td>${C.esc(x.Moneda)}</td><td class="text-end">${C.money(x.Importe)}</td></tr>`).join('') : '<tr><td colspan="3"><div class="vx-state-inline">Sin pagos desglosados.</div></td></tr>';
+            document.getElementById('dPayments').innerHTML = payments.length ? payments.map(x => `<tr><td>${C.esc(x.Medio)}</td><td>${C.esc(x.Moneda)}</td><td class="text-end">${C.money(x.Importe)}</td></tr>`).join('') : '<tr><td colspan="3"><div class="vx-state-inline">No hay detalle de pagos para esta venta.</div></td></tr>';
         } catch (e) { C.state(state, 'error', e.message || 'No se pudo cargar la operación.'); }
     });
 })();

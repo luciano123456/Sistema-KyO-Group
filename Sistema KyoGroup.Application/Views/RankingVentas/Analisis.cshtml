@@ -59,7 +59,7 @@
             </div>
             <div class="vt-ax-field">
                 <label>Local</label>
-                <select class="form-select form-select-sm" id="fltLocal"><option value="0">Todos</option></select>
+                <select class="form-select form-select-sm" id="fltLocal"><option value="0">Todos los locales</option></select>
             </div>
         </div>
     </div>
@@ -125,12 +125,12 @@
                     <strong class="vt-ax-kpi-value" id="kpiCubiertos">—</strong>
                 </div>
             </article>
-            <article class="vt-ax-kpi vt-ax-kpi--sage" title="Producto del Excel = SKU de una receta o insumo del sistema">
+            <article class="vt-ax-kpi vt-ax-kpi--sage" title="El código del producto en el Excel coincide con el código de una receta o insumo del sistema">
                 <div class="vt-ax-kpi-icon"><i class="fa fa-link"></i></div>
                 <div>
                     <span class="vt-ax-kpi-label">Vinculados</span>
                     <strong class="vt-ax-kpi-value" id="kpiMatch">—</strong>
-                    <span class="vt-ax-kpi-meta">Receta o Insumo por SKU</span>
+                    <span class="vt-ax-kpi-meta">Receta o insumo con el mismo código</span>
                 </div>
             </article>
             <article class="vt-ax-kpi vt-ax-kpi--gold">
@@ -176,7 +176,7 @@
     <section class="ax-section vt-ax-section" id="axSecRubros">
         <div class="vt-ax-section-head">
             <h2><i class="fa fa-pie-chart"></i> Ventas por rubro</h2>
-            <p>Distribución completa del período seleccionado</p>
+            <p>Cuánto vendió cada rubro en las fechas elegidas</p>
         </div>
         <div class="vt-ax-card">
             <div class="vt-ax-chart vt-ax-chart--tall"><canvas id="chartRubros"></canvas></div>
@@ -194,7 +194,7 @@
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>SKU</th>
+                            <th>Código</th>
                             <th>Descripción</th>
                             <th>Rubro</th>
                             <th>Cant.</th>

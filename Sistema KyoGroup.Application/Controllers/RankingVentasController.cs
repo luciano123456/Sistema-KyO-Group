@@ -15,12 +15,18 @@ public class RankingVentasController : Controller
     private const int MaxLineasPorLote = 20_000;
     private readonly IRankingVentasService _service;
     private readonly ILogger<RankingVentasController> _logger;
+    private readonly ILocalesAsignadosService _localesAsignados;
 
-    public RankingVentasController(IRankingVentasService service, ILogger<RankingVentasController> logger)
+    public RankingVentasController(IRankingVentasService service, ILogger<RankingVentasController> logger,
+        ILocalesAsignadosService localesAsignados)
     {
         _service = service;
         _logger = logger;
+        _localesAsignados = localesAsignados;
     }
+
+    private Task<(IReadOnlyCollection<int> Locales, IActionResult? Error)> Alcance(int idLocal = 0) =>
+        this.LocalesAsignadosAsync(_localesAsignados, idLocal);
 
     [AllowAnonymous]
     public IActionResult Index(string? sec = null)
@@ -47,9 +53,11 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
         if (validacion != null) return validacion;
+        var (locales, error) = await Alcance(idLocal);
+        if (error != null) return error;
         var draw = DataTablesRequestHelper.GetDraw(Request);
         var grid = DataTablesRequestHelper.Parse(Request);
-        var result = await _service.ListarPaginado(grid, fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
+        var result = await _service.ListarPaginado(grid, fechaDesde, fechaHasta, idLocal, idUnidadNegocio, locales);
         return Ok(new { draw, recordsTotal = result.Total, recordsFiltered = result.Filtered, data = result.Items });
     }
 
@@ -58,14 +66,17 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarPeriodo(fechaDesde, fechaHasta);
         if (validacion != null) return validacion;
-        return Ok(await _service.ObtenerKpisIndex(fechaDesde, fechaHasta));
+        var (locales, error) = await Alcance();
+        return error ?? Ok(await _service.ObtenerKpisIndex(fechaDesde, fechaHasta, locales));
     }
 
     [HttpGet]
     public async Task<IActionResult> ObtenerDetalle(int id)
     {
         if (id <= 0) return BadRequest(new { mensaje = "Identificador inválido." });
-        var d = await _service.ObtenerDetalle(id);
+        var (locales, error) = await Alcance();
+        if (error != null) return error;
+        var d = await _service.ObtenerDetalle(id, locales);
         if (d == null) return NotFound();
         return Ok(d);
     }
@@ -76,7 +87,8 @@ public class RankingVentasController : Controller
         if (body == null || body.Id <= 0) return BadRequest(new { mensaje = "Identificador inválido." });
         var uid = User.GetUserId() ?? 0;
         if (uid <= 0) return Unauthorized();
-        var ok = await _service.Eliminar(body.Id, uid);
+        var (locales, _) = await Alcance();
+        var ok = await _service.Eliminar(body.Id, uid, locales);
         return Ok(new { valor = ok });
     }
 
@@ -93,13 +105,15 @@ public class RankingVentasController : Controller
         if (files.Any(f => !string.Equals(Path.GetExtension(f.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase)))
             return BadRequest(new { mensaje = "Sólo se admiten archivos .xlsx." });
 
+        var (locales, error) = await Alcance();
+        if (error != null) return error;
         var list = new List<RankingVentaPreviewArchivoDto>();
         foreach (var file in files)
         {
             if (file.Length == 0) continue;
             await using var stream = file.OpenReadStream();
             var parsed = RankingVentasExcelParser.Parse(stream, file.FileName);
-            var enriched = await _service.EnriquecerPreviewAsync(parsed);
+            var enriched = await _service.EnriquecerPreviewAsync(parsed, locales);
             list.Add(enriched);
         }
         return Ok(list);
@@ -123,11 +137,13 @@ public class RankingVentasController : Controller
                 || request.Archivos.Sum(a => a.Lineas.Count) > MaxLineasPorLote)
                 return JsonConfirm(false, $"El lote debe contener entre 1 y {MaxLineasPorLote} líneas.", 400);
 
+            var (locales, _) = await Alcance();
             var batch = await _service.ConfirmarImportacionAsync(
                 request.Archivos,
                 uid,
                 request.ReemplazarSiExiste,
-                request.CrearRubrosFaltantes);
+                request.CrearRubrosFaltantes,
+                locales);
 
             if (string.Equals(batch.Tipo, "rubrosFaltantes", StringComparison.OrdinalIgnoreCase))
             {
@@ -182,7 +198,8 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
         if (validacion != null) return validacion;
-        return Ok(await _service.Resumen(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
+        var (locales, error) = await Alcance(idLocal);
+        return error ?? Ok(await _service.Resumen(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, locales));
     }
 
     [HttpGet]
@@ -190,7 +207,8 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
         if (validacion != null) return validacion;
-        return Ok(await _service.SerieDiaria(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
+        var (locales, error) = await Alcance(idLocal);
+        return error ?? Ok(await _service.SerieDiaria(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, locales));
     }
 
     [HttpGet]
@@ -198,7 +216,8 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, 0, idUnidadNegocio);
         if (validacion != null) return validacion;
-        return Ok(await _service.ComparativaLocales(fechaDesde, fechaHasta, idUnidadNegocio));
+        var (locales, error) = await Alcance();
+        return error ?? Ok(await _service.ComparativaLocales(fechaDesde, fechaHasta, idUnidadNegocio, locales));
     }
 
     [HttpGet]
@@ -206,7 +225,8 @@ public class RankingVentasController : Controller
     {
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
         if (validacion != null) return validacion;
-        return Ok(await _service.PorRubro(fechaDesde, fechaHasta, idLocal, idUnidadNegocio));
+        var (locales, error) = await Alcance(idLocal);
+        return error ?? Ok(await _service.PorRubro(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, locales));
     }
 
     [HttpGet]
@@ -215,7 +235,8 @@ public class RankingVentasController : Controller
         var validacion = ValidarFiltros(fechaDesde, fechaHasta, idLocal, idUnidadNegocio);
         if (validacion != null) return validacion;
         if (top is < 1 or > 100) return BadRequest(new { mensaje = "Top debe estar entre 1 y 100." });
-        return Ok(await _service.TopProductos(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, top));
+        var (locales, error) = await Alcance(idLocal);
+        return error ?? Ok(await _service.TopProductos(fechaDesde, fechaHasta, idLocal, idUnidadNegocio, locales, top));
     }
 
     [HttpGet]
@@ -223,7 +244,8 @@ public class RankingVentasController : Controller
     {
         if (anio is < 2000 or > 2100 || mes is < 1 or > 12 || idLocal < 0 || idUnidadNegocio < 0)
             return BadRequest(new { mensaje = "Período o filtros inválidos." });
-        return Ok(await _service.MatrizMensual(anio, mes, idLocal, idUnidadNegocio));
+        var (locales, error) = await Alcance(idLocal);
+        return error ?? Ok(await _service.MatrizMensual(anio, mes, idLocal, idUnidadNegocio, locales));
     }
 
     private BadRequestObjectResult? ValidarFiltros(

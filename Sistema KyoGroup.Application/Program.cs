@@ -147,6 +147,8 @@ builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.ICostoPropagacionServic
 builder.Services.AddScoped<SistemaKyoGroup.BLL.Service.ICostoPropagacionService, CostoPropagacionService>();
 builder.Services.AddScoped<IAnalisisDatosRepository, AnalisisDatosRepository>();
 builder.Services.AddScoped<IAnalisisDatosService, AnalisisDatosService>();
+builder.Services.AddScoped<ILocalesAsignadosRepository, LocalesAsignadosRepository>();
+builder.Services.AddScoped<ILocalesAsignadosService, LocalesAsignadosService>();
 builder.Services.AddScoped<IRankingVentasRepository, RankingVentasRepository>();
 builder.Services.AddScoped<IRankingVentasService, RankingVentasService>();
 builder.Services.AddScoped<IVentasRepository, VentasRepository>();

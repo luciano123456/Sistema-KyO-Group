@@ -37,7 +37,8 @@ public class RankingVentasService : IRankingVentasService
         IEnumerable<RankingVentaConfirmArchivoDto> archivos,
         int idUsuario,
         bool reemplazarSiExiste,
-        bool crearRubrosFaltantes)
+        bool crearRubrosFaltantes,
+        IReadOnlyCollection<int> locales)
     {
         var list = archivos?.Where(a => a != null).ToList() ?? new List<RankingVentaConfirmArchivoDto>();
         if (list.Count == 0)
@@ -46,6 +47,13 @@ public class RankingVentasService : IRankingVentasService
             return new RankingVentaConfirmBatchResultDto { Ok = false, Mensaje = $"Se permiten hasta {MaxArchivosPorLote} archivos por lote." };
         if (list.Any(a => a.Lineas == null || a.Lineas.Count == 0 || a.Lineas.Count > MaxLineasPorArchivo))
             return new RankingVentaConfirmBatchResultDto { Ok = false, Mensaje = $"Cada archivo debe contener entre 1 y {MaxLineasPorArchivo} líneas." };
+        var ajeno = list.FirstOrDefault(a => a.IdLocal > 0 && !locales.Contains(a.IdLocal));
+        if (ajeno != null)
+            return new RankingVentaConfirmBatchResultDto
+            {
+                Ok = false,
+                Mensaje = $"No tenés asignado el local elegido para «{ajeno.NombreArchivo}». Elegí uno de tus locales; no se guardó nada."
+            };
 
         var nombresRubro = list
             .SelectMany(a => a.Lineas ?? new List<RankingVentaConfirmLineaDto>())
@@ -160,67 +168,67 @@ public class RankingVentasService : IRankingVentasService
         };
     }
 
-    public Task<GridResult<RankingVentaImportacionListItem>> ListarPaginado(GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    public Task<GridResult<RankingVentaImportacionListItem>> ListarPaginado(GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales)
 
-        => _repo.ListarPaginado(query, desde, hasta, idLocal, idUnidadNegocio);
-
-
-
-    public Task<RankingVentaKpiIndexDto> ObtenerKpisIndex(DateTime? desde, DateTime? hasta)
-
-        => _repo.ObtenerKpisIndexAsync(desde, hasta);
+        => _repo.ListarPaginado(query, desde, hasta, idLocal, idUnidadNegocio, locales);
 
 
 
-    public Task<RankingVentaImportacionDetalleDto?> ObtenerDetalle(int id)
+    public Task<RankingVentaKpiIndexDto> ObtenerKpisIndex(DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales)
 
-        => _repo.ObtenerDetalleAsync(id);
-
-
-
-    public Task<bool> Eliminar(int id, int idUsuario)
-
-        => _repo.EliminarAsync(id, idUsuario);
+        => _repo.ObtenerKpisIndexAsync(desde, hasta, locales);
 
 
 
-    public Task<RankingVentaResumenDto> Resumen(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    public Task<RankingVentaImportacionDetalleDto?> ObtenerDetalle(int id, IReadOnlyCollection<int> locales)
 
-        => _repo.ObtenerResumenAsync(desde, hasta, idLocal, idUnidadNegocio);
-
-
-
-    public Task<List<RankingVentaSeriePunto>> SerieDiaria(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
-
-        => _repo.ObtenerSerieDiariaAsync(desde, hasta, idLocal, idUnidadNegocio);
+        => _repo.ObtenerDetalleAsync(id, locales);
 
 
 
-    public Task<List<RankingVentaSeriePunto>> ComparativaLocales(DateTime? desde, DateTime? hasta, int idUnidadNegocio)
+    public Task<bool> Eliminar(int id, int idUsuario, IReadOnlyCollection<int> locales)
 
-        => _repo.ObtenerComparativaLocalesAsync(desde, hasta, idUnidadNegocio);
-
-
-
-    public Task<List<RankingVentaRubroPunto>> PorRubro(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
-
-        => _repo.ObtenerPorRubroAsync(desde, hasta, idLocal, idUnidadNegocio);
+        => _repo.EliminarAsync(id, idUsuario, locales);
 
 
 
-    public Task<List<RankingVentaTopProducto>> TopProductos(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, int top = 25)
+    public Task<RankingVentaResumenDto> Resumen(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales)
 
-        => _repo.ObtenerTopProductosAsync(desde, hasta, idLocal, idUnidadNegocio, top);
-
-
-
-    public Task<RankingVentaMatrizMensualDto> MatrizMensual(int anio, int mes, int idLocal, int idUnidadNegocio)
-
-        => _repo.ObtenerMatrizMensualAsync(anio, mes, idLocal, idUnidadNegocio);
+        => _repo.ObtenerResumenAsync(desde, hasta, idLocal, idUnidadNegocio, locales);
 
 
 
-    public async Task<RankingVentaPreviewArchivoDto> EnriquecerPreviewAsync(RankingVentaPreviewArchivoDto preview)
+    public Task<List<RankingVentaSeriePunto>> SerieDiaria(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales)
+
+        => _repo.ObtenerSerieDiariaAsync(desde, hasta, idLocal, idUnidadNegocio, locales);
+
+
+
+    public Task<List<RankingVentaSeriePunto>> ComparativaLocales(DateTime? desde, DateTime? hasta, int idUnidadNegocio, IReadOnlyCollection<int> locales)
+
+        => _repo.ObtenerComparativaLocalesAsync(desde, hasta, idUnidadNegocio, locales);
+
+
+
+    public Task<List<RankingVentaRubroPunto>> PorRubro(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales)
+
+        => _repo.ObtenerPorRubroAsync(desde, hasta, idLocal, idUnidadNegocio, locales);
+
+
+
+    public Task<List<RankingVentaTopProducto>> TopProductos(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales, int top = 25)
+
+        => _repo.ObtenerTopProductosAsync(desde, hasta, idLocal, idUnidadNegocio, top, locales);
+
+
+
+    public Task<RankingVentaMatrizMensualDto> MatrizMensual(int anio, int mes, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int> locales)
+
+        => _repo.ObtenerMatrizMensualAsync(anio, mes, idLocal, idUnidadNegocio, locales);
+
+
+
+    public async Task<RankingVentaPreviewArchivoDto> EnriquecerPreviewAsync(RankingVentaPreviewArchivoDto preview, IReadOnlyCollection<int> permitidos)
 
     {
 
@@ -228,7 +236,7 @@ public class RankingVentasService : IRankingVentasService
 
 
 
-        var locales = await _repo.ListarLocalesAsync();
+        var locales = (await _repo.ListarLocalesAsync()).Where(l => permitidos.Contains(l.Id)).ToList();
 
         SugerirLocalDesdeNombre(preview, locales);
 
@@ -305,7 +313,7 @@ public class RankingVentasService : IRankingVentasService
 
 
 
-    public async Task<RankingVentaConfirmResultDto> ConfirmarArchivoAsync(RankingVentaConfirmArchivoDto archivo, int idUsuario, bool reemplazarSiExiste)
+    private async Task<RankingVentaConfirmResultDto> ConfirmarArchivoAsync(RankingVentaConfirmArchivoDto archivo, int idUsuario, bool reemplazarSiExiste)
 
     {
 

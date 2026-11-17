@@ -23,15 +23,35 @@
         if (status === 409) return msg || 'Estos datos ya estaban cargados.';
         if (status >= 500) {
             if (/Invalid object name|no existe|does not exist|SqlException/i.test(msg)) return NOT_INSTALLED;
-            return msg || 'Hubo un problema en el servidor. Probá de nuevo en unos minutos.';
+            const base = msg || 'Hubo un problema en el servidor. Probá de nuevo en unos minutos.';
+            return data?.Detalle ? `${base} (Detalle técnico: ${data.Detalle})` : base;
         }
         return msg || `No se pudo completar la acción (código ${status}).`;
     }
+    const GET_TIMEOUT_MS = 90000;
     async function get(url, options) {
-        const response = await fetch(url, {
-            ...options,
-            headers: { ...headers(!!options?.body), ...(options?.headers || {}) }
-        });
+        const { timeout, ...rest } = options || {};
+        const isRead = !rest.method || String(rest.method).toUpperCase() === 'GET';
+        const limit = timeout ?? (isRead ? GET_TIMEOUT_MS : 0);
+        const ctrl = limit > 0 && !rest.signal && w.AbortController ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), limit) : null;
+        let response;
+        try {
+            response = await fetch(url, {
+                ...rest,
+                ...(ctrl ? { signal: ctrl.signal } : {}),
+                headers: { ...headers(!!rest.body), ...(rest.headers || {}) }
+            });
+        } catch (e) {
+            const err = new Error(e?.name === 'AbortError'
+                ? 'El servidor tardó demasiado en responder. Probá con menos días o volvé a intentar.'
+                : 'No se pudo conectar con el servidor. Revisá la conexión a internet y probá de nuevo.');
+            err.status = 0;
+            err.network = true;
+            throw err;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             const err = new Error(friendlyError(response.status, data));
@@ -52,18 +72,59 @@
         });
         return search.toString();
     }
-    async function locales(select) {
-        if (!select) return [];
+    /** Select2 se arma al cargar la página, con el select vacío y el texto «Seleccionar»; hay que rehacerlo con las opciones nuevas. */
+    function refreshSelect2(select, extraOpts) {
+        const $ = w.jQuery;
+        if (!$ || !$(select).data('select2')) return;
+        $(select).select2('destroy');
+        if (w.KyoSelect2?.init) w.KyoSelect2.init(select, extraOpts);
+    }
+    /** Locales asignados al usuario (cada uno con su unidad de negocio en IdCombo / NombreCombo). */
+    async function localesAsignados() {
         try {
-            const response = await get('/Locales/Lista');
-            const list = Array.isArray(response) ? response : (response?.data || []);
-            select.innerHTML = '<option value="">Todos los locales</option>' + list.map(x =>
-                `<option value="${Number(x.Id)}">${esc(x.Nombre)}</option>`).join('');
-            return list;
-        } catch {
-            select.innerHTML = '<option value="">Todos los locales</option>';
-            return [];
-        }
+            const response = await get('/Locales/Asignados');
+            return Array.isArray(response) ? response : (response?.data || []);
+        } catch { return []; }
+    }
+    /**
+     * Llena un filtro de local con «Todos los locales» (valor "0" = todos los asignados) y los locales del usuario.
+     * El valor "" no sirve: Select2 lo toma como placeholder y lo esconde de la lista.
+     * Si `selected` no es uno de los locales asignados, queda «Todos los locales».
+     */
+    async function locales(select, selected) {
+        if (!select) return [];
+        const list = await localesAsignados();
+        select.innerHTML = '<option value="0">Todos los locales</option>' + list.map(x =>
+            `<option value="${Number(x.Id)}">${esc(x.Nombre)}</option>`).join('');
+        const wanted = String(selected ?? '');
+        select.value = list.some(x => String(x.Id) === wanted) ? wanted : '0';
+        refreshSelect2(select, { allowClear: false });
+        if (w.jQuery && w.jQuery(select).data('select2')) w.jQuery(select).trigger('change.select2');
+        return list;
+    }
+    /** Id de local para mandar al servidor: 0 / vacío = todos los asignados. */
+    function localId(select) {
+        const id = Number(select?.value || 0);
+        return id > 0 ? id : '';
+    }
+    /** Estado de error con botón «Reintentar». */
+    function errorState(host, err, retry, fallback) {
+        if (!host) return;
+        state(host, 'error', err?.message || fallback || 'No se pudo cargar la información.');
+        if (typeof retry !== 'function') return;
+        const box = host.querySelector('.vx-state');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-sm btn-outline-secondary vx-state-retry';
+        button.innerHTML = '<i class="fa fa-refresh" aria-hidden="true"></i> Reintentar';
+        button.addEventListener('click', () => retry());
+        box?.appendChild(button);
+    }
+    /** Fecha local en formato yyyy-MM-dd (toISOString usa UTC y de noche da el día siguiente). */
+    function isoDate(d) {
+        const x = d instanceof Date ? d : new Date(d);
+        const p = n => String(n).padStart(2, '0');
+        return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
     }
     function state(host, type, text, hint) {
         if (!host) return;
@@ -99,7 +160,7 @@
         abierta: 'Pendiente', resuelta: 'Revisado',
         revisar: 'Para revisar', clasificado: 'Con motivo',
         conciliado: 'Coincide', tolerancia: 'Diferencia chica (hasta $ 100)', diferenciamaterial: 'Diferencia importante',
-        faltadetalle: 'Falta el Excel de ventas', faltaconsolidado: 'Falta el resumen diario', faltaz: 'Falta el cierre Z',
+        faltadetalle: 'Sin tickets para comparar', faltaconsolidado: 'Sin resumen para comparar', faltaz: 'Falta el cierre Z',
         fuentedetalle: 'Ventas por ticket', fuenteconsolidada: 'Resumen diario', derivadoconsulta: 'Calculado',
         confirmada: 'Cargada', activa: 'Válida', anulada: 'Anulada', notacredito: 'Nota de crédito',
         error: 'Error', warning: 'Revisar', info: 'Informativo'
@@ -207,6 +268,14 @@
         const row = (d.match(/fila\s+(\d+)/i) || [])[1] || '?';
         return ISSUES[issue?.Codigo]?.legacy?.(d, row) || d || 'Aviso sin detalle.';
     }
+    /** Número de fila del Excel que menciona el aviso (y la hoja, si es un resumen diario). */
+    function issueRef(issue) {
+        const d = String(issue?.Descripcion || '');
+        const m = d.match(/fila\s+(\d+)/i);
+        if (!m) return null;
+        const sheet = /hoja\s+control/i.test(d) ? 'c' : /hoja\s+historico/i.test(d) ? 'h' : 't';
+        return { sheet, row: Number(m[1]), key: `${sheet}:${m[1]}` };
+    }
     function issueGroups(list) {
         const map = new Map();
         (list || []).forEach(issue => {
@@ -240,18 +309,23 @@
                 <summary>
                     <span class="vx-badge vx-badge--${lvl.css}"><i class="fa ${lvl.icon}" aria-hidden="true"></i> ${lvl.label}</span>
                     <span class="vx-issue-title">${esc(g.title)}</span>
+                    <span class="vx-issue-count" title="Casos de este tipo">${g.items.length.toLocaleString('es-AR')}</span>
                     <span class="vx-issue-more">Ver detalle</span>
                 </summary>
                 ${g.hint ? `<p class="vx-issue-hint">${esc(g.hint)}</p>` : ''}
                 ${opts?.groupAction ? `<div class="vx-issue-actions">${opts.groupAction(g)}</div>` : ''}
-                <ul class="vx-issue-list">${shown.map(x => `<li><span>${esc(issueText(x))}</span>${opts?.itemAction ? opts.itemAction(x) : ''}</li>`).join('')}</ul>
+                <ul class="vx-issue-list">${shown.map(x => {
+                    const key = opts?.rowKey ? opts.rowKey(x) : null;
+                    const jump = key ? ` class="is-jump" tabindex="0" role="button" data-row-key="${esc(key)}" data-level="${g.level}" title="Tocá para ver esta fila en la tabla"` : '';
+                    return `<li${jump}><span>${esc(issueText(x))}</span>${key ? '<em class="vx-issue-goto"><i class="fa fa-arrow-down" aria-hidden="true"></i> Ver en la tabla</em>' : ''}${opts?.itemAction ? opts.itemAction(x) : ''}</li>`;
+                }).join('')}</ul>
                 ${rest > 0 ? `<p class="vx-issue-hint">Y ${count(rest, 'caso más', 'casos más')} del mismo tipo.</p>` : ''}
             </details>`;
         }).join('');
     }
 
     w.VentasCore = {
-        esc, money, date, headers, get, filters, saveFilters, query, locales, state, pager, isSchemaError,
-        label, badge, issueText, issueGroups, issueSummary, issuesHtml, NOT_INSTALLED
+        esc, money, date, headers, get, filters, saveFilters, query, locales, localesAsignados, localId, state, errorState, isoDate, pager, isSchemaError,
+        label, badge, issueText, issueRef, levelOf, LEVELS, issueGroups, issueSummary, issuesHtml, NOT_INSTALLED
     };
 })(window);

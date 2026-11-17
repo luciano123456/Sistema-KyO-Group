@@ -1,4 +1,4 @@
-﻿@charset "UTF-8";
+@charset "UTF-8";
 /* ============================================================
    Ventas · Análisis — tema Oro Ambiental
    Dorado cálido + sage / verde ambiental (KyO)
@@ -766,3 +766,24 @@
     .vt-ax-matriz th:nth-child(2),
     .vt-ax-matriz td:nth-child(2) { left: 52px; min-width: 110px; }
 }
+
+
+/* =====================================================================
+   Graficos del ranking: cajas acotadas que nunca desbordan la tarjeta
+   (RankingVentasAnalisis.js redimensiona al mostrar la pestana / menu).
+   ===================================================================== */
+.vt-ax-card { min-width: 0; max-width: 100%; overflow: hidden; }
+.vt-ax-card--flush { overflow: hidden; }
+.vt-ax-section, .vt-ax-section .row > * { min-width: 0; }
+.vt-ax-chart { position: relative; width: 100%; min-width: 0; height: clamp(200px, 28vh, 240px); }
+.vt-ax-chart--tall { height: clamp(240px, 36vh, 300px); }
+.vt-ax-chart canvas { position: absolute; top: 0; left: 0; display: block; max-width: 100%; }
+@media (max-width: 576px) {
+    .vt-ax-chart { height: clamp(190px, 32vh, 230px); }
+    .vt-ax-chart--tall { height: clamp(220px, 36vh, 280px); }
+}
+/* Tarjetas de indicadores: el importe no se corta (3 por fila en vez de 5 apretadas) */
+.vt-ax-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.vt-ax-kpi > div:last-child { min-width: 0; }
+.vt-ax-kpi-value { overflow-wrap: anywhere; }
+/* ===== fin: graficos del ranking ===== */

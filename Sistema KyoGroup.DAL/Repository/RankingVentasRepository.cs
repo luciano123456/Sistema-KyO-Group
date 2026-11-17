@@ -127,12 +127,11 @@ public class RankingVentasRepository : IRankingVentasRepository
     }
 
     public async Task<GridResult<RankingVentaImportacionListItem>> ListarPaginado(
-        GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+        GridQuery query, DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
-        var baseQ = RankingImportaciones();
+        var baseQ = DeLocales(RankingImportaciones(), idLocal, locales);
         if (desde.HasValue) baseQ = baseQ.Where(i => i.Fecha >= desde.Value.Date);
         if (hasta.HasValue) baseQ = baseQ.Where(i => i.Fecha <= hasta.Value.Date);
-        if (idLocal > 0) baseQ = baseQ.Where(i => i.IdLocal == idLocal);
         if (idUnidadNegocio > 0) baseQ = baseQ.Where(i => i.IdUnidadNegocio == idUnidadNegocio);
 
         var total = await baseQ.CountAsync();
@@ -205,14 +204,14 @@ public class RankingVentasRepository : IRankingVentasRepository
         return new GridResult<RankingVentaImportacionListItem> { Total = total, Filtered = filtered, Items = items };
     }
 
-    public async Task<RankingVentaKpiIndexDto> ObtenerKpisIndexAsync(DateTime? desde, DateTime? hasta)
+    public async Task<RankingVentaKpiIndexDto> ObtenerKpisIndexAsync(DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null)
     {
-        var q = RankingImportaciones();
+        var q = DeLocales(RankingImportaciones(), 0, locales);
         if (desde.HasValue) q = q.Where(i => i.Fecha >= desde.Value.Date);
         if (hasta.HasValue) q = q.Where(i => i.Fecha <= hasta.Value.Date);
 
         var importaciones = await q.CountAsync();
-        var locales = await q.Select(i => i.IdLocal).Distinct().CountAsync();
+        var localesCargados = await q.Select(i => i.IdLocal).Distinct().CountAsync();
         var venta = await q.SelectMany(i => i.ImportacionesReceta).SumAsync(r => (decimal?)r.Subtotal) ?? 0;
         var sinMatch = await q.SelectMany(i => i.ImportacionesReceta).CountAsync(r => !r.Matched);
 
@@ -220,14 +219,14 @@ public class RankingVentasRepository : IRankingVentasRepository
         {
             Importaciones = importaciones,
             VentaPeriodo = venta,
-            LocalesCargados = locales,
+            LocalesCargados = localesCargados,
             ItemsSinMatch = sinMatch
         };
     }
 
-    public async Task<RankingVentaImportacionDetalleDto?> ObtenerDetalleAsync(int id)
+    public async Task<RankingVentaImportacionDetalleDto?> ObtenerDetalleAsync(int id, IReadOnlyCollection<int>? locales = null)
     {
-        var i = await RankingImportaciones()
+        var i = await DeLocales(RankingImportaciones(), 0, locales)
             .Include(x => x.IdLocalNavigation)
             .Include(x => x.IdUnidadNegocioNavigation)
             .Include(x => x.IdUsuarioRegistraNavigation)
@@ -361,10 +360,10 @@ public class RankingVentasRepository : IRankingVentasRepository
         }
     }
 
-    public async Task<bool> EliminarAsync(int id, int idUsuario)
+    public async Task<bool> EliminarAsync(int id, int idUsuario, IReadOnlyCollection<int>? locales = null)
     {
         await using var tx = await _db.Database.BeginTransactionAsync();
-        var existente = await RankingImportaciones(true)
+        var existente = await DeLocales(RankingImportaciones(true), 0, locales)
             .Include(i => i.ImportacionesReceta).ThenInclude(r => r.ImportacionesInsumos)
             .Include(i => i.ImportacionesReceta).ThenInclude(r => r.ImportacionesSubReceta)
             .FirstOrDefaultAsync(i => i.Id == id);
@@ -410,7 +409,24 @@ public class RankingVentasRepository : IRankingVentasRepository
         }
     }
 
-    private IQueryable<ImportacionesReceta> LineasQuery(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    /// <summary>
+    /// Locales a consultar: el pedido (si está entre los permitidos) o todos los permitidos.
+    /// null = sin restricción (no se pidió local y no se pasó la lista de locales del usuario).
+    /// </summary>
+    private static int[]? Alcance(int idLocal, IReadOnlyCollection<int>? locales)
+    {
+        if (idLocal > 0)
+            return locales is null || locales.Contains(idLocal) ? new[] { idLocal } : Array.Empty<int>();
+        return locales?.ToArray();
+    }
+
+    private static IQueryable<Importacion> DeLocales(IQueryable<Importacion> query, int idLocal, IReadOnlyCollection<int>? locales)
+    {
+        var ids = Alcance(idLocal, locales);
+        return ids is null ? query : query.Where(i => ids.Contains(i.IdLocal));
+    }
+
+    private IQueryable<ImportacionesReceta> LineasQuery(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales)
     {
         var q = _db.ImportacionesRecetas.AsNoTracking()
             .Where(r => r.IdImportacionNavigation.IdTipo == _db.ImportacionesTipos
@@ -419,7 +435,8 @@ public class RankingVentasRepository : IRankingVentasRepository
                 .FirstOrDefault());
         if (desde.HasValue) q = q.Where(r => r.IdImportacionNavigation.Fecha >= desde.Value.Date);
         if (hasta.HasValue) q = q.Where(r => r.IdImportacionNavigation.Fecha <= hasta.Value.Date);
-        if (idLocal > 0) q = q.Where(r => r.IdImportacionNavigation.IdLocal == idLocal);
+        var ids = Alcance(idLocal, locales);
+        if (ids is not null) q = q.Where(r => ids.Contains(r.IdImportacionNavigation.IdLocal));
         if (idUnidadNegocio > 0) q = q.Where(r => r.IdImportacionNavigation.IdUnidadNegocio == idUnidadNegocio);
         return q;
     }
@@ -434,9 +451,9 @@ public class RankingVentasRepository : IRankingVentasRepository
             && (r.Descripcion ?? "").ToLower() != "palitos");
     }
 
-    public async Task<RankingVentaResumenDto> ObtenerResumenAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    public async Task<RankingVentaResumenDto> ObtenerResumenAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
-        var baseQ = LineasQuery(desde, hasta, idLocal, idUnidadNegocio);
+        var baseQ = LineasQuery(desde, hasta, idLocal, idUnidadNegocio, locales);
         var items = await baseQ.CountAsync();
         if (items == 0) return new RankingVentaResumenDto();
 
@@ -445,7 +462,7 @@ public class RankingVentasRepository : IRankingVentasRepository
         var totalCosto = await ventaQ.SumAsync(l => (decimal?)l.SubtotalCosto) ?? 0;
         var ganancia = await ventaQ.SumAsync(l => (decimal?)l.Ganancia) ?? 0;
         var dias = await baseQ.Select(l => l.IdImportacionNavigation.Fecha).Distinct().CountAsync();
-        var locales = await baseQ.Select(l => l.IdImportacionNavigation.IdLocal).Distinct().CountAsync();
+        var localesConDatos = await baseQ.Select(l => l.IdImportacionNavigation.IdLocal).Distinct().CountAsync();
         var matched = await baseQ.CountAsync(l => l.Matched);
         var cubiertos = await baseQ
             .Where(l => (l.Descripcion ?? "").ToLower() == "comensales" || l.Codigo == "6050")
@@ -461,7 +478,7 @@ public class RankingVentasRepository : IRankingVentasRepository
             TotalGanancia = ganancia,
             MargenPct = totalVenta == 0 ? 0 : Math.Round(100m * ganancia / totalVenta, 1),
             DiasCargados = dias,
-            LocalesConDatos = locales,
+            LocalesConDatos = localesConDatos,
             ItemsTotales = items,
             ItemsMatched = matched,
             PorcentajeMatch = Math.Round(100m * matched / items, 1),
@@ -471,9 +488,9 @@ public class RankingVentasRepository : IRankingVentasRepository
         };
     }
 
-    public async Task<List<RankingVentaSeriePunto>> ObtenerSerieDiariaAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    public async Task<List<RankingVentaSeriePunto>> ObtenerSerieDiariaAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
-        var puntos = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio))
+        var puntos = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio, locales))
             .GroupBy(l => new
             {
                 Fecha = l.IdImportacionNavigation.Fecha,
@@ -497,9 +514,9 @@ public class RankingVentasRepository : IRankingVentasRepository
         return puntos;
     }
 
-    public async Task<List<RankingVentaSeriePunto>> ObtenerComparativaLocalesAsync(DateTime? desde, DateTime? hasta, int idUnidadNegocio)
+    public async Task<List<RankingVentaSeriePunto>> ObtenerComparativaLocalesAsync(DateTime? desde, DateTime? hasta, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
-        return await SoloVenta(LineasQuery(desde, hasta, 0, idUnidadNegocio))
+        return await SoloVenta(LineasQuery(desde, hasta, 0, idUnidadNegocio, locales))
             .GroupBy(l => new
             {
                 l.IdImportacionNavigation.IdLocal,
@@ -518,9 +535,9 @@ public class RankingVentasRepository : IRankingVentasRepository
             .ToListAsync();
     }
 
-    public async Task<List<RankingVentaRubroPunto>> ObtenerPorRubroAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio)
+    public async Task<List<RankingVentaRubroPunto>> ObtenerPorRubroAsync(DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
-        var raw = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio))
+        var raw = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio, locales))
             .GroupBy(l => l.Rubro)
             .Select(g => new RankingVentaRubroPunto
             {
@@ -545,10 +562,10 @@ public class RankingVentasRepository : IRankingVentasRepository
     }
 
     public async Task<List<RankingVentaTopProducto>> ObtenerTopProductosAsync(
-        DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, int top = 25)
+        DateTime? desde, DateTime? hasta, int idLocal, int idUnidadNegocio, int top = 25, IReadOnlyCollection<int>? locales = null)
     {
         if (top <= 0) top = 25;
-        var raw = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio))
+        var raw = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio, locales))
             .GroupBy(l => new { l.Codigo, l.Descripcion, l.Rubro })
             .Select(g => new RankingVentaTopProducto
             {
@@ -577,13 +594,13 @@ public class RankingVentasRepository : IRankingVentasRepository
             .ToList();
     }
 
-    public async Task<RankingVentaMatrizMensualDto> ObtenerMatrizMensualAsync(int anio, int mes, int idLocal, int idUnidadNegocio)
+    public async Task<RankingVentaMatrizMensualDto> ObtenerMatrizMensualAsync(int anio, int mes, int idLocal, int idUnidadNegocio, IReadOnlyCollection<int>? locales = null)
     {
         var desde = new DateTime(anio, mes, 1);
         var hasta = desde.AddMonths(1).AddDays(-1);
         var diasMes = Enumerable.Range(0, (hasta - desde).Days + 1).Select(i => desde.AddDays(i)).ToList();
 
-        var rows = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio))
+        var rows = await SoloVenta(LineasQuery(desde, hasta, idLocal, idUnidadNegocio, locales))
             .GroupBy(l => new
             {
                 Fecha = l.IdImportacionNavigation.Fecha,

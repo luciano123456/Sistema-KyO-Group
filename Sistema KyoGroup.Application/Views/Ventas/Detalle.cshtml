@@ -1,6 +1,6 @@
 @{
     Layout = "_LayoutModulo";
-    ViewData["Title"] = "Detalle de operación";
+    ViewData["Title"] = "Detalle de la venta";
 }
 @section Estilos {
     <link rel="stylesheet" href="~/css/VentasTransaccional.css" asp-append-version="true" />
@@ -11,13 +11,13 @@
             <div class="vx-hero-left">
                 <span class="vx-hero-icon"><i class="fa fa-file-text-o"></i></span>
                 <div>
-                    <div class="vx-eyebrow">Operación transaccional</div>
-                    <h1 class="vx-hero-title">Detalle de operación</h1>
-                    <p class="vx-hero-sub" id="vxDetailSubtitle">Cargando información fiscal y de cobro…</p>
+                    <div class="vx-eyebrow">Ventas</div>
+                    <h1 class="vx-hero-title">Detalle de la venta</h1>
+                    <p class="vx-hero-sub" id="vxDetailSubtitle">Cargando…</p>
                 </div>
             </div>
             <div class="vx-hero-actions">
-                <a class="btn btn-outline-secondary" href="@Url.Action("Operaciones", "Ventas")"><i class="fa fa-arrow-left"></i> Operaciones</a>
+                <a class="btn btn-outline-secondary" href="@Url.Action("Operaciones", "Ventas")"><i class="fa fa-arrow-left"></i> Volver a ventas</a>
             </div>
         </div>
     </header>
@@ -28,23 +28,23 @@
         <section class="vx-kpis">
             <article class="vx-kpi"><small>Total</small><strong id="dTotal">—</strong><span id="dStatus">—</span></article>
             <article class="vx-kpi vx-kpi--sage"><small>Cobrado</small><strong id="dCobrado">—</strong><span id="dDifference">—</span></article>
-            <article class="vx-kpi vx-kpi--blue"><small>Subtotal</small><strong id="dSubtotal">—</strong><span id="dDiscount">—</span></article>
+            <article class="vx-kpi vx-kpi--blue"><small>Antes del descuento</small><strong id="dSubtotal">—</strong><span id="dDiscount">—</span></article>
             <article class="vx-kpi vx-kpi--warn"><small>Cubiertos</small><strong id="dCubiertos">—</strong><span id="dChannel">—</span></article>
         </section>
         <section class="vx-card">
-            <h2>Operación</h2>
+            <h2>Datos de la venta</h2>
             <dl class="vx-detail-grid" id="dOperation"></dl>
         </section>
         <section class="vx-card">
-            <h2>Datos fiscales y personales</h2>
-            <p class="vx-privacy"><i class="fa fa-lock"></i> Información visible únicamente en el detalle.</p>
+            <h2>Cliente y factura</h2>
+            <p class="vx-privacy"><i class="fa fa-lock"></i> Estos datos solo se muestran en esta pantalla.</p>
             <dl class="vx-detail-grid" id="dFiscal"></dl>
         </section>
         <section class="vx-card">
             <h2>Pagos</h2>
             <div class="vx-table-wrap">
                 <table class="vx-table">
-                    <thead><tr><th>Medio</th><th>Moneda</th><th class="text-end">Importe</th></tr></thead>
+                    <thead><tr><th>Medio de pago</th><th>Moneda</th><th class="text-end">Importe</th></tr></thead>
                     <tbody id="dPayments"></tbody>
                 </table>
             </div>

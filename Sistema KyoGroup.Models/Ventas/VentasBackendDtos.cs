@@ -52,6 +52,36 @@ public class VentaOperacionDetalleDto : VentaOperacionListItemDto
     public string? Concepto { get; set; }
     public string? FormaPagoOriginal { get; set; }
     public List<VentaPagoDetalleDto> Pagos { get; set; } = new();
+
+    // Datos extra para el panel desplegable de la lista de ventas.
+    public DateTime FechaNegocio { get; set; }
+    public decimal Recargo { get; set; }
+    public decimal Impuestos { get; set; }
+    public decimal? TotalOrigen { get; set; }
+    public string? IdCliente { get; set; }
+    public string? TarjetaVip { get; set; }
+    public string? PuntoDeVenta { get; set; }
+    public string? Identificador { get; set; }
+    public int? NumeroFilaOrigen { get; set; }
+    public DateTime? FechaAnulacion { get; set; }
+    public string? MotivoAnulacion { get; set; }
+    public string? ImportacionArchivo { get; set; }
+    public string? ImportacionTipoFuente { get; set; }
+    public string? ImportacionHoja { get; set; }
+    public DateTime? ImportacionFecha { get; set; }
+    public List<VentaIncidenciaDto> Avisos { get; set; } = new();
+    public List<VentaAjusteOperacionDto> Ajustes { get; set; } = new();
+}
+
+public class VentaAjusteOperacionDto
+{
+    public decimal? ValorOriginal { get; set; }
+    public decimal? ValorCobrado { get; set; }
+    public decimal? Diferencia { get; set; }
+    public string? Categoria { get; set; }
+    public string? Motivo { get; set; }
+    public string? Estado { get; set; }
+    public int? NumeroFilaOrigen { get; set; }
 }
 
 public class VentaPagoDetalleDto
@@ -59,6 +89,7 @@ public class VentaPagoDetalleDto
     public string Medio { get; set; } = "";
     public decimal Importe { get; set; }
     public string Moneda { get; set; } = "ARS";
+    public string? Referencia { get; set; }
 }
 
 public class VentaDimensionDto
@@ -90,4 +121,26 @@ public class VentaDashboardCompletoDto : VentaTransaccionalDashboardDto
 public class VentaIncidenciaResolverDto
 {
     public string Estado { get; set; } = "Resuelta";
+}
+
+public class VentaControlDiarioDto
+{
+    public List<VentaConciliacionDto> Items { get; set; } = new();
+    public int Total { get; set; }
+    /// <summary>Si alguna vez se cargó un resumen diario (para el local elegido o para cualquiera).</summary>
+    public bool HayResumenDiario { get; set; }
+    public int DiasCoinciden { get; set; }
+    public int DiasConDiferencia { get; set; }
+    public int DiasSinResumen { get; set; }
+    public int DiasSinTickets { get; set; }
+}
+
+public class VentaDiferenciasCobroDto : VentaPaginaDto<VentaAjusteDto>
+{
+    /// <summary>Suma de lo que se cobró de menos (precio original mayor que lo cobrado).</summary>
+    public decimal CobradoDeMenos { get; set; }
+    /// <summary>Suma de lo que se cobró de más (precio original menor que lo cobrado).</summary>
+    public decimal CobradoDeMas { get; set; }
+    public int DesdeTickets { get; set; }
+    public int DesdeResumenDiario { get; set; }
 }

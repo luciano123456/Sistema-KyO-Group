@@ -20,7 +20,7 @@
 
     function filters() {
         return {
-            idLocal: local?.value || '',
+            idLocal: C.localId(local),
             desde: desde?.value || '',
             hasta: hasta?.value || ''
         };
@@ -28,13 +28,13 @@
 
     function zeroKpis() {
         set('kpiVenta', C.money(0));
-        set('kpiVentaSub', 'Bruta ' + C.money(0));
+        set('kpiVentaSub', 'Venta bruta ' + C.money(0));
         set('kpiOperaciones', '0');
-        set('kpiTicket', 'Ticket ' + C.money(0));
+        set('kpiTicket', 'Ticket promedio ' + C.money(0));
         set('kpiCobrado', C.money(0));
-        set('kpiDiferencia', 'Diferencia $0');
+        set('kpiDiferencia', 'Diferencia con lo vendido ' + C.money(0));
         set('kpiCompletitud', '0%');
-        set('kpiDias', '0 de 0 días/local');
+        set('kpiDias', '0 de 0 días');
     }
 
     function showSchemaBanner(show) {
@@ -46,23 +46,23 @@
         const f = filters();
         const d = await C.get('/Ventas/Dashboard?' + C.query(f));
         set('kpiVenta', C.money(d.VentaNeta));
-        set('kpiVentaSub', 'Bruta ' + C.money(d.VentaBruta));
+        set('kpiVentaSub', 'Venta bruta ' + C.money(d.VentaBruta));
         set('kpiOperaciones', Number(d.Operaciones || 0).toLocaleString('es-AR'));
-        set('kpiTicket', 'Ticket ' + C.money(d.TicketPromedio));
+        set('kpiTicket', 'Ticket promedio ' + C.money(d.TicketPromedio));
         set('kpiCobrado', C.money(d.TotalCobrado));
-        set('kpiDiferencia', 'Diferencia ' + C.money(d.DiferenciaConciliacion));
+        set('kpiDiferencia', 'Diferencia con lo vendido ' + C.money(d.DiferenciaConciliacion));
         set('kpiCompletitud', Number(d.Completitud?.Porcentaje || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%');
-        set('kpiDias', `${d.Completitud?.DiasCompletos || 0} de ${d.Completitud?.DiasEsperados || 0} días/local`);
+        set('kpiDias', `${d.Completitud?.DiasCompletos || 0} de ${d.Completitud?.DiasEsperados || 0} días (sumando todos los locales)`);
     }
 
     async function loadHistory(page) {
         rows.innerHTML = '';
         pager.innerHTML = '';
-        C.state(state, 'loading', 'Cargando importaciones…');
+        C.state(state, 'loading', 'Cargando archivos…');
         const data = await C.get('/Ventas/Historial?' + C.query({ pagina: page, tamano: size, ...filters() }));
         const items = data.Items || data.items || [];
         if (!items.length) {
-            C.state(state, 'empty', 'Todavía no hay importaciones para este período.', 'Importá un Excel de detalle o el consolidado desde Importar.');
+            C.state(state, 'empty', 'Todavía no se cargaron ventas para estas fechas.', 'Podés cargar un Excel desde la pestaña «Cargar Excel».');
             return;
         }
         state.hidden = true;
@@ -71,13 +71,13 @@
             <td>${C.date(x.FechaImportacion)}</td>
             <td>${C.date(x.PeriodoDesde)} – ${C.date(x.PeriodoHasta)}</td>
             <td>${C.esc(x.LocalNombre)}</td>
-            <td><span class="vx-badge vx-badge--info">${C.esc(x.TipoFuente || x.Formato)}</span></td>
+            <td>${C.badge(x.TipoFuente || x.Formato)}</td>
             <td title="${C.esc(x.NombreArchivo)}">${C.esc(x.NombreArchivo)}</td>
             <td class="text-end">${Number(x.CantidadRegistros || 0).toLocaleString('es-AR')}</td>
             <td class="text-end">${C.money(x.TotalCalculado)}</td>
             <td>${Number(x.IncidenciasAbiertas || 0)
-                ? `<a href="#" data-vx-goto="calidad" class="vx-badge vx-badge--warn">${Number(x.IncidenciasAbiertas)} abiertas</a>`
-                : '<span class="vx-badge vx-badge--ok">Validada</span>'}</td>
+                ? `<a href="#" data-vx-goto="calidad" class="vx-badge vx-badge--warn">${Number(x.IncidenciasAbiertas)} para revisar</a>`
+                : '<span class="vx-badge vx-badge--ok">Todo en orden</span>'}</td>
         </tr>`).join('');
         C.pager(pager, page, size, Number(data.Total || data.total || 0), loadHistory);
     }
@@ -91,22 +91,21 @@
             zeroKpis();
             if (C.isSchemaError(e)) {
                 showSchemaBanner(true);
-                C.state(state, 'empty', 'Todavía no hay datos de ventas.', 'Aplicá el script 026 y después importá el primer Excel.');
+                C.state(state, 'empty', 'Todavía no hay datos de ventas.', C.NOT_INSTALLED);
             } else {
-                C.state(state, 'error', e.message || 'No se pudo cargar el dashboard.');
+                C.errorState(state, e, () => load(page || 1), 'No se pudo cargar el resumen.');
             }
         }
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
         const saved = C.filters();
-        await C.locales(local);
-        if (local) local.value = saved.idLocal || '';
+        await C.locales(local, saved.idLocal);
         const today = new Date();
         const prior = new Date(today);
         prior.setDate(today.getDate() - 30);
-        if (desde) desde.value = saved.desde || prior.toISOString().slice(0, 10);
-        if (hasta) hasta.value = saved.hasta || today.toISOString().slice(0, 10);
+        if (desde) desde.value = saved.desde || C.isoDate(prior);
+        if (hasta) hasta.value = saved.hasta || C.isoDate(today);
         form.addEventListener('submit', e => { e.preventDefault(); load(1); });
         zeroKpis();
         load(1);

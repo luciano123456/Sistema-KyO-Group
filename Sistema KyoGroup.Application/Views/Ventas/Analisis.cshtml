@@ -25,9 +25,9 @@
 
     <section class="vx-card">
         <form class="vx-filters" id="vxAnalysisFilters">
-            <div><label for="vxLocal">Local</label><select class="form-select" id="vxLocal"></select></div>
-            <div><label for="vxDesde">Desde</label><input class="form-control" type="date" id="vxDesde" /></div>
-            <div><label for="vxHasta">Hasta</label><input class="form-control" type="date" id="vxHasta" /></div>
+            <div><label for="vxAnLocal">Local</label><select class="form-select" id="vxAnLocal"></select></div>
+            <div><label for="vxAnDesde">Desde</label><input class="form-control" type="date" id="vxAnDesde" /></div>
+            <div><label for="vxAnHasta">Hasta</label><input class="form-control" type="date" id="vxAnHasta" /></div>
             <div></div>
             <button class="btn btn-new" type="submit">Analizar</button>
         </form>
@@ -43,19 +43,19 @@
     </section>
 
     <section class="vx-analysis-grid">
-        <article class="vx-card vx-chart-wide">
-            <div class="vx-section-head"><div><h2>Evolución diaria</h2><p>Venta neta y total cobrado.</p></div></div>
+        <article class="vx-card vx-chart-card vx-chart-wide">
+            <div class="vx-section-head"><div><h2>Ventas día por día</h2><p>Venta neta y total cobrado de cada día.</p></div></div>
             <div class="vx-chart"><canvas id="chartDaily"></canvas></div>
         </article>
-        <article class="vx-card">
-            <h2>Canales</h2>
-            <div class="vx-chart"><canvas id="chartChannels"></canvas></div>
-            <div class="vx-mini-list" id="channelRows"></div>
+        <article class="vx-card vx-chart-card">
+            <div class="vx-section-head"><div><h2>Ventas por canal</h2><p>Cómo se reparte la venta: salón, retiro, delivery…</p></div></div>
+            <div class="vx-chart vx-chart--doughnut"><canvas id="chartChannels"></canvas></div>
+            <div class="vx-legend-host" id="channelRows"></div>
         </article>
-        <article class="vx-card">
-            <h2>Medios de pago</h2>
-            <div class="vx-chart"><canvas id="chartPayments"></canvas></div>
-            <div class="vx-mini-list" id="paymentRows"></div>
+        <article class="vx-card vx-chart-card">
+            <div class="vx-section-head"><div><h2>Medios de pago</h2><p>Con qué pagaron los clientes.</p></div></div>
+            <div class="vx-chart vx-chart--doughnut"><canvas id="chartPayments"></canvas></div>
+            <div class="vx-legend-host" id="paymentRows"></div>
         </article>
     </section>
 </div>
