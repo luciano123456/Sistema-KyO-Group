@@ -1,4 +1,4 @@
-﻿using SistemaKyoGroup.DAL.Grid;
+using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.DAL.Repository;
 using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Common;
@@ -49,6 +49,11 @@ namespace SistemaKyoGroup.BLL.Service
         public async Task<bool> EliminarMasivo(List<int> ids)
         {
             return await _contactRepo.EliminarMasivo(ids);
+        }
+
+        public async Task<EliminacionMasivaResult> EliminarMasivoDetallado(List<int> ids, bool cascade = false)
+        {
+            return await _contactRepo.EliminarMasivoDetallado(ids, cascade);
         }
 
         //public async Task<ProveedoresInsumos> ObtenerPorNombre(string nombre)

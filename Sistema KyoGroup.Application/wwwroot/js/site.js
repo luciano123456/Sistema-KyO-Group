@@ -397,6 +397,8 @@ const KyoToast = (() => {
 
     return { show, confirm };
 })();
+// Un `const` global no cuelga de window: los módulos que usan window.KyoToast?.show(...) no mostraban nada.
+window.KyoToast = KyoToast;
 
 function mostrarModalConContador(_modal, texto, tiempo) {
     // Compat: ya no usa Bootstrap modals

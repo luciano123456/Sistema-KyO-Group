@@ -4,14 +4,10 @@
     const form = document.getElementById('vxDashboardFilters');
     if (!C || !form) return;
 
-    const rows = document.getElementById('vxHistoryRows');
-    const state = document.getElementById('vxHistoryState');
-    const pager = document.getElementById('vxHistoryPager');
     const local = document.getElementById('vxDashLocal');
     const desde = document.getElementById('vxDashDesde');
     const hasta = document.getElementById('vxDashHasta');
     const banner = document.getElementById('vxSetupBanner');
-    const size = 15;
 
     const set = (id, value) => {
         const el = document.getElementById(id);
@@ -55,48 +51,24 @@
         set('kpiDias', `${d.Completitud?.DiasCompletos || 0} de ${d.Completitud?.DiasEsperados || 0} días (sumando todos los locales)`);
     }
 
-    async function loadHistory(page) {
-        rows.innerHTML = '';
-        pager.innerHTML = '';
-        C.state(state, 'loading', 'Cargando archivos…');
-        const data = await C.get('/Ventas/Historial?' + C.query({ pagina: page, tamano: size, ...filters() }));
-        const items = data.Items || data.items || [];
-        if (!items.length) {
-            C.state(state, 'empty', 'Todavía no se cargaron ventas para estas fechas.', 'Podés cargar un Excel desde la pestaña «Cargar Excel».');
-            return;
-        }
-        state.hidden = true;
-        state.innerHTML = '';
-        rows.innerHTML = items.map(x => `<tr>
-            <td>${C.date(x.FechaImportacion)}</td>
-            <td>${C.date(x.PeriodoDesde)} – ${C.date(x.PeriodoHasta)}</td>
-            <td>${C.esc(x.LocalNombre)}</td>
-            <td>${C.badge(x.TipoFuente || x.Formato)}</td>
-            <td title="${C.esc(x.NombreArchivo)}">${C.esc(x.NombreArchivo)}</td>
-            <td class="text-end">${Number(x.CantidadRegistros || 0).toLocaleString('es-AR')}</td>
-            <td class="text-end">${C.money(x.TotalCalculado)}</td>
-            <td>${Number(x.IncidenciasAbiertas || 0)
-                ? `<a href="#" data-vx-goto="calidad" class="vx-badge vx-badge--warn">${Number(x.IncidenciasAbiertas)} para revisar</a>`
-                : '<span class="vx-badge vx-badge--ok">Todo en orden</span>'}</td>
-        </tr>`).join('');
-        C.pager(pager, page, size, Number(data.Total || data.total || 0), loadHistory);
-    }
-
-    async function load(page) {
-        C.saveFilters(filters());
+    /** Indicadores del resumen. La lista de archivos cargados es una grilla aparte (VentasGrillas.js). */
+    async function loadKpis() {
         showSchemaBanner(false);
         try {
-            await Promise.all([loadDashboard(), loadHistory(page || 1)]);
+            await loadDashboard();
         } catch (e) {
             zeroKpis();
-            if (C.isSchemaError(e)) {
-                showSchemaBanner(true);
-                C.state(state, 'empty', 'Todavía no hay datos de ventas.', C.NOT_INSTALLED);
-            } else {
-                C.errorState(state, e, () => load(page || 1), 'No se pudo cargar el resumen.');
-            }
+            if (C.isSchemaError(e)) showSchemaBanner(true);
+            else window.KyoToast?.show('error', e.message || 'No se pudo cargar el resumen.');
         }
     }
+
+    function load() {
+        C.saveFilters(filters());
+        window.dispatchEvent(new CustomEvent('vx:archivos-recargar'));
+        return loadKpis();
+    }
+
 
     document.addEventListener('DOMContentLoaded', async () => {
         const saved = C.filters();
@@ -106,11 +78,13 @@
         prior.setDate(today.getDate() - 30);
         if (desde) desde.value = saved.desde || C.isoDate(prior);
         if (hasta) hasta.value = saved.hasta || C.isoDate(today);
-        form.addEventListener('submit', e => { e.preventDefault(); load(1); });
+        form.addEventListener('submit', e => { e.preventDefault(); load(); });
+        // Las grillas avisan cuando se borra o se carga algo: se refrescan los indicadores.
+        window.addEventListener('vx:datos-cambiaron', loadKpis);
         zeroKpis();
-        load(1);
+        load();
         window.addEventListener('vx:section', ev => {
-            if (ev.detail?.name === 'dashboard') load(1);
+            if (ev.detail?.name === 'dashboard') load();
         });
     });
 })();

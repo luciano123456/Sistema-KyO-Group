@@ -580,6 +580,13 @@ namespace SistemaKyoGroup.DAL.Repository
                             p.IdListaProveedorNavigation.IdProveedorNavigation != null &&
                             p.IdListaProveedorNavigation.IdProveedorNavigation.Nombre.ToLower().Contains(vl)));
                         break;
+                    case 19:
+                        // Asociado: "1" = con proveedores, "0" = sin proveedores
+                        if (vl is "1" or "si" or "sí" or "s" or "true")
+                            query = query.Where(i => i.InsumosProveedores.Any());
+                        else if (vl is "0" or "no" or "n" or "false")
+                            query = query.Where(i => !i.InsumosProveedores.Any());
+                        break;
                 }
             }
 

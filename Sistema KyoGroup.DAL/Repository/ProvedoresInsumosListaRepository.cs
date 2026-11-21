@@ -156,6 +156,11 @@ namespace SistemaKyoGroup.DAL.Repository
                             await _dbcontext.ComprasInsumos.Where(x => x.IdProveedorLista == id).ToListAsync());
                 }
 
+                // Las líneas de pedidos operativos solo se desvinculan (EF no conoce esa FK: va por SQL directo).
+                await _dbcontext.PedidosLineas
+                    .Where(x => x.IdListaProveedor == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdListaProveedor, x => (int?)null));
+
                 _dbcontext.ProveedoresInsumosListas.Remove(model);
                 await _dbcontext.SaveChangesAsync();
                 return DeleteResult.Success(
@@ -345,6 +350,128 @@ namespace SistemaKyoGroup.DAL.Repository
             }
         }
 
+        /// <summary>
+        /// Elimina muchos ítems de lista en lotes (SQL Server admite ~2100 parámetros por consulta: con miles de ids
+        /// un único IN(...) falla). Cada lote es una transacción. Los ítems usados en compras NO se borran
+        /// (se informan como fallidos); los vínculos con insumos se eliminan y las líneas de OC se desvinculan.
+        /// Si un lote falla se reintenta ítem por ítem para saber exactamente cuál y por qué.
+        /// </summary>
+        public async Task<EliminacionMasivaResult> EliminarMasivoDetallado(List<int> ids, bool cascade = false)
+        {
+            var res = new EliminacionMasivaResult();
+            var todos = (ids ?? new List<int>()).Where(i => i > 0).Distinct().ToList();
+            if (todos.Count == 0) return res;
+
+            const int TAM = 500;
+            for (var i = 0; i < todos.Count; i += TAM)
+            {
+                var lote = todos.Skip(i).Take(TAM).ToList();
+                try
+                {
+                    await EliminarLote(lote, res, cascade);
+                }
+                catch
+                {
+                    // Reintento individual para aislar el que falla.
+                    foreach (var id in lote)
+                    {
+                        try { await EliminarLote(new List<int> { id }, res, cascade); }
+                        catch (Exception ex)
+                        {
+                            res.Fallidos.Add(new EliminacionMasivaFallo
+                            {
+                                Id = id,
+                                Etiqueta = "#" + id,
+                                Motivo = "No se pudo eliminar: " + (ex.InnerException?.Message ?? ex.Message)
+                            });
+                        }
+                    }
+                }
+                finally
+                {
+                    _dbcontext.ChangeTracker.Clear();
+                }
+            }
+            return res;
+        }
+
+        private async Task EliminarLote(List<int> lote, EliminacionMasivaResult res, bool cascade)
+        {
+            await using var tx = await _dbcontext.Database.BeginTransactionAsync();
+            try
+            {
+                var items = await _dbcontext.ProveedoresInsumosListas
+                    .AsNoTracking()
+                    .Where(x => lote.Contains(x.Id))
+                    .Select(x => new { x.Id, x.Descripcion })
+                    .ToListAsync();
+                if (items.Count == 0) { await tx.CommitAsync(); return; }
+
+                var idsLote = items.Select(x => x.Id).ToList();
+                var enCompras = await _dbcontext.ComprasInsumos
+                    .Where(x => idsLote.Contains(x.IdProveedorLista))
+                    .GroupBy(x => x.IdProveedorLista)
+                    .Select(g => new { Id = g.Key, N = g.Count() })
+                    .ToDictionaryAsync(g => g.Id, g => g.N);
+
+                var fallidosLote = new List<EliminacionMasivaFallo>();
+                var bloqueadosLote = new List<int>();
+                var lineasBloqueantes = 0;
+                if (!cascade)
+                {
+                    foreach (var it in items.Where(x => enCompras.ContainsKey(x.Id)))
+                    {
+                        bloqueadosLote.Add(it.Id);
+                        lineasBloqueantes += enCompras[it.Id];
+                        fallidosLote.Add(new EliminacionMasivaFallo
+                        {
+                            Id = it.Id,
+                            Etiqueta = $"{it.Descripcion} (#{it.Id})",
+                            Motivo = $"Está usado en {enCompras[it.Id]} línea(s) de compras: se conserva para no perder el historial de compras."
+                        });
+                    }
+                }
+
+                var borrar = (cascade ? items : items.Where(x => !enCompras.ContainsKey(x.Id)))
+                    .Select(x => x.Id).ToList();
+                if (borrar.Count > 0)
+                {
+                    if (cascade)
+                        await _dbcontext.ComprasInsumos
+                            .Where(x => borrar.Contains(x.IdProveedorLista))
+                            .ExecuteDeleteAsync();
+
+                    await _dbcontext.InsumosProveedores
+                        .Where(x => borrar.Contains(x.IdListaProveedor))
+                        .ExecuteDeleteAsync();
+
+                    await _dbcontext.OrdenesComprasInsumos
+                        .Where(x => x.IdProveedorLista != null && borrar.Contains(x.IdProveedorLista.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdProveedorLista, x => (int?)null));
+
+                    // Líneas de pedidos operativos: se desvinculan de la lista (FK_PedidosLineas_Listas)
+                    await _dbcontext.PedidosLineas
+                        .Where(x => x.IdListaProveedor != null && borrar.Contains(x.IdListaProveedor.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdListaProveedor, x => (int?)null));
+
+                    await _dbcontext.ProveedoresInsumosListas
+                        .Where(x => borrar.Contains(x.Id))
+                        .ExecuteDeleteAsync();
+                }
+
+                await tx.CommitAsync();
+                res.Eliminados += borrar.Count;
+                res.Fallidos.AddRange(fallidosLote);
+                res.BloqueadosPorCompras.AddRange(bloqueadosLote);
+                res.LineasCompraBloqueantes += lineasBloqueantes;
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+
         public async Task<GridResult<ProveedoresInsumosLista>> ListarPaginado(int idProveedor, GridQuery q)
         {
             var baseQuery = _dbcontext.ProveedoresInsumosListas.AsNoTracking();
@@ -360,6 +487,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 .Include(p => p.IdProveedorNavigation)
                 .Include(p => p.IdUsuarioRegistraNavigation)
                 .Include(p => p.IdUsuarioModificaNavigation)
+                .Include(p => p.InsumosProveedores)
+                    .ThenInclude(ip => ip.IdInsumoNavigation)
                 .Paginar(q.Skip, q.Take)
                 .ToListAsync();
 
@@ -402,6 +531,13 @@ namespace SistemaKyoGroup.DAL.Repository
                             x.FechaActualizacion.Month.ToString().Contains(vl) ||
                             x.FechaActualizacion.Year.ToString().Contains(vl));
                         break;
+                    case 10:
+                        // Vinculado: "1" = con insumo de catálogo, "0" = sin vincular
+                        if (vl is "1" or "si" or "sí" or "s" or "true")
+                            query = query.Where(x => x.InsumosProveedores.Any());
+                        else if (vl is "0" or "no" or "n" or "false")
+                            query = query.Where(x => !x.InsumosProveedores.Any());
+                        break;
                 }
             }
 
@@ -418,6 +554,9 @@ namespace SistemaKyoGroup.DAL.Repository
                 7 => desc ? query.OrderByDescending(x => x.CostoUnitario) : query.OrderBy(x => x.CostoUnitario),
                 8 => desc ? query.OrderByDescending(x => x.IdProveedorNavigation!.Nombre) : query.OrderBy(x => x.IdProveedorNavigation!.Nombre),
                 9 => desc ? query.OrderByDescending(x => x.FechaActualizacion) : query.OrderBy(x => x.FechaActualizacion),
+                10 => desc
+                    ? query.OrderByDescending(x => x.InsumosProveedores.Any()).ThenBy(x => x.Descripcion)
+                    : query.OrderBy(x => x.InsumosProveedores.Any()).ThenBy(x => x.Descripcion),
                 _ => desc ? query.OrderByDescending(x => x.Descripcion) : query.OrderBy(x => x.Descripcion)
             };
         }

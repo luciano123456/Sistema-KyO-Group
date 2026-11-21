@@ -32,10 +32,10 @@
     <section class="vx-card">
         <div class="vx-upload" id="vxDrop">
             <i class="fa fa-file-excel-o"></i>
-            <h2>Seleccioná un Excel</h2>
-            <p>.xlsx o .xlsm, hasta 25 MB. La hoja BASE solo se lee, no se carga.</p>
-            <input id="vxFile" type="file" accept=".xlsx,.xlsm" hidden />
-            <button class="btn btn-new" id="vxChoose" type="button">Elegir archivo</button>
+            <h2>Seleccioná uno o varios Excel</h2>
+            <p>.xlsx o .xlsm, hasta 25 MB cada uno. La hoja BASE solo se lee, no se carga.</p>
+            <input id="vxFile" type="file" accept=".xlsx,.xlsm" multiple hidden />
+            <button class="btn btn-new" id="vxChoose" type="button">Elegir archivos</button>
         </div>
         <div class="vx-prelocal">
             <label for="vxImportLocal">¿De qué local es el archivo? (opcional por ahora)</label>
@@ -45,9 +45,11 @@
     </section>
 
     <div class="vxi-preview d-none" id="vxPreview" aria-live="polite"></div>
+    <div class="vxi-preview vxb-batch d-none" id="vxBatch"></div>
 </div>
 @section Scripts {
     <script src="~/js/VentasCore.js" asp-append-version="true"></script>
     <script src="~/js/VentasImportarUI.js" asp-append-version="true"></script>
+    <script src="~/js/VentasImportarLote.js" asp-append-version="true"></script>
     <script src="~/js/VentasImportar.js" asp-append-version="true"></script>
 }

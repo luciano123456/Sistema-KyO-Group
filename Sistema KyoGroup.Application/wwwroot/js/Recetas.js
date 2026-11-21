@@ -246,7 +246,16 @@ async function initRecetasGrid() {
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' }),
+                columnaGridAcciones(
+                    { editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' },
+                    null,
+                    // flecha que despliega el detalle de la receta + los botones de siempre
+                    (id, type) => {
+                        const botones = renderAccionesGrid(id, { editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' });
+                        return window.RecetaDetalle
+                            ? botones.replace('<div class="rp-row-actions" data-id="' + id + '">', '<div class="rp-row-actions" data-id="' + id + '">' + RecetaDetalle.boton())
+                            : botones;
+                    }),
                 columnaGridId(),
                 { data: 'Descripcion', title: 'Descripción' },
                 { data: 'Sku', title: 'SKU' },
@@ -291,6 +300,9 @@ async function initRecetasGrid() {
                 });
 
                 configurarOpcionesColumnas();
+
+                // Flecha de cada fila: despliega insumos y subrecetas de la receta
+                if (window.RecetaDetalle) RecetaDetalle.enlazar('#grd_Recetas', () => gridRecetas);
 
                 setTimeout(() => gridRecetas.columns.adjust(), 10);
 

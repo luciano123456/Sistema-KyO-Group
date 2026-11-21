@@ -16,7 +16,8 @@
     <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
 
     <!-- Tus estilos -->
-    <link href="~/css/ProveedoresInsumos.css" rel="stylesheet" />
+    <link href="~/css/ProveedoresInsumos.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/ProveedoresInsumosImport.css" rel="stylesheet" asp-append-version="true" />
 }
 
 <div class="container page-99">
@@ -36,6 +37,10 @@
                 <div class="cc-stat">
                     <div class="label">Cantidad</div>
                     <div class="value" id="kpiCantItems">0</div>
+                </div>
+                <div class="cc-stat cc-stat-link" role="button" tabindex="0" title="Ver coincidencias con tus insumos" onclick="abrirVinculacionInsumos()">
+                    <div class="label">Sin vincular</div>
+                    <div class="value" id="kpiSinVincular">–</div>
                 </div>
             </div>
         </div>
@@ -57,8 +62,16 @@
                             <i class="fa fa-line-chart me-2"></i> Historial de precios
                         </button>
 
-                        <button class="btn btn-new text-white ms-auto" data-bs-toggle="modal" data-bs-target="#modalImportar">
-                            <i class="fa fa-download me-1"></i> Importar Insumos
+                        <button type="button" class="btn btn-new text-white ms-auto" onclick="abrirImportadorInteligente()" title="Importá listas en Excel, CSV o PDF, varias a la vez">
+                            <i class="fa fa-magic me-1"></i> Importación inteligente
+                        </button>
+
+                        <button type="button" class="btn btn-outline-success d-flex align-items-center" onclick="abrirVinculacionInsumos()" title="Sugerencias de vinculación con tus insumos">
+                            <i class="fa fa-link me-2"></i> Vincular con insumos
+                        </button>
+
+                        <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalImportar" title="Importación simple con la maqueta de Excel">
+                            <i class="fa fa-download me-1"></i> Importar (maqueta)
                         </button>
 
                         <!-- Toggle de filtros -->
@@ -105,6 +118,7 @@
                                     <th>Costo Unitario</th>
                                     <th>Proveedor</th>
                                     <th>Fecha Actualización</th>
+                                    <th>Vinculado</th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
@@ -274,6 +288,8 @@
     </div>
 </div>
 
+<partial name="~/Views/ProveedoresInsumos/_ImportadorInteligente.cshtml" />
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 @section Scripts {
@@ -281,4 +297,5 @@
     <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/moment.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/locale/es.js" defer></script>
     <script src="~/js/ProveedoresInsumos.js" asp-append-version="true" defer></script>
+    <script src="~/js/ProveedoresInsumosImport.js" asp-append-version="true" defer></script>
 }

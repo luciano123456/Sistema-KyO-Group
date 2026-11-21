@@ -420,6 +420,42 @@ async function eliminarInsumo(id) {
 }
 
 /* ============================================================
+ * Filtro "Asociado" con iconos: Todos / Asociado / Sin asociar
+ * (el servidor lo recibe como columns[idx][search][value] = "1" | "0")
+ * ============================================================ */
+function bindFiltroAsociado(api, idx) {
+    const $thead = $(api.table().header()).closest('thead');
+    const $cell = $thead.find('tr.filters th').eq(idx);
+    if (!$cell.length) return;
+
+    const opciones = [
+        { valor: '', icono: 'fa-list-ul', clase: 'is-all', titulo: 'Todos' },
+        { valor: '1', icono: 'fa-check', clase: 'is-yes', titulo: 'Solo asociados' },
+        { valor: '0', icono: 'fa-times', clase: 'is-no', titulo: 'Solo sin asociar' }
+    ];
+
+    const $grupo = $('<div class="ins-asoc-filter" role="group" aria-label="Filtrar por asociado"></div>');
+    opciones.forEach(function (o) {
+        $('<button type="button" class="ins-asoc-btn"></button>')
+            .addClass(o.clase)
+            .toggleClass('active', o.valor === '')
+            .attr({ title: o.titulo, 'aria-label': o.titulo, 'data-valor': o.valor })
+            .html('<i class="fa ' + o.icono + '"></i>')
+            .appendTo($grupo);
+    });
+
+    $grupo.on('click', '.ins-asoc-btn', function (e) {
+        e.stopPropagation();
+        const valor = String($(this).attr('data-valor') || '');
+        $grupo.find('.ins-asoc-btn').removeClass('active');
+        $(this).addClass('active');
+        api.column(idx).search(valor, false, false).draw();
+    });
+
+    $cell.empty().append($grupo);
+}
+
+/* ============================================================
  * DataTable
  * ============================================================ */
 async function initInsumosGrid() {
@@ -530,8 +566,10 @@ async function initInsumosGrid() {
 
                 await kyoBindColumnFilters(api, {
                     columns: columnConfig,
-                    skipIndexes: [0, 1]
+                    skipIndexes: [0, 1, 19]
                 });
+
+                bindFiltroAsociado(api, 19);
 
                 configurarOpcionesColumnas();
 

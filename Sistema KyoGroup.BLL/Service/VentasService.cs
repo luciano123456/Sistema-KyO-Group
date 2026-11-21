@@ -1,3 +1,4 @@
+using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.DAL.Repository;
 using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Ventas;
@@ -63,6 +64,14 @@ public class VentasService : IVentasService
         int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? buscar, IReadOnlyCollection<int> locales) =>
         _repository.OperacionesAsync(Pagina(pagina), Tamano(tamano), idLocal, desde, hasta, buscar, locales);
 
+    public Task<GridResult<VentaTransaccionalListItemDto>> HistorialGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales) =>
+        _repository.HistorialGridAsync(query, idLocal, desde, hasta, locales);
+
+    public Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales) =>
+        _repository.OperacionesGridAsync(query, idLocal, desde, hasta, locales);
+
     public Task<VentaOperacionDetalleDto?> ObtenerOperacionAsync(long id, IReadOnlyCollection<int> locales) =>
         _repository.ObtenerOperacionAsync(id, locales);
 
@@ -81,6 +90,14 @@ public class VentasService : IVentasService
     public Task<List<VentaDimensionDto>> LocalesAsync(DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales) =>
         _repository.LocalesAsync(desde.Date, hasta.Date, locales);
 
+    public Task<GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>> ConciliacionesGridAsync(
+        GridQuery query, int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales) =>
+        _repository.ConciliacionesGridAsync(query, idLocal, desde.Date, hasta.Date, locales);
+
+    public Task<GridResultConResumen<VentaAjusteDto, VentaDiferenciasCobroDto>> AjustesGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales) =>
+        _repository.AjustesGridAsync(query, idLocal, desde, hasta, locales);
+
     public Task<VentaControlDiarioDto> ConciliacionesAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales) =>
         _repository.ConciliacionesAsync(idLocal, desde.Date, hasta.Date, locales);
 
@@ -94,6 +111,18 @@ public class VentasService : IVentasService
 
     public Task<bool> ResolverIncidenciaAsync(long id, string estado, int idUsuario, IReadOnlyCollection<int> locales) =>
         _repository.ResolverIncidenciaAsync(id, estado, idUsuario, locales);
+
+    public Task<bool> EliminarImportacionAsync(int id, int idUsuario, IReadOnlyCollection<int> locales) =>
+        _repository.EliminarImportacionAsync(id, idUsuario, locales);
+
+    public Task<bool> EliminarOperacionAsync(long id, int idUsuario, IReadOnlyCollection<int> locales) =>
+        _repository.EliminarOperacionAsync(id, idUsuario, locales);
+
+    public Task<VentaEliminacionMasivaDto> EliminarImportacionesMasivoAsync(IReadOnlyCollection<int> ids, int idUsuario, IReadOnlyCollection<int> locales) =>
+        _repository.EliminarImportacionesMasivoAsync(ids, idUsuario, locales);
+
+    public Task<VentaEliminacionMasivaDto> EliminarOperacionesMasivoAsync(IReadOnlyCollection<long> ids, int idUsuario, IReadOnlyCollection<int> locales) =>
+        _repository.EliminarOperacionesMasivoAsync(ids, idUsuario, locales);
 
     private async Task<Dictionary<string, int>> ResolverLocalesAsync(
         VentaConsolidadaPreviewDto preview, IReadOnlyDictionary<string, int> solicitado, IReadOnlyCollection<int> permitidos)

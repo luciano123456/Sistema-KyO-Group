@@ -126,6 +126,9 @@ $(document).ready(async () => {
 function nuevaCompra() {
     window.location.href = "/Compras/NuevoModif";
 }
+function revisarComprasDesdeOrdenes() {
+    window.location.href = "/Compras/NuevoModif?lote=1";
+}
 function editarCompra(id) {
     window.location.href = '/Compras/NuevoModif/' + id;
 }
@@ -256,7 +259,7 @@ async function configurarDataTableCompras(data) {
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarCompra', duplicar: 'duplicarCompra', historial: 'verHistorialCompra', eliminar: 'eliminarCompra' }),
+                (window.KyoRowDetail ? KyoRowDetail.columnaAcciones : columnaGridAcciones)({ editar: 'editarCompra', duplicar: 'duplicarCompra', historial: 'verHistorialCompra', eliminar: 'eliminarCompra' }),
                 columnaGridId(),
                 { data: null, title: 'N°', render: r => r.Id ?? r.Numero ?? '' },
                 { data: null, title: 'Fecha', render: r => fmtDate(r.Fecha) },
@@ -358,6 +361,8 @@ async function configurarDataTableCompras(data) {
                 configurarOpcionesColumnasCompras();
 
                 setTimeout(() => gridCompras.columns.adjust(), 10);
+
+                if (window.CompraDetalle) CompraDetalle.enlazar('#grd_Compras', () => gridCompras);
 
                 // UX (hover + doble click + selección)
                 $('#grd_Compras tbody').on('dblclick', 'tr', function () {

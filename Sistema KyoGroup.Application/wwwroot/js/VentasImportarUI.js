@@ -21,7 +21,7 @@
         ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`
         : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-    let busy = false, kind = '', startedAt = 0, timer = 0, shownMsg = '';
+    let busy = false, held = false, kind = '', startedAt = 0, timer = 0, shownMsg = '';
 
     /* ---------- Textos de cada trabajo ---------- */
     const WORK = {
@@ -114,24 +114,32 @@
             }
         });
     }
+    function lockTabs(on) {
+        if (wizard) wizard.classList.toggle('is-locked', on);
+        if (!tabsNav) return;
+        tabsNav.classList.toggle('is-locked', on);
+        tabsNav.querySelectorAll('.vx-tab:not(.is-active)').forEach(b => {
+            if (on && !b.disabled) { b.disabled = true; b.dataset.vxLocked = '1'; }
+        });
+        if (!on) tabsNav.querySelectorAll('.vx-tab[data-vx-locked]').forEach(b => { b.disabled = false; delete b.dataset.vxLocked; });
+    }
     function lock(on) {
         input.disabled = on;
         const choose = document.getElementById('vxChoose');
         if (choose) choose.disabled = on;
         if (localSelect) localSelect.disabled = on;
         if (prelocal) prelocal.classList.toggle('is-locked', on);
-        if (wizard) wizard.classList.toggle('is-locked', on);
-        if (tabsNav) {
-            tabsNav.classList.toggle('is-locked', on);
-            tabsNav.querySelectorAll('.vx-tab:not(.is-active)').forEach(b => {
-                if (on) { b.disabled = true; b.dataset.vxLocked = '1'; }
-            });
-            if (!on) tabsNav.querySelectorAll('.vx-tab[data-vx-locked]').forEach(b => { b.disabled = false; delete b.dataset.vxLocked; });
-        }
+        lockTabs(on || held);
         if (kind === 'importing' || !on) lockPreview(on);
     }
+    /** Para la carga de varios archivos (VentasImportarLote.js): avisa antes de cerrar la pantalla y frena el cambio de pestaña,
+     *  pero deja la zona de archivos libre para seguir sumando. */
+    function hold(on) {
+        held = !!on;
+        lockTabs(held || busy);
+    }
     window.addEventListener('beforeunload', e => {
-        if (!busy) return;
+        if (!busy && !held) return;
         e.preventDefault();
         e.returnValue = '';
     });
@@ -224,7 +232,8 @@
     function check(list) {
         const files = Array.from(list || []);
         if (!files.length) return {};
-        if (files.length > 1) return { error: 'Elegiste más de un archivo. Cargá uno por vez.' };
+        // Con varios archivos, VentasImportarLote.js revisa de a uno.
+        if (files.length > 1) return { error: 'Elegiste más de un archivo y no se pudo armar el lote. Recargá la página y probá de nuevo.' };
         const f = files[0];
         const name = f.name || '';
         const ext = ((name.match(/\.([^.]+)$/) || [])[1] || '').toLowerCase();
@@ -286,7 +295,7 @@
     window.VentasImportUI = {
         onFiles(fn) { handler = fn; },
         isBusy: () => busy,
-        begin, end, idle, error, success, steps, check, friendly
+        begin, end, idle, error, success, steps, check, friendly, hold
     };
     paintSteps();
 })();

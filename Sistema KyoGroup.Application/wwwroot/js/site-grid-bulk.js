@@ -166,7 +166,8 @@
     function rowDisplayName(data) {
         if (!data) return '';
         const nombre = data.Nombre ?? data.nombre ?? data.Proveedor ?? data.proveedor
-            ?? data.Descripcion ?? data.descripcion ?? data.Titulo ?? data.titulo ?? '';
+            ?? data.Descripcion ?? data.descripcion ?? data.Titulo ?? data.titulo
+            ?? data.NombreArchivo ?? (data.IdVenta ? 'Venta ' + data.IdVenta : '') ?? '';
         return String(nombre || '').trim();
     }
 
@@ -191,15 +192,18 @@
         return `#${id}`;
     }
 
-    function textoFallas(failed, okCount) {
-        const detalle = failed.map((f) => `${f.label}: ${f.motivo}`).join('\n');
+    // total: cantidad real de fallas cuando el backend solo envió las primeras (borrado masivo de miles)
+    function textoFallas(failed, okCount, total) {
+        const n = Math.max(failed.length, Number(total) || 0);
+        let detalle = failed.map((f) => `${f.label}: ${f.motivo}`).join('\n');
+        if (n > failed.length) detalle += `\n… y ${n - failed.length} más.`;
         if (!okCount)
             return `No se pudo eliminar ninguno de los seleccionados.\n${detalle}`;
-        return `Se eliminaron ${okCount}. No se pudieron eliminar ${failed.length}.\n${detalle}`;
+        return `Se eliminaron ${okCount}. No se pudieron eliminar ${n}.\n${detalle}`;
     }
 
-    function avisarFallas(failed, okCount) {
-        const texto = textoFallas(failed, okCount);
+    function avisarFallas(failed, okCount, total) {
+        const texto = textoFallas(failed, okCount, total);
         const ms = Math.min(20000, 6000 + failed.length * 1200);
         if (typeof KyoToast !== 'undefined' && KyoToast.show)
             KyoToast.show(okCount ? 'warn' : 'error', texto, { duration: ms });
@@ -472,8 +476,12 @@
 
         const entity = cfg.entity || 'registro';
         const plural = ids.length === 1 ? entity : (entity.endsWith('s') ? entity : entity + 's');
+        // confirmMsg permite avisar de efectos colaterales ({n} = cantidad, {entidad} = nombre ya pluralizado)
+        const textoConfirmar = cfg.confirmMsg
+            ? String(cfg.confirmMsg).replace(/\{n\}/g, ids.length).replace(/\{entidad\}/g, plural)
+            : `¿Eliminar ${ids.length} ${plural} seleccionado(s)?`;
         const ok = await (typeof confirmarModal === 'function'
-            ? confirmarModal(`¿Eliminar ${ids.length} ${plural} seleccionado(s)?`, {
+            ? confirmarModal(textoConfirmar, {
                 title: 'Eliminar',
                 okText: 'Sí, eliminar',
                 cancelText: 'Cancelar'
@@ -486,15 +494,74 @@
             let partialWarn = false;
             if (cfg.deleteMasivoUrl) {
                 beginEliminando(ids.length, ids.length, true);
-                const res = await fetch(cfg.deleteMasivoUrl, {
-                    method: 'POST',
-                    headers: authHdrs(),
-                    body: JSON.stringify({ ids })
-                });
-                if (!res.ok) throw new Error('No se pudo eliminar.');
-                const j = await res.json();
-                if (j?.valor !== true && j?.Valor !== true && j?.ok !== true) {
-                    throw new Error(j?.mensaje || j?.Mensaje || 'La operación no pudo completarse.');
+                const postMasivo = async (payload) => {
+                    const res = await fetch(cfg.deleteMasivoUrl, {
+                        method: 'POST',
+                        headers: authHdrs(),
+                        body: JSON.stringify(payload)
+                    });
+                    const j = await res.json().catch(() => null);
+                    if (!res.ok) throw new Error(j?.mensaje || j?.Mensaje || 'No se pudo eliminar.');
+                    if (j?.valor !== true && j?.Valor !== true && j?.ok !== true) {
+                        throw new Error(j?.mensaje || j?.Mensaje || 'La operación no pudo completarse.');
+                    }
+                    // Borrado parcial: el backend informa cuáles no se pudieron eliminar y por qué.
+                    const lista = Array.isArray(j?.fallidos) ? j.fallidos : (Array.isArray(j?.Fallidos) ? j.Fallidos : []);
+                    const fallidos = lista.map((f) => ({
+                        id: f.id ?? f.Id,
+                        label: f.etiqueta || f.Etiqueta || `#${f.id ?? f.Id}`,
+                        motivo: f.motivo || f.Motivo || 'No se pudo eliminar.'
+                    }));
+                    return {
+                        eliminados: Number(j.eliminados ?? j.Eliminados) || 0,
+                        fallidos,
+                        total: Math.max(fallidos.length, Number(j.totalFallidos ?? j.TotalFallidos) || 0),
+                        bloqueados: (j.bloqueadosIds || j.BloqueadosIds || []).map(Number),
+                        lineasCompra: Number(j.lineasCompra ?? j.LineasCompra) || 0
+                    };
+                };
+
+                const r1 = await postMasivo({ ids });
+                let eliminados = r1.eliminados;
+                let fallidos = r1.fallidos;
+                let totalFallas = r1.total;
+
+                // Los que quedaron solo por tener compras: se ofrece eliminarlos en cascada.
+                if (r1.bloqueados.length) {
+                    pauseEliminando();
+                    const n = r1.bloqueados.length;
+                    const entidad = cfg.entity || 'registro';
+                    const mensaje = `Se eliminaron ${eliminados}. Quedan ${n} ${entidad}${n === 1 ? '' : 's'} que tienen movimientos asociados (compras). ¿Querés eliminarlos igual, en cascada?`;
+                    const dependencias = [
+                        { entidad: 'Líneas de compras', cantidad: r1.lineasCompra, detalle: 'Se eliminan del detalle de las compras que usan estos ítems' },
+                        { entidad: 'Vínculos con insumos', detalle: 'Se eliminan junto con cada ítem' },
+                        { entidad: 'Órdenes de compra', detalle: 'Las líneas que los usan quedan sin lista asociada' }
+                    ];
+                    const aceptar = typeof kyoConfirmarCascada === 'function'
+                        ? await kyoConfirmarCascada({
+                            titulo: 'Registros con compras asociadas',
+                            mensaje,
+                            dependencias,
+                            labelSi: `Sí, eliminar los ${n} en cascada`,
+                            subSi: 'Borra los ítems y sus líneas de compras',
+                            labelNo: 'No, conservarlos',
+                            subNo: 'Quedan sin modificar'
+                        })
+                        : window.confirm(mensaje);
+
+                    if (aceptar) {
+                        beginEliminando(n, n, true);
+                        const r2 = await postMasivo({ ids: r1.bloqueados, cascade: true });
+                        eliminados += r2.eliminados;
+                        const resueltos = new Set(r1.bloqueados);
+                        fallidos = fallidos.filter((f) => !resueltos.has(Number(f.id))).concat(r2.fallidos);
+                        totalFallas = Math.max(0, r1.total - n) + r2.total;
+                    }
+                }
+
+                if (fallidos.length || totalFallas) {
+                    partialWarn = true;
+                    avisarFallas(fallidos, eliminados, totalFallas);
                 }
             } else {
                 let okCount = 0;

@@ -1,18 +1,27 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SistemaKyoGroup.DAL.DataContext;
+using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Ventas;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace SistemaKyoGroup.DAL.Repository;
 
 public class VentasRepository : IVentasRepository
 {
     private readonly SistemaKyoGroupContext _db;
+    private readonly ILogger<VentasRepository>? _logger;
 
-    public VentasRepository(SistemaKyoGroupContext db) => _db = db;
+    public VentasRepository(SistemaKyoGroupContext db, ILogger<VentasRepository>? logger = null)
+    {
+        _db = db;
+        _logger = logger;
+    }
 
     public Task<List<Local>> ListarLocalesAsync() =>
         _db.Locales.AsNoTracking().OrderBy(x => x.Nombre).ToListAsync();
@@ -319,6 +328,206 @@ public class VentasRepository : IVentasRepository
                 EsNotaCredito = x.Total < 0
             }).ToListAsync();
         return Pagina(total, items);
+    }
+
+    private static IOrderedQueryable<T> Ordenar<T, TClave>(IQueryable<T> query, Expression<Func<T, TClave>> clave, bool descendente) =>
+        descendente ? query.OrderByDescending(clave) : query.OrderBy(clave);
+
+    /// <summary>
+    /// Archivos cargados para la grilla. Columnas: 1 Id, 2 Cargado el, 3 Fechas (período), 4 Local,
+    /// 5 Tipo de archivo, 6 Archivo, 7 Filas, 8 Total, 9 Avisos (la 0 son los botones de acción).
+    /// </summary>
+    public async Task<GridResult<VentaTransaccionalListItemDto>> HistorialGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null)
+    {
+        var baseQuery = _db.VentasImportaciones.AsNoTracking().AsQueryable();
+        var ids = Alcance(idLocal, locales);
+        if (ids is not null) baseQuery = baseQuery.Where(x => ids.Contains(x.IdLocal));
+        if (desde.HasValue) baseQuery = baseQuery.Where(x => x.PeriodoHasta >= desde.Value.Date);
+        if (hasta.HasValue) baseQuery = baseQuery.Where(x => x.PeriodoDesde <= hasta.Value.Date);
+        var total = await baseQuery.CountAsync();
+
+        var lista = baseQuery.Select(x => new VentaTransaccionalListItemDto
+        {
+            Id = x.Id,
+            Lote = x.Lote,
+            IdLocal = x.IdLocal,
+            LocalNombre = x.IdLocalNavigation.Nombre ?? "",
+            NombreArchivo = x.NombreArchivo,
+            Formato = x.Formato,
+            TipoFuente = x.TipoFuente,
+            HojaOrigen = x.HojaOrigen,
+            Estado = x.Estado,
+            PeriodoDesde = x.PeriodoDesde,
+            PeriodoHasta = x.PeriodoHasta,
+            CantidadRegistros = x.CantidadRegistros,
+            TotalDeclarado = x.TotalDeclarado,
+            TotalCalculado = x.TotalCalculado,
+            FechaImportacion = x.FechaImportacion,
+            IncidenciasAbiertas = x.Incidencias.Count(i => i.Estado != "Resuelta" && i.Severidad != "Info" &&
+                                                           i.Codigo != "MEDIOS_CONCATENADOS" && i.Codigo != "BASE_SOLAPADA")
+        });
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.Trim();
+            lista = lista.Where(x => x.NombreArchivo.Contains(s) || x.LocalNombre.Contains(s));
+        }
+
+        foreach (var (columna, texto) in query.ColumnSearches)
+        {
+            var v = (texto ?? "").Trim();
+            if (v.Length == 0) continue;
+            lista = columna switch
+            {
+                1 => lista.Where(x => x.Id.ToString().Contains(v)),
+                2 => lista.FiltrarFecha(x => x.FechaImportacion, v),
+                // «Fechas» es un período: con un día completo trae los archivos que lo cubren.
+                3 => GridFilterExtensions.TryParseFechaCompleta(v, out var dia)
+                    ? lista.Where(x => x.PeriodoDesde <= dia && x.PeriodoHasta >= dia)
+                    : lista.FiltrarFecha(x => x.PeriodoDesde, v),
+                4 => lista.Where(x => x.LocalNombre.Contains(v)),
+                5 => FiltrarTipoFuente(lista, v),
+                6 => lista.Where(x => x.NombreArchivo.Contains(v)),
+                7 => lista.FiltrarNumero(x => (decimal)x.CantidadRegistros, v),
+                8 => lista.FiltrarNumero(x => x.TotalCalculado, v),
+                9 => FiltrarAvisos(lista, v),
+                _ => lista
+            };
+        }
+
+        var filtrados = await lista.CountAsync();
+        var desc = query.OrderDesc;
+        var ordenada = query.OrderColumn switch
+        {
+            1 => Ordenar(lista, x => x.Id, desc),
+            2 => Ordenar(lista, x => x.FechaImportacion, desc),
+            3 => Ordenar(lista, x => x.PeriodoDesde, desc),
+            4 => Ordenar(lista, x => x.LocalNombre, desc),
+            5 => Ordenar(lista, x => x.TipoFuente, desc),
+            6 => Ordenar(lista, x => x.NombreArchivo, desc),
+            7 => Ordenar(lista, x => x.CantidadRegistros, desc),
+            8 => Ordenar(lista, x => x.TotalCalculado, desc),
+            9 => Ordenar(lista, x => x.IncidenciasAbiertas, desc),
+            _ => lista.OrderByDescending(x => x.FechaImportacion)
+        };
+        var items = await ordenada.ThenByDescending(x => x.Id).Paginar(query.Skip, query.Take).ToListAsync();
+        return new GridResult<VentaTransaccionalListItemDto> { Total = total, Filtered = filtrados, Items = items };
+    }
+
+    private static IQueryable<VentaTransaccionalListItemDto> FiltrarTipoFuente(IQueryable<VentaTransaccionalListItemDto> lista, string v)
+    {
+        var t = v.ToLowerInvariant();
+        if (t.Contains("ticket") || t.Contains("detalle")) return lista.Where(x => x.TipoFuente == VentaTipoFuente.FuenteDetalle);
+        if (t.Contains("resumen") || t.Contains("diario") || t.Contains("consolid")) return lista.Where(x => x.TipoFuente == VentaTipoFuente.FuenteConsolidada);
+        return lista;
+    }
+
+    private static IQueryable<VentaTransaccionalListItemDto> FiltrarAvisos(IQueryable<VentaTransaccionalListItemDto> lista, string v)
+    {
+        if (v.Contains("orden", StringComparison.OrdinalIgnoreCase)) return lista.Where(x => x.IncidenciasAbiertas == 0);
+        if (v.Contains("revis", StringComparison.OrdinalIgnoreCase)) return lista.Where(x => x.IncidenciasAbiertas > 0);
+        return lista.FiltrarNumero(x => (decimal)x.IncidenciasAbiertas, v);
+    }
+
+    /// <summary>
+    /// Ventas para la grilla. Columnas: 1 Fecha, 2 Local, 3 N° de venta, 4 Canal, 5 Turno, 6 Mesa, 7 Comprobante,
+    /// 8 Subtotal, 9 Descuento, 10 Total, 11 Cobrado, 12 Estado (la 0 son los botones de acción).
+    /// </summary>
+    public async Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null)
+    {
+        var baseQuery = _db.VentasOperaciones.AsNoTracking().AsQueryable();
+        var ids = Alcance(idLocal, locales);
+        if (ids is not null) baseQuery = baseQuery.Where(x => ids.Contains(x.IdLocal));
+        if (desde.HasValue) baseQuery = baseQuery.Where(x => x.FechaNegocio >= desde.Value.Date);
+        if (hasta.HasValue) baseQuery = baseQuery.Where(x => x.FechaNegocio <= hasta.Value.Date);
+        var total = await baseQuery.CountAsync();
+
+        // La búsqueda general también mira el N° de comprobante, que no es una columna de la grilla.
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.Trim();
+            baseQuery = baseQuery.Where(x => x.IdVenta.Contains(s) ||
+                                             (x.NroComp != null && x.NroComp.Contains(s)) ||
+                                             (x.Canal != null && x.Canal.Contains(s)) ||
+                                             (x.Mesa != null && x.Mesa.Contains(s)) ||
+                                             (x.IdLocalNavigation.Nombre != null && x.IdLocalNavigation.Nombre.Contains(s)));
+        }
+
+        var lista = baseQuery.Select(x => new VentaOperacionListItemDto
+        {
+            Id = x.Id,
+            IdImportacion = x.IdImportacion,
+            IdLocal = x.IdLocal,
+            LocalNombre = x.IdLocalNavigation.Nombre ?? "",
+            IdVenta = x.IdVenta,
+            Fecha = x.Fecha,
+            Turno = x.Turno,
+            Canal = x.Canal,
+            Mesa = x.Mesa,
+            TipoComprobante = x.TipoComprobante,
+            Subtotal = x.Subtotal,
+            Descuento = x.Descuento,
+            Total = x.Total,
+            ImporteCobrado = x.ImporteCobrado ?? 0,
+            Cubiertos = x.Cubiertos ?? 0,
+            Anulada = x.Anulada,
+            EsNotaCredito = x.Total < 0
+        });
+
+        foreach (var (columna, texto) in query.ColumnSearches)
+        {
+            var v = (texto ?? "").Trim();
+            if (v.Length == 0) continue;
+            lista = columna switch
+            {
+                1 => lista.FiltrarFecha(x => x.Fecha, v),
+                2 => lista.Where(x => x.LocalNombre.Contains(v)),
+                3 => lista.Where(x => x.IdVenta.Contains(v)),
+                4 => lista.Where(x => x.Canal != null && x.Canal.Contains(v)),
+                5 => lista.Where(x => x.Turno != null && x.Turno.Contains(v)),
+                6 => lista.Where(x => x.Mesa != null && x.Mesa.Contains(v)),
+                7 => lista.Where(x => x.TipoComprobante != null && x.TipoComprobante.Contains(v)),
+                8 => lista.FiltrarNumero(x => x.Subtotal, v),
+                9 => lista.FiltrarNumero(x => x.Descuento, v),
+                10 => lista.FiltrarNumero(x => x.Total, v),
+                11 => lista.FiltrarNumero(x => x.ImporteCobrado, v),
+                12 => FiltrarEstadoVenta(lista, v),
+                _ => lista
+            };
+        }
+
+        var filtrados = await lista.CountAsync();
+        var desc = query.OrderDesc;
+        var ordenada = query.OrderColumn switch
+        {
+            1 => Ordenar(lista, x => x.Fecha, desc),
+            2 => Ordenar(lista, x => x.LocalNombre, desc),
+            3 => Ordenar(lista, x => x.IdVenta, desc),
+            4 => Ordenar(lista, x => x.Canal, desc),
+            5 => Ordenar(lista, x => x.Turno, desc),
+            6 => Ordenar(lista, x => x.Mesa, desc),
+            7 => Ordenar(lista, x => x.TipoComprobante, desc),
+            8 => Ordenar(lista, x => x.Subtotal, desc),
+            9 => Ordenar(lista, x => x.Descuento, desc),
+            10 => Ordenar(lista, x => x.Total, desc),
+            11 => Ordenar(lista, x => x.ImporteCobrado, desc),
+            12 => Ordenar(lista, x => x.Anulada ? 2 : x.EsNotaCredito ? 1 : 0, desc),
+            _ => lista.OrderByDescending(x => x.Fecha)
+        };
+        var items = await ordenada.ThenByDescending(x => x.Id).Paginar(query.Skip, query.Take).ToListAsync();
+        return new GridResult<VentaOperacionListItemDto> { Total = total, Filtered = filtrados, Items = items };
+    }
+
+    /// <summary>Estado como se ve en pantalla: Válida, Anulada o Nota de crédito (la anulada tiene prioridad).</summary>
+    private static IQueryable<VentaOperacionListItemDto> FiltrarEstadoVenta(IQueryable<VentaOperacionListItemDto> lista, string v)
+    {
+        var t = v.ToLowerInvariant();
+        if (t.StartsWith("anul")) return lista.Where(x => x.Anulada);
+        if (t.StartsWith("nota")) return lista.Where(x => !x.Anulada && x.EsNotaCredito);
+        if (t.StartsWith("v") || t.StartsWith("act")) return lista.Where(x => !x.Anulada && !x.EsNotaCredito);
+        return lista;
     }
 
     public async Task<VentaOperacionDetalleDto?> ObtenerOperacionAsync(long id, IReadOnlyCollection<int>? locales = null)
@@ -629,6 +838,30 @@ public class VentasRepository : IVentasRepository
     public async Task<VentaDiferenciasCobroDto> AjustesAsync(
         int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? estado, IReadOnlyCollection<int>? locales = null)
     {
+        var (todos, desdeTickets, desdeResumen) = await CargarAjustesAsync(idLocal, desde, hasta, estado, locales);
+        var items = todos
+            .OrderByDescending(x => x.Fecha)
+            .ThenBy(x => x.LocalNombre)
+            .ThenByDescending(x => x.NumeroFilaOrigen)
+            .Skip((pagina - 1) * tamano).Take(tamano)
+            .ToList();
+        var resumen = ResumenAjustes(todos, desdeTickets, desdeResumen);
+        resumen.Items = items;
+        return resumen;
+    }
+
+    private static VentaDiferenciasCobroDto ResumenAjustes(List<VentaAjusteDto> todos, int desdeTickets, int desdeResumen) => new()
+    {
+        Total = todos.Count,
+        CobradoDeMenos = todos.Where(x => x.Diferencia > 0).Sum(x => x.Diferencia ?? 0),
+        CobradoDeMas = todos.Where(x => x.Diferencia < 0).Sum(x => -(x.Diferencia ?? 0)),
+        DesdeTickets = desdeTickets,
+        DesdeResumenDiario = desdeResumen
+    };
+
+    private async Task<(List<VentaAjusteDto> Todos, int DesdeTickets, int DesdeResumen)> CargarAjustesAsync(
+        int? idLocal, DateTime? desde, DateTime? hasta, string? estado, IReadOnlyCollection<int>? locales)
+    {
         var nombresLocales = await _db.Locales.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Nombre ?? "");
 
         var ids = Alcance(idLocal, locales);
@@ -702,22 +935,198 @@ public class VentasRepository : IVentasRepository
 
         var todos = delResumen.Concat(deTickets).ToList();
         foreach (var x in todos)
+        {
             x.LocalNombre = nombresLocales.GetValueOrDefault(x.IdLocal) ?? $"Local {x.IdLocal}";
-        var items = todos
-            .OrderByDescending(x => x.Fecha)
-            .ThenBy(x => x.LocalNombre)
-            .ThenByDescending(x => x.NumeroFilaOrigen)
-            .Skip((pagina - 1) * tamano).Take(tamano)
-            .ToList();
-        return new VentaDiferenciasCobroDto
+            x.MotivoTexto = TextoMotivoAjuste(x);
+            x.ReglaTexto = EsDeTickets(x) ? "" : TextoReglaAjuste(string.IsNullOrWhiteSpace(x.Motivo) ? x.Regla : x.Motivo);
+        }
+        return (todos, deTickets.Count, delResumen.Count);
+    }
+
+    /* ---- Textos de las diferencias de cobro (los mismos que ve el usuario en pantalla) ---- */
+    private static readonly Dictionary<string, string> CategoriasAjuste = new()
+    {
+        ["normal"] = "Cobrada a $ 1 sin motivo anotado",
+        ["direccion"] = "Invitación de la dirección",
+        ["familia"] = "Invitación a familia",
+        ["sushigift"] = "Pagada con Sushi Gift (tarjeta de regalo)"
+    };
+
+    private static bool EsDeTickets(VentaAjusteDto x) =>
+        string.Equals(x.Fuente, VentaTipoFuente.FuenteDetalle, StringComparison.OrdinalIgnoreCase);
+
+    private static string ClaveCategoria(string? texto) =>
+        new string((texto ?? "").Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => c < 128 && char.IsLetterOrDigit(c)).ToArray()).ToLowerInvariant();
+
+    /// <summary>«MESA IGUAL 1000» → «Mesa igual 1000»: si viene todo en mayúsculas se pasa a minúsculas con la primera en mayúscula.</summary>
+    private static string Capitalizar(string? texto)
+    {
+        var t = (texto ?? "").Trim();
+        return t.Length > 0 && t == t.ToUpperInvariant() && t.Any(char.IsLetter) ? char.ToUpperInvariant(t[0]) + t[1..].ToLowerInvariant() : t;
+    }
+
+    /// <summary>Las reglas de la hoja CONTROL $1 vienen como «MESA IGUAL 1000» o «RAZONSOCIAL CONTIENE …».</summary>
+    private static string TextoReglaAjuste(string? crudo)
+    {
+        var t = (crudo ?? "").Trim();
+        if (t.Length == 0 || Regex.IsMatch(t, @"^(normal|ajuste importado)$", RegexOptions.IgnoreCase)) return "";
+        var m = Regex.Match(t, @"^mesa\s+igual\s+(.+)$", RegexOptions.IgnoreCase);
+        if (m.Success) return $"Mesa {m.Groups[1].Value.Trim()}";
+        m = Regex.Match(t, @"^raz[oó]n\s*social\s+contiene\s+(.+)$", RegexOptions.IgnoreCase);
+        if (m.Success)
+            return "A nombre de " + CultureInfo.GetCultureInfo("es-AR").TextInfo.ToTitleCase(m.Groups[1].Value.Trim().ToLowerInvariant());
+        if (Regex.IsMatch(t, @"^sushi\s*gift\s+es\s+si$", RegexOptions.IgnoreCase)) return "Se usó una Sushi Gift";
+        return Capitalizar(t);
+    }
+
+    private static string TextoMotivoAjuste(VentaAjusteDto x)
+    {
+        if (EsDeTickets(x)) return string.IsNullOrWhiteSpace(x.Motivo) ? "Diferencia entre el total con descuento y lo cobrado" : x.Motivo!;
+        if (CategoriasAjuste.TryGetValue(ClaveCategoria(x.Categoria), out var conocida)) return conocida;
+        var categoria = Capitalizar(x.Categoria);
+        if (categoria.Length > 0) return categoria;
+        var regla = TextoReglaAjuste(string.IsNullOrWhiteSpace(x.Motivo) ? x.Regla : x.Motivo);
+        return regla.Length > 0 ? regla : "Sin motivo anotado";
+    }
+
+    private static bool Tiene(string? texto, string buscado) =>
+        texto != null && texto.Contains(buscado, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Diferencias de cobro para la grilla. Columnas: 1 Fecha, 2 Local, 3 N° de venta, 4 Motivo, 5 Precio original,
+    /// 6 Cobrado, 7 Diferencia (en valor absoluto, como se ve), 8 Estado (la 0 son los botones de acción).
+    /// </summary>
+    public async Task<GridResultConResumen<VentaAjusteDto, VentaDiferenciasCobroDto>> AjustesGridAsync(
+        GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null)
+    {
+        var (todos, desdeTickets, desdeResumen) = await CargarAjustesAsync(idLocal, desde, hasta, null, locales);
+        IQueryable<VentaAjusteDto> lista = todos.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.Trim();
+            lista = lista.Where(x => Tiene(x.IdVentaOrigen, s) || Tiene(x.LocalNombre, s) || Tiene(x.MotivoTexto, s) || Tiene(x.ReglaTexto, s));
+        }
+
+        foreach (var (columna, texto) in query.ColumnSearches)
+        {
+            var v = (texto ?? "").Trim();
+            if (v.Length == 0) continue;
+            lista = columna switch
+            {
+                1 => lista.FiltrarFecha(x => x.Fecha, v),
+                2 => lista.Where(x => Tiene(x.LocalNombre, v)),
+                3 => lista.Where(x => Tiene(x.IdVentaOrigen, v)),
+                4 => lista.Where(x => Tiene(x.MotivoTexto, v) || Tiene(x.ReglaTexto, v)),
+                5 => lista.FiltrarNumero(x => x.ValorOriginal, v),
+                6 => lista.FiltrarNumero(x => x.ValorCobrado, v),
+                7 => lista.FiltrarNumero(x => x.Diferencia.HasValue ? Math.Abs(x.Diferencia.Value) : (decimal?)null, v),
+                8 => v.Contains("revis", StringComparison.OrdinalIgnoreCase)
+                        ? lista.Where(x => x.Estado == VentaAjusteEstado.Revisar)
+                        : v.Contains("motivo", StringComparison.OrdinalIgnoreCase)
+                            ? lista.Where(x => x.Estado == VentaAjusteEstado.Clasificado)
+                            : lista,
+                _ => lista
+            };
+        }
+
+        var filtrados = lista.Count();
+        var desc = query.OrderDesc;
+        var ordenada = query.OrderColumn switch
+        {
+            1 => Ordenar(lista, x => x.Fecha, desc),
+            2 => Ordenar(lista, x => x.LocalNombre, desc),
+            3 => Ordenar(lista, x => x.IdVentaOrigen, desc),
+            4 => Ordenar(lista, x => x.MotivoTexto, desc),
+            5 => Ordenar(lista, x => x.ValorOriginal, desc),
+            6 => Ordenar(lista, x => x.ValorCobrado, desc),
+            7 => Ordenar(lista, x => x.Diferencia.HasValue ? Math.Abs(x.Diferencia.Value) : 0m, desc),
+            8 => Ordenar(lista, x => x.Estado, desc),
+            _ => lista.OrderByDescending(x => x.Fecha)
+        };
+        var items = ordenada.ThenBy(x => x.LocalNombre).ThenByDescending(x => x.NumeroFilaOrigen).Paginar(query.Skip, query.Take).ToList();
+        return new GridResultConResumen<VentaAjusteDto, VentaDiferenciasCobroDto>
         {
             Total = todos.Count,
+            Filtered = filtrados,
             Items = items,
-            CobradoDeMenos = todos.Where(x => x.Diferencia > 0).Sum(x => x.Diferencia ?? 0),
-            CobradoDeMas = todos.Where(x => x.Diferencia < 0).Sum(x => -(x.Diferencia ?? 0)),
-            DesdeTickets = deTickets.Count,
-            DesdeResumenDiario = delResumen.Count
+            Resumen = ResumenAjustes(todos, desdeTickets, desdeResumen)
         };
+    }
+
+    /// <summary>
+    /// Control diario para la grilla. Columnas: 0 Día, 1 Local, 2 Suma de tickets, 3 Resumen diario, 4 Cierre Z,
+    /// 5 Diferencia (tickets contra resumen), 6 Resultado (no hay columna de botones).
+    /// </summary>
+    public async Task<GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>> ConciliacionesGridAsync(
+        GridQuery query, int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null)
+    {
+        var control = await ConciliacionesAsync(idLocal, desde, hasta, locales);
+        var todos = control.Items;
+        IQueryable<VentaConciliacionDto> lista = todos.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var s = query.Search.Trim();
+            lista = lista.Where(x => Tiene(x.LocalNombre, s));
+        }
+
+        foreach (var (columna, texto) in query.ColumnSearches)
+        {
+            var v = (texto ?? "").Trim();
+            if (v.Length == 0) continue;
+            lista = columna switch
+            {
+                0 => lista.FiltrarFecha(x => x.PeriodoDesde, v),
+                1 => lista.Where(x => Tiene(x.LocalNombre, v)),
+                2 => lista.FiltrarNumero(x => x.TotalDetalle, v),
+                3 => lista.FiltrarNumero(x => x.TotalSnapshot, v),
+                4 => lista.FiltrarNumero(x => x.TotalCierreZ, v),
+                5 => lista.FiltrarNumero(x => x.DiferenciaDetalleSnapshot, v),
+                6 => FiltrarResultadoControl(lista, v),
+                _ => lista
+            };
+        }
+
+        var filtrados = lista.Count();
+        var desc = query.OrderDesc;
+        var ordenada = query.OrderColumn switch
+        {
+            0 => Ordenar(lista, x => x.PeriodoDesde, desc),
+            1 => Ordenar(lista, x => x.LocalNombre, desc),
+            2 => Ordenar(lista, x => x.TotalDetalle, desc),
+            3 => Ordenar(lista, x => x.TotalSnapshot, desc),
+            4 => Ordenar(lista, x => x.TotalCierreZ, desc),
+            5 => Ordenar(lista, x => x.DiferenciaDetalleSnapshot, desc),
+            6 => Ordenar(lista, x => x.Estado, desc),
+            _ => lista.OrderByDescending(x => x.PeriodoDesde)
+        };
+        var items = ordenada.ThenBy(x => x.LocalNombre).Paginar(query.Skip, query.Take).ToList();
+
+        control.DiasConResumen = todos.Count(x => x.TotalSnapshot != null);
+        control.SumaTickets = todos.Sum(x => x.TotalDetalle ?? 0m);
+        control.Items = new List<VentaConciliacionDto>();   // el resumen no repite las filas
+        return new GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>
+        {
+            Total = todos.Count,
+            Filtered = filtrados,
+            Items = items,
+            Resumen = control
+        };
+    }
+
+    /// <summary>Resultado como se lee en pantalla («Coincide», «Diferencia importante»…).</summary>
+    private static IQueryable<VentaConciliacionDto> FiltrarResultadoControl(IQueryable<VentaConciliacionDto> lista, string v)
+    {
+        string? estado = Tiene(v, "coincide") ? "Conciliado"
+            : Tiene(v, "chica") ? "Tolerancia"
+            : Tiene(v, "importante") ? "DiferenciaMaterial"
+            : Tiene(v, "ticket") ? "FaltaDetalle"
+            : Tiene(v, "resumen") ? "FaltaConsolidado"
+            : Tiene(v, "cierre") ? "FaltaZ"
+            : null;
+        return estado is null ? lista : lista.Where(x => x.Estado == estado);
     }
 
     private static string MotivoDiferenciaTicket(decimal total, decimal descuento, decimal cobrado)
@@ -1014,10 +1423,176 @@ public class VentasRepository : IVentasRepository
         }
     }
 
-    private async Task EliminarImportacionesAsync(List<int> ids, string tipoFuente)
+    public async Task<bool> EliminarImportacionAsync(int id, int idUsuario, IReadOnlyCollection<int> locales)
+    {
+        var importacion = await _db.VentasImportaciones.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (importacion is null) return false;
+        if (!locales.Contains(importacion.IdLocal))
+            throw new UnauthorizedAccessException("No tenés asignado el local de ese archivo.");
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        await EliminarImportacionesAsync(new List<int> { id }, null);
+        // Los días que tenía el archivo vuelven a quedar sin datos (o con los que traiga otro archivo).
+        await RecalcularConciliacionesAsync(importacion.IdLocal, importacion.PeriodoDesde, importacion.PeriodoHasta, idUsuario);
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return true;
+    }
+
+    public async Task<bool> EliminarOperacionAsync(long id, int idUsuario, IReadOnlyCollection<int> locales)
+    {
+        var operacion = await _db.VentasOperaciones.FirstOrDefaultAsync(x => x.Id == id);
+        if (operacion is null) return false;
+        if (!locales.Contains(operacion.IdLocal))
+            throw new UnauthorizedAccessException("No tenés asignado el local de esa venta.");
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        var idImportacion = operacion.IdImportacion;
+        var idLocal = operacion.IdLocal;
+        var fecha = operacion.FechaNegocio.Date;
+
+        // Los ajustes se conservan (son parte del resumen del día); solo dejan de apuntar a esta venta.
+        var ajustes = await _db.VentasAjustes.Where(x => x.IdOperacion == id).ToListAsync();
+        foreach (var ajuste in ajustes) ajuste.IdOperacion = null;
+        _db.VentasPagos.RemoveRange(_db.VentasPagos.Where(x => x.IdOperacion == id));
+        _db.VentasIncidencias.RemoveRange(_db.VentasIncidencias.Where(x => x.IdOperacion == id));
+        _db.VentasOperaciones.Remove(operacion);
+        await _db.SaveChangesAsync();
+
+        // El archivo tiene que seguir reflejando sus ventas: se recalculan la cantidad y el total.
+        var importacion = await _db.VentasImportaciones.FirstOrDefaultAsync(x => x.Id == idImportacion);
+        if (importacion is not null)
+        {
+            var restantes = await _db.VentasOperaciones
+                .Where(x => x.IdImportacion == idImportacion)
+                .Select(x => x.Total).ToListAsync();
+            if (restantes.Count == 0)
+            {
+                // Un archivo sin ventas no tiene sentido: se quita entero, así no bloquea volver a cargar el Excel.
+                await EliminarImportacionesAsync(new List<int> { idImportacion }, null);
+            }
+            else
+            {
+                importacion.CantidadRegistros = restantes.Count;
+                importacion.TotalCalculado = restantes.Sum();
+            }
+        }
+
+        await RecalcularConciliacionesAsync(idLocal, fecha, fecha, idUsuario);
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Borra varios archivos cargados, uno por uno (cada uno en su propia transacción: un archivo grande no se mezcla con
+    /// otro y si uno falla los demás igual se borran). Los que no existen, son de otro local o fallan se informan en Fallidos.
+    /// </summary>
+    public async Task<VentaEliminacionMasivaDto> EliminarImportacionesMasivoAsync(IReadOnlyCollection<int> ids, int idUsuario, IReadOnlyCollection<int> locales)
+    {
+        var resultado = new VentaEliminacionMasivaDto();
+        var pedidos = ids.Distinct().ToList();
+        var nombres = new Dictionary<int, string>();
+        foreach (var grupo in pedidos.Chunk(500))
+            foreach (var x in await _db.VentasImportaciones.AsNoTracking().Where(x => grupo.Contains(x.Id)).Select(x => new { x.Id, x.NombreArchivo }).ToListAsync())
+                nombres[x.Id] = x.NombreArchivo;
+
+        foreach (var id in pedidos)
+        {
+            var etiqueta = nombres.TryGetValue(id, out var nombre) ? nombre : $"Archivo #{id}";
+            try
+            {
+                if (await EliminarImportacionAsync(id, idUsuario, locales)) resultado.Eliminados++;
+                else resultado.Fallidos.Add(new VentaEliminacionFallidaDto { Id = id, Etiqueta = etiqueta, Motivo = "Ese archivo ya no existe." });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                resultado.Fallidos.Add(new VentaEliminacionFallidaDto { Id = id, Etiqueta = etiqueta, Motivo = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                // La transacción se deshizo, pero el contexto quedó con cambios a medias: se limpian para no arrastrarlos al siguiente archivo.
+                _db.ChangeTracker.Clear();
+                _logger?.LogError(ex, "Error al eliminar la importación de ventas {IdImportacion} en un borrado masivo", id);
+                resultado.Fallidos.Add(new VentaEliminacionFallidaDto { Id = id, Etiqueta = etiqueta, Motivo = "No se pudo eliminar por un problema del servidor. No se borró nada de este archivo." });
+            }
+        }
+        return resultado;
+    }
+
+    /// <summary>
+    /// Borra muchas ventas juntas. Todas las que se pueden borrar salen en una sola transacción:
+    /// si algo falla no se borra ninguna. Las que no existen o son de un local no asignado se saltean y se informan.
+    /// </summary>
+    public async Task<VentaEliminacionMasivaDto> EliminarOperacionesMasivoAsync(IReadOnlyCollection<long> ids, int idUsuario, IReadOnlyCollection<int> locales)
+    {
+        const int Lote = 500;   // evita listas IN enormes en SQL Server
+        var resultado = new VentaEliminacionMasivaDto();
+        var pedidos = ids.Distinct().ToList();
+        if (pedidos.Count == 0) return resultado;
+
+        var existentes = new Dictionary<long, VentaOperacion>();
+        foreach (var grupo in pedidos.Chunk(Lote))
+            foreach (var op in await _db.VentasOperaciones.Where(x => grupo.Contains(x.Id)).ToListAsync())
+                existentes[op.Id] = op;
+
+        var borrables = new List<VentaOperacion>();
+        foreach (var id in pedidos)
+        {
+            if (!existentes.TryGetValue(id, out var op))
+                resultado.Fallidos.Add(new VentaEliminacionFallidaDto { Id = id, Etiqueta = $"Venta #{id}", Motivo = "Esa venta ya no existe." });
+            else if (!locales.Contains(op.IdLocal))
+                resultado.Fallidos.Add(new VentaEliminacionFallidaDto { Id = id, Etiqueta = $"Venta N° {op.IdVenta}", Motivo = "No tenés asignado el local de esa venta." });
+            else
+                borrables.Add(op);
+        }
+        if (borrables.Count == 0) return resultado;
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
+        foreach (var grupo in borrables.Chunk(Lote))
+        {
+            var opIds = grupo.Select(x => x.Id).ToList();
+            // Los ajustes se conservan (son parte del resumen del día); solo dejan de apuntar a la venta.
+            foreach (var ajuste in await _db.VentasAjustes.Where(x => x.IdOperacion.HasValue && opIds.Contains(x.IdOperacion.Value)).ToListAsync())
+                ajuste.IdOperacion = null;
+            _db.VentasPagos.RemoveRange(_db.VentasPagos.Where(x => opIds.Contains(x.IdOperacion)));
+            _db.VentasIncidencias.RemoveRange(_db.VentasIncidencias.Where(x => x.IdOperacion.HasValue && opIds.Contains(x.IdOperacion.Value)));
+            _db.VentasOperaciones.RemoveRange(grupo);
+            await _db.SaveChangesAsync();
+        }
+
+        // Cada archivo tiene que seguir reflejando sus ventas; el que se quedó sin ninguna se quita entero.
+        foreach (var idImportacion in borrables.Select(x => x.IdImportacion).Distinct())
+        {
+            var importacion = await _db.VentasImportaciones.FirstOrDefaultAsync(x => x.Id == idImportacion);
+            if (importacion is null) continue;
+            var restantes = await _db.VentasOperaciones.Where(x => x.IdImportacion == idImportacion).Select(x => x.Total).ToListAsync();
+            if (restantes.Count == 0)
+            {
+                await EliminarImportacionesAsync(new List<int> { idImportacion }, null);
+            }
+            else
+            {
+                importacion.CantidadRegistros = restantes.Count;
+                importacion.TotalCalculado = restantes.Sum();
+            }
+        }
+        await _db.SaveChangesAsync();
+
+        foreach (var local in borrables.GroupBy(x => x.IdLocal))
+            await RecalcularConciliacionesAsync(local.Key, local.Min(x => x.FechaNegocio), local.Max(x => x.FechaNegocio), idUsuario);
+        await _db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        resultado.Eliminados = borrables.Count;
+        return resultado;
+    }
+
+    private async Task EliminarImportacionesAsync(List<int> ids, string? tipoFuente)
     {
         var importaciones = await _db.VentasImportaciones.Where(x => ids.Contains(x.Id)).ToListAsync();
-        if (importaciones.Any(x => x.TipoFuente != tipoFuente))
+        // tipoFuente = null: borrado manual de cualquier archivo. Con valor: el reemplazo solo borra del mismo tipo.
+        if (tipoFuente is not null && importaciones.Any(x => x.TipoFuente != tipoFuente))
             throw new InvalidOperationException("No se pudo reemplazar: los datos que ya estaban cargados vienen de otro tipo de archivo.");
 
         var operaciones = await _db.VentasOperaciones.Where(x => ids.Contains(x.IdImportacion)).ToListAsync();
@@ -1027,7 +1602,7 @@ public class VentasRepository : IVentasRepository
         _db.VentasPagos.RemoveRange(_db.VentasPagos.Where(x => opIds.Contains(x.IdOperacion)));
         _db.VentasIncidencias.RemoveRange(_db.VentasIncidencias.Where(x => ids.Contains(x.IdImportacion ?? 0) || (x.IdOperacion.HasValue && opIds.Contains(x.IdOperacion.Value))));
         _db.VentasAjustes.RemoveRange(_db.VentasAjustes.Where(x => ids.Contains(x.IdImportacion ?? 0)));
-        if (tipoFuente == VentaTipoFuente.FuenteConsolidada)
+        if (tipoFuente is null or VentaTipoFuente.FuenteConsolidada)
             _db.VentasSnapshotsDiarios.RemoveRange(_db.VentasSnapshotsDiarios.Where(x => ids.Contains(x.IdImportacion)));
         var conciliaciones = await _db.VentasConciliaciones
             .Where(x => ids.Contains(x.IdImportacionDetalle ?? 0) || ids.Contains(x.IdImportacionSnapshot ?? 0)).ToListAsync();

@@ -22,18 +22,42 @@ namespace SistemaKyoGroup.Application.Controllers
         private readonly IRecetaService _RecetasService;
         private readonly SistemaKyoGroupContext _db;
         private readonly IStockService _stock;
+        private readonly SistemaKyoGroup.Application.RecetasImport.RecetasImportService _import;
 
-        public RecetasController(IRecetaService RecetasService, SistemaKyoGroupContext db, IStockService stock)
+        public RecetasController(IRecetaService RecetasService, SistemaKyoGroupContext db, IStockService stock, SistemaKyoGroup.Application.RecetasImport.RecetasImportService import)
         {
             _RecetasService = RecetasService;
             _db = db;
             _stock = stock;
+            _import = import;
         }
 
         [AllowAnonymous]
         public IActionResult Index()
         {
             return View();
+        }
+
+        // ===== Importación inteligente desde Excel =====
+
+        [HttpGet]
+        public async Task<IActionResult> OpcionesImportacion()
+            => Ok(await _import.OpcionesAsync(User.GetUserId() ?? 0));
+
+        [HttpPost]
+        [RequestSizeLimit(40_000_000)]
+        public async Task<IActionResult> PrevisualizarImportacion([FromForm] SistemaKyoGroup.Application.RecetasImport.ImportSolicitud solicitud)
+        {
+            var plan = await _import.AnalizarAsync(solicitud, false, User.GetUserId() ?? 0);
+            return Ok(plan.Preview);
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(40_000_000)]
+        public async Task<IActionResult> ImportarExcel([FromForm] SistemaKyoGroup.Application.RecetasImport.ImportSolicitud solicitud)
+        {
+            var r = await _import.ImportarAsync(solicitud, false, User.GetUserId() ?? 0);
+            return Ok(new { valor = r.Ok, mensaje = r.Mensaje, recetas = r.Recetas, subrecetas = r.Subrecetas });
         }
 
         [HttpGet]
@@ -368,6 +392,175 @@ namespace SistemaKyoGroup.Application.Controllers
                 h.UsuarioNombre,
                 h.Fecha
             }));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Detalle(int id)
+        {
+            if (id <= 0) return NotFound();
+
+            // Solo recetas de las unidades de negocio a las que el usuario tiene acceso (igual que el listado)
+            var visibles = await _RecetasService.ObtenerTodosUnidadNegocio(-1, User.GetUserId() ?? 0);
+            var cab = await visibles.Where(x => x.Id == id).Select(x => new
+            {
+                x.Id,
+                x.Sku,
+                x.Descripcion,
+                Categoria = x.IdCategoriaNavigation != null ? x.IdCategoriaNavigation.Nombre : null,
+                Unidad = x.IdUnidadMedidaNavigation != null ? x.IdUnidadMedidaNavigation.Nombre : null,
+                UnidadNegocio = x.IdUnidadNegocioNavigation != null ? x.IdUnidadNegocioNavigation.Nombre : null,
+                x.Rendimiento,
+                x.CostoInsumos,
+                x.CostoSubRecetas,
+                x.CostoUnitario,
+                x.CostoPorcion
+            }).FirstOrDefaultAsync();
+            if (cab == null) return NotFound();
+
+            var insumos = await _db.RecetasInsumos.AsNoTracking()
+                .Where(x => x.IdReceta == id)
+                .Select(x => new RecDetLinea
+                {
+                    Sku = x.IdInsumoNavigation.Sku,
+                    Nombre = x.IdInsumoNavigation.Descripcion,
+                    Unidad = x.IdInsumoNavigation.IdUnidadMedidaNavigation.Nombre,
+                    Cantidad = x.Cantidad,
+                    CostoUnitario = x.CostoUnitario,
+                    SubTotal = x.SubTotal
+                }).ToListAsync();
+
+            var directas = await _db.RecetasSubRecetas.AsNoTracking()
+                .Where(x => x.IdReceta == id)
+                .Select(x => new { x.IdSubReceta, x.Cantidad, x.CostoUnitario, SubTotal = x.SubTotal ?? 0m })
+                .ToListAsync();
+
+            // Árbol de subrecetas (una subreceta puede llevar otras): se baja por niveles, con tope por si hubiera un ciclo
+            var ids = new HashSet<int>(directas.Select(d => d.IdSubReceta));
+            var enlaces = new List<(int Padre, int Hija, decimal Cantidad, decimal Costo, decimal SubTotal)>();
+            var frontera = ids.ToList();
+            for (var nivel = 0; nivel < 10 && frontera.Count > 0; nivel++)
+            {
+                var actuales = frontera;
+                var hijos = await _db.SubRecetasSubRecetas.AsNoTracking()
+                    .Where(x => actuales.Contains(x.IdSubRecetaPadre))
+                    .Select(x => new { x.IdSubRecetaPadre, x.IdSubRecetaHija, x.Cantidad, x.CostoUnitario, x.Subtotal })
+                    .ToListAsync();
+                enlaces.AddRange(hijos.Select(h => (h.IdSubRecetaPadre, h.IdSubRecetaHija, h.Cantidad, h.CostoUnitario, h.Subtotal)));
+                frontera = hijos.Select(h => h.IdSubRecetaHija).Where(ids.Add).ToList();
+            }
+
+            var idsLista = ids.ToList();
+            var infoSubs = idsLista.Count == 0
+                ? new Dictionary<int, RecDetSub>()
+                : (await _db.SubRecetas.AsNoTracking()
+                    .Where(s => idsLista.Contains(s.Id))
+                    .Select(s => new RecDetSub
+                    {
+                        Id = s.Id,
+                        Sku = s.Sku,
+                        Nombre = s.Descripcion,
+                        Unidad = s.IdUnidadMedidaNavigation.Nombre,
+                        Rinde = s.Rendimiento,
+                        CostoUnitarioSub = s.CostoUnitario
+                    }).ToListAsync()).ToDictionary(s => s.Id);
+
+            var insumosSub = idsLista.Count == 0
+                ? new Dictionary<int, List<RecDetLinea>>()
+                : (await _db.SubRecetasInsumos.AsNoTracking()
+                    .Where(x => idsLista.Contains(x.IdSubReceta))
+                    .Select(x => new
+                    {
+                        x.IdSubReceta,
+                        L = new RecDetLinea
+                        {
+                            Sku = x.IdInsumoNavigation.Sku,
+                            Nombre = x.IdInsumoNavigation.Descripcion,
+                            Unidad = x.IdInsumoNavigation.IdUnidadMedidaNavigation.Nombre,
+                            Cantidad = x.Cantidad,
+                            CostoUnitario = x.CostoUnitario,
+                            SubTotal = x.SubTotal
+                        }
+                    }).ToListAsync())
+                    .GroupBy(x => x.IdSubReceta)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.L).ToList());
+
+            var hijosPorPadre = enlaces.ToLookup(e => e.Padre);
+
+            RecDetSub? Armar(int idSub, decimal cantidad, decimal costo, decimal subTotal, HashSet<int> camino)
+            {
+                if (!infoSubs.TryGetValue(idSub, out var baseSub)) return null;
+                var nodo = new RecDetSub
+                {
+                    Id = baseSub.Id,
+                    Sku = baseSub.Sku,
+                    Nombre = baseSub.Nombre,
+                    Unidad = baseSub.Unidad,
+                    Rinde = baseSub.Rinde,
+                    CostoUnitarioSub = baseSub.CostoUnitarioSub,
+                    Cantidad = cantidad,
+                    CostoUnitario = costo,
+                    SubTotal = subTotal,
+                    Insumos = insumosSub.TryGetValue(idSub, out var li) ? li.OrderBy(l => l.Nombre).ToList() : new()
+                };
+                if (!camino.Add(idSub)) { nodo.Ciclo = true; return nodo; }
+                foreach (var e in hijosPorPadre[idSub].OrderBy(lk => infoSubs.TryGetValue(lk.Hija, out var hs) ? hs.Nombre : ""))
+                {
+                    var hijo = Armar(e.Hija, e.Cantidad, e.Costo, e.SubTotal, camino);
+                    if (hijo != null) nodo.Subrecetas.Add(hijo);
+                }
+                camino.Remove(idSub);
+                return nodo;
+            }
+
+            var subrecetas = directas
+                .Select(d => Armar(d.IdSubReceta, d.Cantidad, d.CostoUnitario, d.SubTotal, new HashSet<int>()))
+                .Where(n => n != null)
+                .OrderBy(n => n!.Nombre)
+                .ToList();
+
+            return Ok(new
+            {
+                cab.Id,
+                cab.Sku,
+                cab.Descripcion,
+                cab.Categoria,
+                cab.Unidad,
+                cab.UnidadNegocio,
+                cab.Rendimiento,
+                cab.CostoInsumos,
+                cab.CostoSubRecetas,
+                cab.CostoUnitario,
+                cab.CostoPorcion,
+                Insumos = insumos.OrderBy(i => i.Nombre).ToList(),
+                Subrecetas = subrecetas
+            });
+        }
+
+        private sealed class RecDetLinea
+        {
+            public string? Sku { get; set; }
+            public string? Nombre { get; set; }
+            public string? Unidad { get; set; }
+            public decimal Cantidad { get; set; }
+            public decimal CostoUnitario { get; set; }
+            public decimal SubTotal { get; set; }
+        }
+
+        private sealed class RecDetSub
+        {
+            public int Id { get; set; }
+            public string? Sku { get; set; }
+            public string? Nombre { get; set; }
+            public string? Unidad { get; set; }
+            public decimal? Rinde { get; set; }
+            /// <summary>Costo unitario actual de la subreceta (no el que quedó en la línea).</summary>
+            public decimal? CostoUnitarioSub { get; set; }
+            public decimal Cantidad { get; set; }
+            public decimal CostoUnitario { get; set; }
+            public decimal SubTotal { get; set; }
+            public bool Ciclo { get; set; }
+            public List<RecDetLinea> Insumos { get; set; } = new();
+            public List<RecDetSub> Subrecetas { get; set; } = new();
         }
 
         [HttpGet]

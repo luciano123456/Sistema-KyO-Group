@@ -1,0 +1,202 @@
+/* Importador de recetas / subrecetas (modal compartido) */
+
+#modalImportarRecetas .modal-dialog.modal-xl {
+    width: min(1300px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+    max-width: min(1300px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+
+#modalImportarRecetas .rimp-body {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    overflow: hidden !important;
+    padding: .95rem 1.1rem !important;
+}
+
+#modalImportarRecetas .rimp-body > * { flex-shrink: 0; }
+#modalImportarRecetas .rimp-body > .rimp-panel { flex: 1 1 auto; min-height: 0; flex-shrink: 1; }
+
+/* ---- Guía + opciones ---- */
+#modalImportarRecetas .rimp-guia {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+    flex-wrap: wrap;
+    padding: .55rem .8rem;
+    border-radius: 10px;
+    background: #fdf2f6;
+    border: 1px solid rgba(194, 24, 91, .18);
+    font-size: .84rem;
+    line-height: 1.4;
+}
+#modalImportarRecetas .rimp-guia span { color: #6b6178; }
+
+#modalImportarRecetas .rimp-opciones {
+    display: grid;
+    grid-template-columns: minmax(260px, 2fr) minmax(200px, 1fr);
+    gap: .65rem;
+}
+#modalImportarRecetas .rimp-campo { display: flex; flex-direction: column; gap: .2rem; margin: 0; min-width: 0; }
+#modalImportarRecetas .rimp-campo > span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; color: #8a8098; }
+#modalImportarRecetas #rimpArchivo { height: 42px; padding: .28rem .55rem; }
+#modalImportarRecetas #rimpArchivo::file-selector-button,
+#modalImportarRecetas #rimpArchivo::-webkit-file-upload-button {
+    margin-right: .7rem;
+    border: 0;
+    border-radius: 8px;
+    padding: .38rem .8rem;
+    font-weight: 700;
+    font-size: .84rem;
+    background: #e8879f;
+    color: #fff;
+    cursor: pointer;
+}
+
+#modalImportarRecetas .rimp-checks { display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; }
+#modalImportarRecetas .rimp-check { display: inline-flex; align-items: flex-start; gap: .45rem; margin: 0; font-size: .86rem; font-weight: 600; cursor: pointer; }
+#modalImportarRecetas .rimp-check input { margin-top: .22rem; }
+#modalImportarRecetas .rimp-check small { font-weight: 500; color: #8a8098; }
+
+#modalImportarRecetas .rimp-loader { display: flex; align-items: center; gap: .55rem; font-size: .86rem; font-weight: 600; }
+
+#modalImportarRecetas .rimp-avisos {
+    border-radius: 10px;
+    padding: .55rem .75rem;
+    font-size: .84rem;
+    font-weight: 600;
+    background: #fff4e5;
+    color: #9a3412;
+    border: 1px solid rgba(181, 71, 8, .25);
+    white-space: pre-line;
+    line-height: 1.4;
+    max-height: 7rem;
+    overflow: auto;
+}
+
+/* ---- Estadísticas ---- */
+#modalImportarRecetas .rimp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .45rem; }
+#modalImportarRecetas .rimp-stat {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .05rem;
+    width: 100%;
+    margin: 0;
+    padding: .42rem .7rem;
+    border-radius: 10px;
+    border: 1px solid rgba(80, 40, 70, .12);
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+}
+#modalImportarRecetas .rimp-stat .k { font-size: .68rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #8a8098; }
+#modalImportarRecetas .rimp-stat .v { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+#modalImportarRecetas .rimp-stat.is-alta .v { color: #027a48; }
+#modalImportarRecetas .rimp-stat.is-act .v { color: #b54708; }
+#modalImportarRecetas .rimp-stat.is-err .v { color: #b42318; }
+#modalImportarRecetas .rimp-stat.is-pend .v { color: #9a3412; }
+#modalImportarRecetas .rimp-stat.is-total .v { color: #1565c0; }
+#modalImportarRecetas .rimp-stat.is-on { border-color: #e8879f; box-shadow: 0 0 0 2px rgba(232, 135, 159, .25); }
+
+#modalImportarRecetas .rimp-panel { display: flex; flex-direction: column; gap: .55rem; }
+#modalImportarRecetas .rimp-filtros { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+#modalImportarRecetas .rimp-filtros .form-control,
+#modalImportarRecetas .rimp-filtros .form-select { max-width: 300px; }
+
+/* ---- Tabla ---- */
+#modalImportarRecetas .rimp-tabla {
+    overflow: auto;
+    min-height: 120px;
+    max-height: min(50vh, 540px);
+    border-radius: 12px;
+    border: 1px solid rgba(80, 40, 70, .1);
+}
+#rimpTabla { width: 100%; min-width: 900px; border-collapse: collapse; }
+#rimpTabla th, #rimpTabla td { padding: .35rem .55rem; font-size: .8rem; border-bottom: 1px solid rgba(80, 40, 70, .08); vertical-align: middle; }
+#rimpTabla thead th { position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+#rimpTabla td.num, #rimpTabla th.num { text-align: right; white-space: nowrap; }
+#rimpTabla .rimp-sku { font-weight: 700; white-space: nowrap; }
+#rimpTabla .rimp-nombre { font-weight: 700; cursor: pointer; }
+#rimpTabla .rimp-nombre i { display: inline-block; width: 1rem; color: #8a8098; }
+#rimpTabla .rimp-sub { font-size: .72rem; color: #8a8098; font-weight: 500; }
+#rimpTabla tr.is-error td { background: rgba(180, 35, 24, .04); }
+#rimpTabla tr.rimp-detalle > td { background: rgba(232, 135, 159, .05); padding: .6rem .9rem; }
+#rimpTabla .rimp-orden { font-size: .68rem; font-weight: 800; color: #1d4e89; background: #e6f1ff; border-radius: 999px; padding: .02rem .4rem; }
+
+#modalImportarRecetas .rimp-msgs { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .5rem; font-size: .8rem; }
+#modalImportarRecetas .rimp-msg { padding: .25rem .55rem; border-radius: 8px; font-weight: 600; }
+#modalImportarRecetas .rimp-msg--err { background: #fde8ec; color: #9f1239; }
+#modalImportarRecetas .rimp-msg--warn { background: #fff4e5; color: #9a3412; }
+
+#modalImportarRecetas .rimp-lineas { width: 100%; border-collapse: collapse; }
+#modalImportarRecetas .rimp-lineas th,
+#modalImportarRecetas .rimp-lineas td { padding: .22rem .45rem; font-size: .76rem; border-bottom: 1px dashed rgba(80, 40, 70, .1); }
+#modalImportarRecetas .rimp-lineas th { color: #8a8098; font-weight: 700; text-transform: uppercase; font-size: .66rem; }
+#modalImportarRecetas .rimp-lineas .rimp-linea-err td { background: #fff1f3; }
+#modalImportarRecetas .rimp-lineas .rimp-aviso { display: block; color: #9a3412; font-size: .7rem; font-weight: 600; }
+#modalImportarRecetas .rimp-lineas .rimp-aviso--err { color: #b42318; }
+
+/* ---- Pills ---- */
+#modalImportarRecetas .rimp-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .12rem .5rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+#modalImportarRecetas .rimp-pill--alta { background: #e8f5e9; color: #1b7a32; }
+#modalImportarRecetas .rimp-pill--act { background: #fff4e5; color: #b54708; }
+#modalImportarRecetas .rimp-pill--pend { background: #fff0d6; color: #9a3412; }
+#modalImportarRecetas .rimp-pill--err { background: #fde8ec; color: #b42318; }
+#modalImportarRecetas .rimp-pill--muted { background: #f3eef2; color: #5c5366; }
+#modalImportarRecetas .rimp-pill--info { background: #e6f1ff; color: #1d4e89; }
+
+#modalImportarRecetas .rimp-vacio { padding: 1.2rem; text-align: center; color: #8a8098; font-weight: 600; }
+
+#modalImportarRecetas .rimp-footer-nota { margin-right: auto; font-size: .82rem; font-weight: 600; color: #6b6178; }
+#modalImportarRecetas #rimpConfirmar { white-space: nowrap; }
+#modalImportarRecetas #rimpConfirmar:disabled { opacity: .5; }
+
+@media (max-width: 900px) {
+    #modalImportarRecetas .rimp-opciones { grid-template-columns: 1fr; }
+}
+
+/* ---- Tema oscuro ---- */
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat { background: #12243f; color: #e8f2ff; border-color: rgba(90, 170, 255, .24); }
+html[data-theme="dark"] #modalImportarRecetas .rimp-guia { background: #12243f; border-color: rgba(90, 170, 255, .24); }
+html[data-theme="dark"] #modalImportarRecetas .rimp-guia span,
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat .k,
+html[data-theme="dark"] #modalImportarRecetas .rimp-campo > span,
+html[data-theme="dark"] #modalImportarRecetas .rimp-check small,
+html[data-theme="dark"] #modalImportarRecetas .rimp-lineas th,
+html[data-theme="dark"] #rimpTabla .rimp-sub { color: #8eb0d4; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat .v { color: #e8f2ff; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat.is-alta .v { color: #9cf0c8; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat.is-act .v,
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat.is-pend .v { color: #ffe0a3; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat.is-err .v { color: #ffb4be; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-stat.is-total .v { color: #7ad7ff; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-avisos { background: #2a2410; color: #ffe0a3; border-color: rgba(255, 196, 120, .35); }
+html[data-theme="dark"] #modalImportarRecetas .rimp-tabla { border-color: rgba(90, 170, 255, .24); }
+html[data-theme="dark"] #rimpTabla th,
+html[data-theme="dark"] #rimpTabla td { border-bottom-color: rgba(90, 170, 255, .14); }
+html[data-theme="dark"] #rimpTabla tr.is-error td { background: rgba(255, 120, 140, .08); }
+html[data-theme="dark"] #rimpTabla tr.rimp-detalle > td { background: rgba(62, 197, 255, .06); }
+html[data-theme="dark"] #rimpTabla .rimp-orden { background: #12243f; color: #7ad7ff; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-msg--err { background: #4a1f2a; color: #ffb4be; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-msg--warn { background: #2a2410; color: #ffe0a3; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-lineas .rimp-linea-err td { background: #3a1a22; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-lineas .rimp-aviso { color: #ffe0a3; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-lineas .rimp-aviso--err { color: #ffb4be; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--alta { background: #12392a; color: #9cf0c8; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--act,
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--pend { background: #3a2f10; color: #ffe0a3; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--err { background: #4a1f2a; color: #ffb4be; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--muted { background: #1b3358; color: #cfe3ff; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-pill--info { background: #12243f; color: #7ad7ff; }
+html[data-theme="dark"] #modalImportarRecetas .rimp-footer-nota { color: #8eb0d4; }

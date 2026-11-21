@@ -1,0 +1,90 @@
+@model string
+@{
+    var esReceta = Model == "recetas";
+    var plural = esReceta ? "recetas" : "subrecetas";
+    var hojaCab = esReceta ? "RECETAS" : "SUBRECETAS";
+    var hojaComp = esReceta ? "COMP_RECETAS" : "COMP_SUBRECETAS";
+}
+
+<div class="modal fade" id="modalImportarRecetas" data-tipo="@plural" tabindex="-1" aria-labelledby="modalImportarRecetasLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content cc-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="modalImportarRecetasLabel">Importar @plural desde Excel</h5>
+                <button type="button" class="btn-close custom-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body rimp-body">
+
+                <div class="rimp-guia">
+                    <div>
+                        <strong>Se leen las hojas @hojaCab y @hojaComp</strong> de la plantilla.
+                        @if (esReceta)
+                        {
+                            <span>Las subrecetas que usan las recetas tienen que estar cargadas: importalas primero desde Subrecetas.</span>
+                        }
+                        else
+                        {
+                            <span>Una subreceta puede llevar otra aunque esté más abajo en la hoja: el sistema las ordena solo.</span>
+                        }
+                    </div>
+                    <a class="btn btn-sm btn-outline-secondary" href="~/plantillas/Plantilla_Recetas_Subrecetas_KyO.xlsx" download>
+                        <i class="fa fa-download me-1"></i> Descargar plantilla
+                    </a>
+                </div>
+
+                <div class="rimp-opciones">
+                    <label class="rimp-campo rimp-campo--archivo">
+                        <span>Plantilla completa (.xlsx)</span>
+                        <input type="file" class="form-control" id="rimpArchivo" accept=".xlsx,.xlsm" />
+                    </label>
+                    <label class="rimp-campo">
+                        <span>Unidad de negocio</span>
+                        <select class="form-select" id="rimpUnidadNegocio"></select>
+                    </label>
+                </div>
+
+                <div class="rimp-checks">
+                    <label class="rimp-check">
+                        <input type="checkbox" id="rimpActualizar" checked />
+                        <span>Actualizar las que ya existen <small>(se reemplazan ingredientes, rendimiento y nombre; se identifican por SKU)</small></span>
+                    </label>
+                </div>
+
+                <div id="rimpLoader" class="rimp-loader d-none">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span id="rimpLoaderTexto">Leyendo el Excel y comparando con lo cargado…</span>
+                </div>
+
+                <div id="rimpError" class="alert alert-danger d-none mb-0"></div>
+                <div id="rimpAvisos" class="rimp-avisos d-none"></div>
+                <div id="rimpStats" class="rimp-stats d-none" aria-live="polite"></div>
+
+                <div id="rimpPanelPreview" class="rimp-panel d-none">
+                    <div class="rimp-filtros">
+                        <input type="search" id="rimpBuscar" class="form-control form-control-sm" placeholder="Buscar @plural por SKU o nombre..." />
+                        <select id="rimpFiltroEstado" class="form-select form-select-sm" aria-label="Filtrar filas">
+                            <option value="todas" selected>Todas</option>
+                            <option value="alta">Nuevas</option>
+                            <option value="actualizacion">Actualizaciones</option>
+                            <option value="sinCambios">Sin cambios</option>
+                            <option value="error">Con errores</option>
+                            <option value="bloqueada">Bloqueadas (dependen de errores)</option>
+                            <option value="omitida">Omitidas</option>
+                        </select>
+                    </div>
+                    <div class="rimp-tabla">
+                        <table id="rimpTabla">
+                            <thead class="colorEncabezadoTabla"></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer modal-footer-cc">
+                <span class="rimp-footer-nota" id="rimpNota"></span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="rimpConfirmar" class="btn btn-new" disabled>Importar</button>
+            </div>
+        </div>
+    </div>
+</div>

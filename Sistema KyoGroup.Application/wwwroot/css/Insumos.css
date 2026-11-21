@@ -549,3 +549,106 @@ html[data-theme="dark"] #modalEditarFilaIns .ins-edit-req::after { color: #ffb4b
 @media (max-width: 640px) {
     #modalEditarFilaIns .ins-edit-grid { grid-template-columns: 1fr; }
 }
+
+/* Filtro Asociado (Todos / Si / No) en cabecera de la grilla */
+.ins-asoc-filter {
+    display: inline-flex;
+    gap: .25rem;
+    justify-content: center;
+    align-items: center;
+}
+.ins-asoc-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid rgba(120, 140, 170, .45);
+    background: transparent;
+    color: #6b7a90;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.ins-asoc-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+.ins-asoc-btn.is-yes { color: #1f9d55; }
+.ins-asoc-btn.is-no { color: #e5484d; }
+.ins-asoc-btn.active { color: #fff; border-color: transparent; background: #38bdf8; }
+.ins-asoc-btn.is-yes.active { background: #1f9d55; }
+.ins-asoc-btn.is-no.active { background: #e5484d; }
+
+/* ===== Modal Proveedores Asignados: modo oscuro ===== */
+html[data-theme="dark"] #modalProveedoresAsignados .pa-modal__body {
+    background: radial-gradient(900px 220px at 10% -20%, rgba(62, 197, 255, 0.08), transparent 60%), #0b1930;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input {
+    background: #0a1426;
+    border-color: rgba(90, 170, 255, 0.28);
+    color: #e8f2ff;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input::placeholder { color: #7f9bbd; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input:focus {
+    border-color: #3ec5ff;
+    box-shadow: 0 0 0 3px rgba(62, 197, 255, 0.2);
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search i { color: #7f9bbd; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-stat {
+    background: #12243f;
+    border-color: rgba(90, 170, 255, 0.3);
+    color: #d5e4f7;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-stat--ok {
+    background: rgba(34, 197, 94, 0.14);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #8ef0b4;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table-wrap {
+    background: #0e1c36;
+    border-color: rgba(90, 170, 255, 0.25);
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table thead th {
+    background: #12243f !important;
+    color: #b7cbe6 !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody td {
+    background: transparent;
+    color: #e8f2ff !important;
+    border-bottom-color: rgba(90, 170, 255, 0.12) !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr:hover td {
+    background: #163056 !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada td {
+    background: rgba(34, 197, 94, 0.13) !important;
+    color: #e8f2ff !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada td:first-child {
+    box-shadow: inset 3px 0 0 #22c55e;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada:hover td {
+    background: rgba(34, 197, 94, 0.2) !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-prov,
+html[data-theme="dark"] #modalProveedoresAsignados .pa-desc { color: #e8f2ff !important; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-meta { color: #8eb0d4; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-code {
+    background: #12243f;
+    color: #b7cbe6;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-check-all { color: #b7cbe6; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-empty {
+    background: rgba(11, 25, 48, 0.92);
+    color: #8eb0d4;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-modal__footer {
+    background: #0e1c36;
+    border-top-color: rgba(90, 170, 255, 0.2);
+}
+
+/* La regla global .fila-asignada pinta el <tr> de verde claro: en oscuro se anula */
+html[data-theme="dark"] .fila-asignada,
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada {
+    background-color: transparent !important;
+}

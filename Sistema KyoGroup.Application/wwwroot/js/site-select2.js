@@ -47,12 +47,34 @@
         return 'Seleccionar';
     }
 
+    /* ---- Búsqueda por nombre y, si no hay coincidencia, por fantasía (data-s2-fantasia) ----
+     * Las opciones deben traer data-fantasia="...". Los que coinciden por nombre van primero. */
+    // Sin acentos, minúsculas y con puntuación/guiones convertidos en espacio:
+    // "Delico-Pernod", "delico pernod" y "DELICO PERNOD" se consideran iguales.
+    const normBusqueda = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+    function matcherNombreFantasia(params, data) {
+        data.kyoRank = 0;
+        if (!String(params.term ?? '').trim()) return data;
+        const term = normBusqueda(params.term);
+        if (!term) return null;
+        if (normBusqueda(data.text).includes(term)) return data;
+        const fantasia = data.element ? normBusqueda(data.element.getAttribute('data-fantasia')) : '';
+        if (fantasia && fantasia.includes(term)) { data.kyoRank = 1; return data; }
+        return null;
+    }
+
+    function sorterNombrePrimero(results) {
+        return results.slice().sort((a, b) => (a.kyoRank || 0) - (b.kyoRank || 0));
+    }
+
     function buildOptions(el) {
         const filter = isFilterSelect(el);
         const placeholder = getPlaceholder(el);
         const inPlusGroup = !!el.closest('.input-plus');
 
-        return {
+        const opts = {
             width: inPlusGroup ? 'resolve' : '100%',
             placeholder: placeholder,
             allowClear: filter || el.hasAttribute('data-s2-allow-clear'),
@@ -64,6 +86,12 @@
             },
             kyoPlusDropdown: inPlusGroup
         };
+
+        if (el.hasAttribute('data-s2-fantasia')) {
+            opts.matcher = matcherNombreFantasia;
+            opts.sorter = sorterNombrePrimero;
+        }
+        return opts;
     }
 
     function fixInputPlusLayout(el) {

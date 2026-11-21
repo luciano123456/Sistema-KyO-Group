@@ -1,5 +1,13 @@
 (function () {
     'use strict';
+    // Aviso que deja la pantalla de detalle de una venta antes de volver a la lista (ver VentasDetalle.js).
+    try {
+        const aviso = sessionStorage.getItem('kyo.ventas.aviso');
+        if (aviso) {
+            sessionStorage.removeItem('kyo.ventas.aviso');
+            window.addEventListener('load', () => window.KyoToast?.show('success', aviso));
+        }
+    } catch { /* sin sessionStorage: se omite el aviso */ }
     const tabs = Array.from(document.querySelectorAll('[data-vx-tab]'));
     const panels = Array.from(document.querySelectorAll('[data-ventas-panel]'));
     if (!tabs.length || !panels.length) return;

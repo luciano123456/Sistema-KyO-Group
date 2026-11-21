@@ -217,7 +217,7 @@ namespace SistemaKyoGroup.Application.Controllers
                 if (ok && model.IdOrdenCompra > 0 && estadosDetalle.Any())
                     await _oc.ActualizarEstadosDetalle(model.IdOrdenCompra, estadosDetalle);
 
-                return Ok(new { valor = ok });
+                return Ok(new { valor = ok, id = ok ? entity.Id : 0 });
             }
             catch
             {

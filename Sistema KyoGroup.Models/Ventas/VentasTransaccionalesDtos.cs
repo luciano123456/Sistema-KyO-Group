@@ -215,6 +215,10 @@ public class VentaAjusteDto
     public string? Motivo { get; set; }
     public decimal? TotalVenta { get; set; }
     public decimal? Descuento { get; set; }
+    /// <summary>Motivo redactado para mostrar («Invitación de la dirección», «Redondeo»…).</summary>
+    public string? MotivoTexto { get; set; }
+    /// <summary>Regla de la hoja CONTROL $1 que lo clasificó, redactada para mostrar (vacía si no aplica).</summary>
+    public string? ReglaTexto { get; set; }
 }
 
 public class VentaMedioPagoResumenDto

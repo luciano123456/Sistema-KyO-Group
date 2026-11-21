@@ -124,3 +124,32 @@
 }
 
 /* FAB legado: estilos unificados en RpDataTable.css (.kyo-bulk-fab / #fabEliminarPI) */
+
+/* Filtro Vinculado (Todos / Sí / No), igual que Asociado en Insumos */
+.ins-asoc-filter {
+    display: inline-flex;
+    gap: .25rem;
+    justify-content: center;
+    align-items: center;
+}
+.ins-asoc-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid rgba(120, 140, 170, .45);
+    background: transparent;
+    color: #6b7a90;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.ins-asoc-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+.ins-asoc-btn.is-yes { color: #1f9d55; }
+.ins-asoc-btn.is-no { color: #e5484d; }
+.ins-asoc-btn.active { color: #fff; border-color: transparent; background: #38bdf8; }
+.ins-asoc-btn.is-yes.active { background: #1f9d55; }
+.ins-asoc-btn.is-no.active { background: #e5484d; }

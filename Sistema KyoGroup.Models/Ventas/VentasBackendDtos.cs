@@ -21,6 +21,26 @@ public class VentaPaginaDto<T>
     public IReadOnlyList<T> Items { get; set; } = Array.Empty<T>();
 }
 
+/// <summary>Un elemento que no se pudo borrar en un borrado masivo, con el motivo para mostrarle al usuario.</summary>
+public class VentaEliminacionFallidaDto
+{
+    public long Id { get; set; }
+    public string Etiqueta { get; set; } = "";
+    public string Motivo { get; set; } = "";
+}
+
+public class VentaEliminacionMasivaDto
+{
+    public int Eliminados { get; set; }
+    public List<VentaEliminacionFallidaDto> Fallidos { get; set; } = new();
+}
+
+/// <summary>Cuerpo del borrado masivo: ids de los archivos o ventas seleccionados.</summary>
+public class VentaIdsRequestDto
+{
+    public List<long> Ids { get; set; } = new();
+}
+
 public class VentaOperacionListItemDto
 {
     public long Id { get; set; }
@@ -133,6 +153,10 @@ public class VentaControlDiarioDto
     public int DiasConDiferencia { get; set; }
     public int DiasSinResumen { get; set; }
     public int DiasSinTickets { get; set; }
+    /// <summary>Días del período que tienen resumen diario cargado (para saber si hay con qué comparar).</summary>
+    public int DiasConResumen { get; set; }
+    /// <summary>Suma de lo que dan los tickets de todos los días del período.</summary>
+    public decimal SumaTickets { get; set; }
 }
 
 public class VentaDiferenciasCobroDto : VentaPaginaDto<VentaAjusteDto>

@@ -1439,6 +1439,128 @@ html[data-theme="dark"] .vx-wizard li.is-done .vx-step-dot { color: #06210f; bac
     .vx-upload, .vx-wizard li { transition: none; }
     .vx-upload .fa-spin, .vx-wizard .fa-spin, .vxi-progress-head .fa-spin { animation-duration: 3s; }
 }
+
+/* =====================================================================
+   Cargar varios Excel a la vez (VentasImportarLote.js)
+   ===================================================================== */
+/* La zona de archivos se achica cuando ya hay un lote armado: queda para sumar más. */
+.vx-upload.vx-upload--compact { min-height: 0; padding: 1rem; flex-direction: row; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.vx-upload.vx-upload--compact > i, .vx-upload.vx-upload--compact > p, .vx-upload.vx-upload--compact .vx-upload-rules { display: none; }
+.vx-upload.vx-upload--compact > h2 { margin: 0; font-size: 1.05rem; }
+.vx-upload.is-over::after { content: "Solt\0000e1  los archivos ac\0000e1"; }
+
+.vxb-batch { gap: 0.75rem; }
+.vxb-status { display: flex; flex-direction: column; gap: 0.7rem; margin-bottom: 0.9rem; }
+.vxb-pills { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.vxb-pills:empty { display: none; }
+.vxb-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.88rem; font-weight: 600; border: 1px solid transparent; }
+.vxb-pill strong { font-weight: 800; }
+.vxb-pill--ok { color: var(--vxi-ok); background: var(--vxi-ok-soft); }
+.vxb-pill--warn { color: var(--vxi-warn); background: var(--vxi-warn-soft); }
+.vxb-pill--bad { color: var(--vxi-bad); background: var(--vxi-bad-soft); }
+.vxb-pill--muted { color: var(--vxi-muted); background: var(--vxi-surface-2); border-color: var(--vxi-border); }
+.vxb-notice { margin: 0; font-size: 0.9rem; color: var(--vxi-muted); }
+.vxb-notice i { color: var(--vxi-info); }
+
+/* Barra de avance */
+.vxb-reading { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.7rem 0.9rem; border-radius: 12px; background: var(--vxi-accent-soft); }
+.vxb-reading-head { display: flex; align-items: center; gap: 0.55rem; color: var(--vxi-text); font-size: 0.95rem; }
+.vxb-reading-head i { color: var(--vxi-accent); }
+.vxb-bar { height: 0.6rem; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
+html[data-theme="dark"] .vxb-bar { background: rgba(255, 255, 255, 0.12); }
+.vxb-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f4a4b8, #e8879f); transition: width 0.35s ease; }
+html[data-theme="dark"] .vxb-bar > span { background: linear-gradient(90deg, #2f7dff, #3ec5ff); }
+.vxb-prog[hidden] { display: none; }
+.vxb-stop { margin-left: auto; }
+
+/* Mismo local para varios */
+.vxb-tools { margin-bottom: 0.9rem; padding: 0.8rem 0.95rem; border-radius: 14px; border: 1px dashed var(--vxi-border); background: var(--vxi-surface-2); }
+.vxb-tools[hidden] { display: none; }
+.vxb-tools > label { display: block; margin-bottom: 0.4rem; font-size: 0.92rem; font-weight: 700; color: var(--vxi-text); }
+.vxb-tools-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.vxb-tools-row .form-select { flex: 1 1 14rem; max-width: 22rem; min-height: 38px; border-radius: 10px; }
+.vxb-tools small { display: block; margin-top: 0.45rem; font-size: 0.85rem; color: var(--vxi-muted); }
+
+/* Resultado de la carga */
+.vxb-result { display: flex; align-items: center; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 0.9rem; padding: 0.9rem 1.05rem; border-radius: 14px; border: 1px solid transparent; }
+.vxb-result > i { font-size: 1.5rem; }
+.vxb-result div { display: flex; flex-direction: column; min-width: 0; flex: 1 1 16rem; }
+.vxb-result strong { font-size: 1.02rem; }
+.vxb-result span { font-size: 0.93rem; color: var(--vxi-text); }
+.vxb-result .vxb-result-btns { flex: 0 0 auto; flex-direction: row; gap: 0.5rem; }
+.vxb-result--ok { background: var(--vxi-ok-soft); border-color: rgba(11, 122, 67, 0.25); }
+.vxb-result--ok > i, .vxb-result--ok strong { color: var(--vxi-ok); }
+.vxb-result--warn { background: var(--vxi-warn-soft); border-color: rgba(161, 92, 0, 0.28); }
+.vxb-result--warn > i, .vxb-result--warn strong { color: var(--vxi-warn); }
+
+/* Lista de archivos */
+.vxb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.65rem; }
+.vxb-item {
+    display: flex; flex-direction: column; gap: 0.6rem;
+    padding: 0.8rem 0.95rem; border-radius: 14px;
+    background: var(--vxi-surface); border: 1px solid var(--vxi-border); border-left: 4px solid var(--vxi-info);
+}
+.vxb-item--ok { border-left-color: var(--vxi-ok); }
+.vxb-item--warn { border-left-color: var(--vxi-warn); }
+.vxb-item--bad { border-left-color: var(--vxi-bad); }
+.vxb-item--muted { border-left-color: var(--vxi-border); opacity: 0.8; }
+.vxb-main { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+.vxb-check { flex: 0 0 1.4rem; display: inline-flex; justify-content: center; }
+.vxb-check .form-check-input { margin: 0; width: 1.15rem; height: 1.15rem; cursor: pointer; }
+.vxb-check .form-check-input:disabled { cursor: not-allowed; }
+.vxb-ico { flex: 0 0 auto; font-size: 1.6rem; line-height: 1; color: var(--vxi-ok); }
+.vxb-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.vxb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.98rem; font-weight: 700; color: var(--vxi-text); }
+.vxb-sub { font-size: 0.82rem; color: var(--vxi-muted); }
+.vxb-state { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.vxb-state--ok { color: var(--vxi-ok); background: var(--vxi-ok-soft); }
+.vxb-state--warn { color: var(--vxi-warn); background: var(--vxi-warn-soft); }
+.vxb-state--bad { color: var(--vxi-bad); background: var(--vxi-bad-soft); }
+.vxb-state--info { color: var(--vxi-info); background: var(--vxi-info-soft); }
+.vxb-state--muted { color: var(--vxi-muted); background: var(--vxi-surface-2); }
+.vxb-x {
+    flex: 0 0 auto; width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 50%; background: transparent; color: var(--vxi-muted); cursor: pointer;
+}
+.vxb-x:hover:not(:disabled) { color: var(--vxi-bad); background: var(--vxi-bad-soft); }
+.vxb-x:disabled { opacity: 0.35; cursor: not-allowed; }
+.vxb-x:focus-visible, .vxb-link:focus-visible { outline: 3px solid var(--vxi-info); outline-offset: 2px; }
+
+.vxb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding-left: 2.1rem; font-size: 0.9rem; color: var(--vxi-muted); }
+.vxb-meta i { margin-right: 0.25rem; }
+.vxb-meta strong { color: var(--vxi-text); font-weight: 800; }
+.vxb-chip-kind { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: var(--vxi-info); background: var(--vxi-info-soft); }
+.vxb-flag { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+.vxb-flag--bad { color: var(--vxi-bad); background: var(--vxi-bad-soft); }
+.vxb-flag--warn { color: var(--vxi-warn); background: var(--vxi-warn-soft); }
+.vxb-link { border: 0; background: transparent; padding: 0.15rem 0.3rem; font-size: 0.88rem; font-weight: 700; color: var(--vxi-info); cursor: pointer; border-radius: 6px; }
+.vxb-link:hover:not(:disabled) { text-decoration: underline; }
+.vxb-link:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.vxb-local { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; padding-left: 2.1rem; }
+.vxb-local > label { margin: 0; font-size: 0.9rem; font-weight: 700; color: var(--vxi-text); }
+.vxb-local .form-select { flex: 1 1 14rem; max-width: 22rem; min-height: 38px; border-radius: 10px; }
+.vxb-local small { flex: 1 0 100%; font-size: 0.84rem; color: var(--vxi-muted); }
+.vxb-local--note { font-size: 0.9rem; color: var(--vxi-muted); flex-wrap: nowrap; align-items: flex-start; }
+.vxb-local--note i { margin-top: 0.2rem; color: var(--vxi-info); }
+
+.vxb-msg { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 0.55rem; margin-left: 2.1rem; padding: 0.55rem 0.8rem; border-radius: 10px; font-size: 0.9rem; }
+.vxb-msg > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.vxb-msg > i { margin-top: 0.2rem; }
+.vxb-msg--bad { color: var(--vxi-bad); background: var(--vxi-bad-soft); }
+.vxb-msg--warn { color: var(--vxi-warn); background: var(--vxi-warn-soft); }
+.vxb-msg--ok { color: var(--vxi-ok); background: var(--vxi-ok-soft); }
+.vxb-detail { margin-left: 2.1rem; padding-top: 0.2rem; }
+
+@media (max-width: 700px) {
+    .vxb-main { flex-wrap: wrap; }
+    .vxb-text { flex-basis: calc(100% - 7rem); }
+    .vxb-state { order: 5; margin-left: 2.1rem; }
+    .vxb-meta, .vxb-local, .vxb-msg, .vxb-detail { padding-left: 0; margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vxb-bar > span { transition: none; }
+}
 /* ============================================================
    Ventas > Ventas: fila desplegable con todos los datos de la venta
    ============================================================ */
@@ -1493,17 +1615,34 @@ html[data-theme="dark"] .vx-wizard li.is-done .vx-step-dot { color: #06210f; bac
 }
 .vx-op-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
 .vx-op-head-title { display: flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; color: #0f172a; }
-.vx-op-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0.85rem; align-items: start; }
-.vx-op-box { background: #fff; border: 1px solid rgba(15, 23, 42, 0.09); border-radius: 12px; padding: 0.85rem 0.95rem; min-width: 0; }
-.vx-op-box h3 { margin: 0 0 0.65rem; font-size: 0.95rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.5rem; }
-.vx-op-box h3 i { color: #2563eb; width: 1.1rem; text-align: center; }
-.vx-op-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem 0.85rem; margin: 0; }
-.vx-op-dl dt { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #64748b; margin-bottom: 0.1rem; }
-.vx-op-dl dd { margin: 0; font-size: 0.95rem; font-weight: 700; color: #1e293b; word-break: break-word; }
+.vx-op-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.18rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; line-height: 1.3; }
+.vx-op-chip--ok { background: rgba(8, 116, 67, 0.1); color: #087443; }
+
+/* La distribución depende del ancho del panel (no de la pantalla): 1, 2 o 3 columnas, tarjetas parejas. */
+.vx-op-panel { container-type: inline-size; }
+.vx-op-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; align-items: stretch; }
+.vx-op-box--full { grid-column: 1 / -1; }
+@container (min-width: 600px) {
+    .vx-op-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vx-op-box--wide { grid-column: 1 / -1; }
+}
+@container (min-width: 940px) {
+    .vx-op-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .vx-op-box--wide { grid-column: span 2; }
+}
+.vx-op-box { background: #fff; border: 1px solid rgba(15, 23, 42, 0.09); border-radius: 12px; padding: 1rem 1.1rem; min-width: 0; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+.vx-op-box h3 { margin: 0 0 0.85rem; padding-bottom: 0.7rem; border-bottom: 1px solid rgba(15, 23, 42, 0.08); font-size: 0.92rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 0.6rem; }
+.vx-op-box h3 i { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 8px; background: rgba(37, 99, 235, 0.1); color: #2563eb; font-size: 0.85rem; }
+.vx-op-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.85rem 1rem; margin: 0; }
+.vx-op-dl > div { min-width: 0; }
+.vx-op-dl .is-wide { grid-column: 1 / -1; }
+.vx-op-dl dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #64748b; margin-bottom: 0.15rem; }
+.vx-op-dl dd { margin: 0; font-size: 0.95rem; font-weight: 700; line-height: 1.35; color: #1e293b; overflow-wrap: anywhere; }
 
 .vx-op-line { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.28rem 0; border-bottom: 1px dashed rgba(15, 23, 42, 0.1); font-size: 0.95rem; color: #475569; }
 .vx-op-line strong { color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vx-op-line.is-total { font-size: 1.05rem; border-bottom: 1px solid rgba(15, 23, 42, 0.25); }
+.vx-op-line.is-total strong { font-size: 1.25rem; }
 .vx-op-line.is-ok strong { color: #087443; }
 .vx-op-line.is-warn strong { color: #985d00; }
 .vx-op-note { margin: 0.55rem 0 0; font-size: 0.88rem; line-height: 1.4; color: #64748b; }
@@ -1540,7 +1679,10 @@ html[data-theme="dark"] .vx-op-line strong,
 html[data-theme="dark"] .vx-op-pays li,
 html[data-theme="dark"] .vx-op-warns li { color: #e7f2ff; }
 html[data-theme="dark"] .vx-op-box { background: #101c30; border-color: rgba(110, 186, 255, 0.16); }
-html[data-theme="dark"] .vx-op-box h3 i { color: #5ad4ff; }
+html[data-theme="dark"] .vx-op-box { box-shadow: none; }
+html[data-theme="dark"] .vx-op-box h3 { border-bottom-color: rgba(110, 186, 255, 0.14); }
+html[data-theme="dark"] .vx-op-box h3 i { color: #5ad4ff; background: rgba(90, 212, 255, 0.1); }
+html[data-theme="dark"] .vx-op-chip--ok { background: rgba(125, 216, 125, 0.12); color: #7dd87d; }
 html[data-theme="dark"] .vx-op-dl dt,
 html[data-theme="dark"] .vx-op-note,
 html[data-theme="dark"] .vx-op-empty,
@@ -1591,14 +1733,11 @@ html[data-theme="dark"] .vx-op-error { color: #ff8f9a; }
     .vx-table--ops tr.vx-op-detail { display: block; margin-bottom: 0.55rem; }
     .vx-table--ops tr.vx-op-detail > td { display: block; padding: 0; border: 0; }
     .vx-op-panel { margin: 0; border-top: 0; border-radius: 0 0 12px 12px; padding: 0.8rem; }
-    .vx-op-grid { grid-template-columns: 1fr; }
-    .vx-op-dl { grid-template-columns: 1fr 1fr; }
     .vx-op-head .btn { width: 100%; }
     html[data-theme="dark"] .vx-table--ops tr.vx-op-row { background: #101c30; border-color: rgba(110, 186, 255, 0.18); }
     html[data-theme="dark"] .vx-table--ops tr.vx-op-row > td[data-label]::before { color: #8eb0d4; }
     html[data-theme="dark"] .vx-table--ops tr.vx-op-row.is-open { border-color: #3ec5ff; }
 }
-@media (max-width: 400px) { .vx-op-dl { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
     .vx-op-collapse, .vx-op-toggle i, .vx-op-row > td { transition: none; }
 }
@@ -1777,3 +1916,34 @@ html[data-theme="dark"] .vx-amount.is-ok { color: #7dd87d; }
 html[data-theme="dark"] .vx-amount.is-small { color: #ffc46b; }
 html[data-theme="dark"] .vx-amount.is-bad { color: #ff8f9a; }
 /* ===== fin: control diario y diferencias de cobro ===== */
+/* ===== Grillas de Ventas (misma grilla que los ABM: selección, filtros por columna, borrado masivo) ===== */
+.vx-grid-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; flex-shrink: 0; }
+.vx-grid-wrap { margin-top: 0.35rem; }
+.vx-grid-wrap table.dataTable { margin: 0 !important; }
+.vx-card .vx-section-head .rp-col-config { margin: 0; }
+
+/* Flecha que abre el detalle de la venta */
+.vx-op-expand i { transition: transform 0.2s ease; }
+tr.shown .vx-op-expand i { transform: rotate(180deg); }
+
+/* Fila hija con todos los datos de la venta */
+table.dataTable td.vx-op-child {
+    white-space: normal !important;
+    padding: 0.35rem 0.75rem 1rem !important;
+    text-align: left;
+    background: transparent !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+.vx-op-child-inner { position: sticky; left: 0.75rem; max-width: 100%; }
+html[data-theme="dark"] table.dataTable td.vx-op-child { border-bottom-color: rgba(110, 186, 255, 0.12); }
+@media (prefers-reduced-motion: reduce) { .vx-op-expand i { transition: none; } }
+/* «Mostrar N registros» en una sola línea (Select2 lo estira a todo el ancho si no se acota) */
+.vx-page .dataTables_wrapper .dataTables_length,
+.vx-page .dataTables_wrapper .dataTables_filter { white-space: nowrap; }
+.vx-page .dataTables_wrapper .dataTables_length label {
+    display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; margin: 0; font-weight: 600;
+}
+.vx-page .dataTables_wrapper .dataTables_length select { display: inline-block; width: auto !important; min-width: 4.5rem; margin: 0 0.25rem; }
+.vx-page .dataTables_wrapper .dataTables_length .select2-container { width: auto !important; min-width: 5rem; }
+/* Filtros de columna de Control diario y Diferencias de cobro: el desplegable de Local no se achica hasta cortar el texto. */
+.vx-grid-wrap thead select { min-width: 96px; }

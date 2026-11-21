@@ -13,6 +13,8 @@
     <!-- Estilos propios -->
     <link href="~/css/Recetas.css?v=1.0" rel="stylesheet" />
     <link href="~/css/Stock.css" asp-append-version="true" rel="stylesheet" />
+    <link href="~/css/RecetasImportar.css" asp-append-version="true" rel="stylesheet" />
+    <link href="~/css/site-row-detail.css" asp-append-version="true" rel="stylesheet" />
 }
 
 <div class="container page-99">
@@ -52,6 +54,10 @@
                 <div class="tabla-wrap position-relative">
                     <!-- Controles top -->
                     <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center">
+                        <button type="button" class="btn btn-outline-primary d-flex align-items-center px-3 py-2"
+                                data-bs-toggle="modal" data-bs-target="#modalImportarRecetas">
+                            <i class="fa fa-file-excel-o me-2"></i> Importar Excel
+                        </button>
                         <button class="btn btn-new d-flex align-items-center px-3 py-2" onclick="nuevoReceta()">
                             <i class="fa fa-plus-square me-2"></i> Nueva
                         </button>
@@ -171,10 +177,15 @@
     </div>
 </div>
 
+<partial name="~/Views/Shared/Partials/_ImportarRecetasModal.cshtml" model='"recetas"' />
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
     <script src="~/js/stock-core.js" asp-append-version="true"></script>
+    <script src="~/js/site-row-detail.js" asp-append-version="true" defer></script>
+    <script src="~/js/RecetasDetalle.js" asp-append-version="true" defer></script>
     <script src="~/js/Recetas.js" asp-append-version="true" defer></script>
+    <script src="~/js/RecetasImportar.js" asp-append-version="true" defer></script>
 }

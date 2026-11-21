@@ -21,18 +21,42 @@ namespace SistemaKyoGroup.Application.Controllers
         private readonly ISubRecetaService _SubRecetasService;
         private readonly SistemaKyoGroupContext _db;
         private readonly IStockService _stock;
+        private readonly SistemaKyoGroup.Application.RecetasImport.RecetasImportService _import;
 
-        public SubRecetasController(ISubRecetaService SubRecetasService, SistemaKyoGroupContext db, IStockService stock)
+        public SubRecetasController(ISubRecetaService SubRecetasService, SistemaKyoGroupContext db, IStockService stock, SistemaKyoGroup.Application.RecetasImport.RecetasImportService import)
         {
             _SubRecetasService = SubRecetasService;
             _db = db;
             _stock = stock;
+            _import = import;
         }
 
         [AllowAnonymous]
         public IActionResult Index()
         {
             return View();
+        }
+
+        // ===== Importación inteligente desde Excel =====
+
+        [HttpGet]
+        public async Task<IActionResult> OpcionesImportacion()
+            => Ok(await _import.OpcionesAsync(User.GetUserId() ?? 0));
+
+        [HttpPost]
+        [RequestSizeLimit(40_000_000)]
+        public async Task<IActionResult> PrevisualizarImportacion([FromForm] SistemaKyoGroup.Application.RecetasImport.ImportSolicitud solicitud)
+        {
+            var plan = await _import.AnalizarAsync(solicitud, true, User.GetUserId() ?? 0);
+            return Ok(plan.Preview);
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(40_000_000)]
+        public async Task<IActionResult> ImportarExcel([FromForm] SistemaKyoGroup.Application.RecetasImport.ImportSolicitud solicitud)
+        {
+            var r = await _import.ImportarAsync(solicitud, true, User.GetUserId() ?? 0);
+            return Ok(new { valor = r.Ok, mensaje = r.Mensaje, recetas = r.Recetas, subrecetas = r.Subrecetas });
         }
 
         [HttpGet]

@@ -544,7 +544,8 @@ table.dt-dark th.rp-col-id,
 table.dataTable td.rp-col-id,
 table.dataTable th.rp-col-id {
     width: 1% !important;
-    min-width: 0 !important;
+    /* la columna Id nunca se achica por debajo de "#" + 5 dígitos (evita que se monte sobre la columna siguiente) */
+    min-width: 5.25rem !important;
     max-width: none !important;
     white-space: nowrap !important;
     text-align: center !important;

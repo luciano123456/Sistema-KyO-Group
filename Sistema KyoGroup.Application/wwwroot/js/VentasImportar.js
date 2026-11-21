@@ -3,6 +3,7 @@
     const C = window.VentasCore;
     const input = document.getElementById('vxFile');
     const UI = window.VentasImportUI;
+    const Lote = window.VentasImportLote;
     if (!C || !input || !UI) return;
     const previewHost = document.getElementById('vxPreview');
     const localSelect = document.getElementById('vxImportLocal');
@@ -564,8 +565,15 @@
     }
 
     /** Lee el Excel elegido. La zona del archivo queda bloqueada con el avance hasta que termine (bien o mal). */
+    /** Descarta la vista previa de un solo archivo y deja la zona lista para elegir otro. */
+    function resetSingle() {
+        tbl = null; preview = null; input.value = ''; previewHost.classList.add('d-none'); previewHost.innerHTML = ''; UI.idle(); showPreLocal(true);
+    }
     async function upload(files) {
-        if (UI.isBusy()) return;
+        if (UI.isBusy() || busy) return;
+        // Varios archivos (o ya hay un lote armado): se arma el lote. Un solo archivo sigue el camino de siempre.
+        const many = Array.from(files || []);
+        if (Lote && (many.length > 1 || Lote.isActive())) { Lote.add(many); return; }
         const check = UI.check(files);
         if (check.error) { UI.error('No podemos usar este archivo', check.error, check.file); return; }
         const file = check.file;
@@ -626,6 +634,16 @@
         localSelect.innerHTML = optionList();
         // Elegir o soltar el archivo (con sus bloqueos y estados) lo maneja VentasImportUI; acá solo se recibe lo elegido.
         UI.onFiles(files => upload(files));
+        // Carga de varios archivos: usa los mismos criterios para reconocer locales que el resto de la pantalla.
+        Lote?.init({
+            locales: () => locales,
+            findLocal,
+            normName,
+            autoChips,
+            preLocal: () => idLocal,
+            enter: () => { resetSingle(); showPreLocal(false); },
+            leave: () => showPreLocal(true)
+        });
         const jumpFrom = target => {
             const li = target.closest('li.is-jump');
             if (!li) return false;
@@ -652,7 +670,7 @@
             }
             if (e.target.closest('#vxConfirm')) confirm();
             else if (e.target.closest('#vxReset')) {
-                tbl = null; preview = null; input.value = ''; previewHost.classList.add('d-none'); previewHost.innerHTML = ''; UI.idle(); showPreLocal(true);
+                resetSingle();
                 drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         });

@@ -514,6 +514,45 @@ async function duplicarProveedorInsumo(id) {
     }
 }
 
+function piEsc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+/* Filtro "Vinculado": Todos / Vinculado / Sin vincular (el servidor recibe "1" | "0") */
+function bindFiltroVinculado(api, idx) {
+    const $thead = $(api.table().header()).closest('thead');
+    const $cell = $thead.find('tr.filters th').eq(idx);
+    if (!$cell.length) return;
+
+    const opciones = [
+        { valor: '', icono: 'fa-list-ul', clase: 'is-all', titulo: 'Todos' },
+        { valor: '1', icono: 'fa-check', clase: 'is-yes', titulo: 'Solo vinculados' },
+        { valor: '0', icono: 'fa-times', clase: 'is-no', titulo: 'Solo sin vincular' }
+    ];
+
+    const $grupo = $('<div class="ins-asoc-filter" role="group" aria-label="Filtrar por vinculado"></div>');
+    opciones.forEach(function (o) {
+        $('<button type="button" class="ins-asoc-btn"></button>')
+            .addClass(o.clase)
+            .toggleClass('active', o.valor === '')
+            .attr({ title: o.titulo, 'aria-label': o.titulo, 'data-valor': o.valor })
+            .html('<i class="fa ' + o.icono + '"></i>')
+            .appendTo($grupo);
+    });
+
+    $grupo.on('click', '.ins-asoc-btn', function (e) {
+        e.stopPropagation();
+        const valor = String($(this).attr('data-valor') || '');
+        $grupo.find('.ins-asoc-btn').removeClass('active');
+        $(this).addClass('active');
+        api.column(idx).search(valor, false, false).draw();
+    });
+
+    $cell.empty().append($grupo);
+}
+
 /* ================== DataTable principal ================== */
 async function listaInsumos(IdProveedor) {
     if (gridInsumos) {
@@ -549,6 +588,23 @@ async function initProveedoresInsumosGrid() {
                 { data: 'CostoUnitario' },
                 { data: 'Proveedor' },
                 { data: 'FechaActualizacion' },
+                {
+                    data: 'Vinculado',
+                    className: 'text-center',
+                    orderable: false,
+                    render: function (data, type, row) {
+                        const ok = data === true || data === 1 || data === 'true';
+                        if (type === 'sort' || type === 'type' || type === 'filter' || type === 'export')
+                            return ok ? 'Sí' : 'No';
+                        const nombre = (row.InsumoVinculado || '').trim();
+                        const titulo = ok
+                            ? (nombre ? `Vinculado: ${nombre}` : 'Vinculado')
+                            : 'Sin vincular';
+                        return ok
+                            ? `<i class="fa fa-check text-success" title="${piEsc(titulo)}"></i>`
+                            : `<i class="fa fa-times text-danger" title="${piEsc(titulo)}"></i>`;
+                    }
+                },
             ],
             dom: 'Bfrtip',
             buttons: [
@@ -647,8 +703,10 @@ async function initProveedoresInsumosGrid() {
 
                 await kyoBindColumnFilters(api, {
                     columns: columnConfig,
-                    skipIndexes: [0, 1]
+                    skipIndexes: [0, 1, 10]
                 });
+
+                bindFiltroVinculado(api, 10);
 
                 configurarOpcionesColumnas();
 

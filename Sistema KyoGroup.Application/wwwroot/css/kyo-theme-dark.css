@@ -1698,6 +1698,42 @@ html[data-theme="dark"] .pg-cc-saldo.cero {
     color: #ffffff !important;
     border: 1px solid rgba(62, 197, 255, 0.35);
 }
+/* Debe / Haber / Saldo de los movimientos: sin grises violáceos en oscuro */
+html[data-theme="dark"] .cc-amt--debe { color: #ff8a8a !important; }
+html[data-theme="dark"] .cc-amt--haber { color: #5ce6a0 !important; }
+html[data-theme="dark"] .cc-amt--saldo { color: #e8f2ff !important; }
+html[data-theme="dark"] .cc-amt--saldo.is-positivo { color: #ff8a8a !important; }
+html[data-theme="dark"] .cc-amt--saldo.is-negativo { color: #5ce6a0 !important; }
+html[data-theme="dark"] .cc-amt--muted { color: #8fb0d6 !important; }
+
+/* Sin violetas en modo oscuro (iconos/etiquetas "purple" de otras pantallas) */
+html[data-theme="dark"] .rp-perfil-block-icon.purple,
+html[data-theme="dark"] .rp-config-icon.purple {
+    background: #163056 !important;
+    color: #3ec5ff !important;
+}
+html[data-theme="dark"] .rp-data-card--purple,
+html[data-theme="dark"] .cg-data-card--purple { border-color: rgba(62, 197, 255, 0.3) !important; }
+html[data-theme="dark"] .ts-badge--violet {
+    background: #163056 !important;
+    color: #3ec5ff !important;
+    border-color: rgba(62, 197, 255, 0.35) !important;
+}
+html[data-theme="dark"] .ts-kpi--violet { border-top-color: #3ec5ff !important; }
+html[data-theme="dark"] .usr-donde-ir { color: #3ec5ff !important; }
+html[data-theme="dark"] .rp-modal-preview-sheet { background: linear-gradient(180deg, #2f7dff, #3ec5ff) !important; }
+
+/* saldo del proveedor: rojo = les debemos, verde = nos deben */
+html[data-theme="dark"] .pg-cc-saldo.positivo {
+    background: rgba(255, 90, 90, 0.16) !important;
+    color: #ff8a8a !important;
+    border: 1px solid rgba(255, 110, 110, 0.55);
+}
+html[data-theme="dark"] .pg-cc-saldo.negativo {
+    background: rgba(61, 206, 122, 0.16) !important;
+    color: #5ce6a0 !important;
+    border: 1px solid rgba(61, 206, 122, 0.55);
+}
 html[data-theme="dark"] .pg-cc-page .dt-dark thead th,
 html[data-theme="dark"] .pg-cc-page table.dataTable thead th {
     background: linear-gradient(180deg, #1d5bff 0%, #123a9a 100%) !important;
@@ -1718,6 +1754,15 @@ html[data-theme="dark"] #pccBuscar::placeholder {
     opacity: 1 !important;
 }
 
+html[data-theme="dark"] .pg-cc-btn-pago {
+    background: rgba(62, 197, 255, 0.12) !important;
+    border-color: rgba(62, 197, 255, 0.45) !important;
+    color: #3ec5ff !important;
+}
+html[data-theme="dark"] .pcc-pago-saldo,
+html[data-theme="dark"] .pcc-pago-hint {
+    color: #9fb3c8;
+}
 html[data-theme="dark"] .pg-cc-btn-masivo {
     background: linear-gradient(135deg, #3ec5ff, #2f7dff) !important;
     color: #fff !important;
@@ -1765,6 +1810,77 @@ html[data-theme="dark"] .pcc-masivo-otros {
 html[data-theme="dark"] .pcc-masivo-importe { color: #b6f5c2 !important; }
 html[data-theme="dark"] .pcc-masivo-pagar {
     background: linear-gradient(135deg, #1b8f4a, #2f7dff) !important;
+}
+
+/* ---- Cuenta corriente / modales: nada violeta, rosa ni gris malva en oscuro ----
+   Solo restos de las reglas del tema claro que se filtraban (focos rosa, sombras magenta,
+   textos gris-malva, accent-color magenta). */
+html[data-theme="dark"] .pg-cc-page {
+    --cc-panel-border: rgba(62, 197, 255, 0.35);
+    --cc-panel-shadow: none;
+    --cc-accent: #3ec5ff;
+    --cc-accent-soft: #163056;
+    --cc-head-bg: #12243f;
+}
+
+/* Anillo de foco azul (en claro es rosa y no tenía override de box-shadow en oscuro) */
+html[data-theme="dark"] :is(.form-control, .form-select, .rp-input, .rp-search-input, textarea, select,
+    input[type="text"], input[type="search"], input[type="number"], input[type="date"], input[type="email"], input[type="password"]):focus,
+html[data-theme="dark"] .modal :is(.form-control, .form-select):focus,
+html[data-theme="dark"] .rp-modal :is(.rp-input, .rp-search-input):focus,
+html[data-theme="dark"] .pg-pago-form-shell :is(.form-control, .form-select):focus,
+html[data-theme="dark"] .pg-cc-master-filters .form-control:focus,
+html[data-theme="dark"] .pg-cc-filters :is(.form-control, .form-select):focus,
+html[data-theme="dark"] .pcc-masivo-field :is(input, select):focus,
+html[data-theme="dark"] .filter-bar :is(.form-control, .form-select):focus,
+html[data-theme="dark"] .dt-dark thead tr.filters th :is(input, select):focus,
+html[data-theme="dark"] :is(.rp-filter-thead, .kyo-col-filter):focus {
+    border-color: #3ec5ff !important;
+    box-shadow: 0 0 0 3px rgba(62, 197, 255, 0.22) !important;
+    outline: none !important;
+}
+html[data-theme="dark"] .rp-col-config-check:focus-visible + .rp-col-config-box {
+    outline: 2px solid rgba(62, 197, 255, 0.55) !important;
+    outline-offset: 2px;
+}
+
+/* Header y botones */
+html[data-theme="dark"] .pg-cc-btn-masivo,
+html[data-theme="dark"] .pg-cc-btn-masivo:hover {
+    box-shadow: 0 6px 16px rgba(47, 125, 255, 0.35) !important;
+}
+html[data-theme="dark"] .pg-cc-detail-title-icon {
+    box-shadow: 0 4px 12px rgba(47, 125, 255, 0.35) !important;
+}
+html[data-theme="dark"] .pg-cc-search-wrap > i { color: #8eb0d4; }
+
+/* Grilla de movimientos: borde y línea del encabezado en azul */
+html[data-theme="dark"] .pg-cc-page .dt-dark-wrap {
+    border-color: rgba(62, 197, 255, 0.28) !important;
+    box-shadow: none !important;
+}
+html[data-theme="dark"] .pg-cc-page .dt-dark thead th,
+html[data-theme="dark"] .pg-cc-page table.dataTable thead th {
+    border-bottom: 2px solid rgba(62, 197, 255, 0.45) !important;
+}
+
+/* Modal "Registrar pago a proveedor" */
+html[data-theme="dark"] .pg-pago-modal-intro,
+html[data-theme="dark"] .pg-pago-hint { color: #b7cbe6; }
+html[data-theme="dark"] .pg-input-money-prefix { color: #8eb0d4; }
+html[data-theme="dark"] .pg-input-money-wrap .pg-input-money { color: #e8f2ff; }
+html[data-theme="dark"] .pg-req { color: #ff8a8a; }
+html[data-theme="dark"] .pg-form-section { color: #7ad7ff; }
+
+/* Panel "Pago masivo" */
+html[data-theme="dark"] .pcc-masivo-check input { accent-color: #3ec5ff; }
+html[data-theme="dark"] .pcc-masivo-panel { box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6) !important; }
+html[data-theme="dark"] .pcc-masivo-card,
+html[data-theme="dark"] .pcc-masivo-x { box-shadow: none !important; }
+html[data-theme="dark"] .pcc-masivo-pagar:disabled {
+    background: #1a2c4a !important;
+    color: #7f98b8 !important;
+    box-shadow: none !important;
 }
 
 /* ============================================================
@@ -3740,4 +3856,44 @@ html[data-theme="dark"] body .rp-card-select-input:checked + .rp-card-select-mar
     background: #2563eb !important;
     color: #fff !important;
     border-color: #60a5fa !important;
+}
+
+/* Modal de historial de conexiones (Usuarios): las tarjetas tenian fondo blanco fijo */
+html[data-theme="dark"] .usr-conn-item {
+    background: linear-gradient(145deg, #111a28 0%, #0d1726 100%);
+    border-color: var(--kyo-border);
+    color: var(--kyo-text);
+}
+
+html[data-theme="dark"] .usr-conn-item.is-in .usr-conn-icon {
+    background: rgba(74, 222, 128, 0.14);
+    color: #4ade80;
+}
+
+html[data-theme="dark"] .usr-conn-item.is-out .usr-conn-icon {
+    background: rgba(248, 113, 113, 0.14);
+    color: #f87171;
+}
+
+html[data-theme="dark"] .usr-conn-item.is-exp .usr-conn-icon {
+    background: rgba(251, 191, 36, 0.16);
+    color: #fbbf24;
+}
+
+html[data-theme="dark"] .usr-conn-kpi {
+    background: rgba(110, 186, 255, 0.05);
+    border-color: var(--kyo-border);
+}
+
+/* Modal "Nuevo insumo" (Proveedores > Gestion): el campo calculado y el badge del proveedor tenian fondo claro fijo */
+html[data-theme="dark"] .pg-insumo-modal #pgInsCostoUnitario {
+    background: #0a1728 !important;
+    border-color: rgba(90, 170, 255, 0.35) !important;
+    color: #7ad7ff !important;
+}
+
+html[data-theme="dark"] .pg-insumo-prov-badge {
+    background: linear-gradient(135deg, #123056, #152844);
+    border-color: rgba(110, 186, 255, 0.28);
+    color: #cfe6ff;
 }

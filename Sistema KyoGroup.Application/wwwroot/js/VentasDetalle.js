@@ -21,6 +21,24 @@
             document.getElementById('dFiscal').innerHTML = entries({ Cliente: d.Cliente, Mozo: d.Mozo, 'Razón social': d.RazonSocial, Documento: d.NumeroDocumento, 'Tipo comprobante': d.TipoComprobante, 'Nº comprobante': d.NroComp });
             const payments = d.Pagos || [];
             document.getElementById('dPayments').innerHTML = payments.length ? payments.map(x => `<tr><td>${C.esc(x.Medio)}</td><td>${C.esc(x.Moneda)}</td><td class="text-end">${C.money(x.Importe)}</td></tr>`).join('') : '<tr><td colspan="3"><div class="vx-state-inline">No hay detalle de pagos para esta venta.</div></td></tr>';
+            const del = document.getElementById('vxDetailDelete');
+            del.hidden = false;
+            del.addEventListener('click', async () => {
+                const ok = await window.confirmarModal(
+                    `¿Eliminar la venta ${d.IdVenta}? Se borran sus pagos y avisos. El archivo sigue cargado con el resto de sus ventas. Si volvés a cargar ese mismo Excel con «Reemplazar», la venta vuelve a aparecer.`,
+                    { title: 'Eliminar venta', okText: 'Sí, eliminar' });
+                if (!ok) return;
+                del.disabled = true;
+                try {
+                    await C.get('/Ventas/EliminarOperacion?' + C.query({ id }), { method: 'DELETE' });
+                    // La venta ya no existe: se vuelve a la lista con un aviso.
+                    sessionStorage.setItem('kyo.ventas.aviso', 'La venta se eliminó.');
+                    window.location.href = '/Ventas/Operaciones';
+                } catch (err) {
+                    del.disabled = false;
+                    window.KyoToast?.show('error', err.message || 'No se pudo eliminar la venta.');
+                }
+            });
         } catch (e) { C.state(state, 'error', e.message || 'No se pudo cargar la operación.'); }
     });
 })();

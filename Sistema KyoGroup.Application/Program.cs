@@ -19,6 +19,8 @@ var builder = WebApplication.CreateBuilder(args);
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<SistemaKyoGroup.Application.RecetasImport.RecetasImportService>();
+builder.Services.AddScoped<SistemaKyoGroup.Application.ListaPrecios.ListaPreciosImportService>();
 // Solo Gzip: Brotli venía con Content-Encoding: br inválido → ERR_CONTENT_DECODING_FAILED en Chrome
 builder.Services.AddResponseCompression(options =>
 {
@@ -154,6 +156,11 @@ builder.Services.AddScoped<IRankingVentasService, RankingVentasService>();
 builder.Services.AddScoped<IVentasRepository, VentasRepository>();
 builder.Services.AddScoped<IVentasExcelPreviewParser, SistemaKyoGroup.Application.Helpers.VentasExcelPreviewParser>();
 builder.Services.AddScoped<IVentasService, VentasService>();
+// Carga de varios Excel de ventas en segundo plano (sigue aunque la persona cambie de pantalla).
+builder.Services.AddSingleton<SistemaKyoGroup.Application.Services.VentasImportacionCola>();
+builder.Services.AddSingleton<SistemaKyoGroup.Application.Services.IVentasImportacionCola>(sp =>
+    sp.GetRequiredService<SistemaKyoGroup.Application.Services.VentasImportacionCola>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SistemaKyoGroup.Application.Services.VentasImportacionCola>());
 builder.Services.AddScoped<ICuentasRepository, CuentasRepository>();
 builder.Services.AddScoped<ICuentasService, CuentasService>();
 

@@ -6,6 +6,7 @@
 @section Estilos {
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
     <link rel="stylesheet" href="~/css/ProveedoresGestion.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site-row-detail.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/ProveedoresCuentaCorriente.css" asp-append-version="true" />
 }
 
@@ -18,10 +19,16 @@
                 <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
                 <small class="text-muted-cc">Saldos y movimientos por proveedor</small>
             </div>
-            <button type="button" class="pg-cc-btn-masivo" id="pccBtnPagoMasivo">
-                <i class="fa fa-money" aria-hidden="true"></i>
-                <span>Pago masivo</span>
-            </button>
+            <div class="pg-cc-hero-actions">
+                <button type="button" class="pg-cc-btn-pago" id="pccBtnPagoProveedor">
+                    <i class="fa fa-plus" aria-hidden="true"></i>
+                    <span>Registrar pago</span>
+                </button>
+                <button type="button" class="pg-cc-btn-masivo" id="pccBtnPagoMasivo">
+                    <i class="fa fa-money" aria-hidden="true"></i>
+                    <span>Pago masivo</span>
+                </button>
+            </div>
         </div>
         <div class="pg-cc-kpis" id="pccKpiRow">
             <div class="cc-stat">
@@ -201,9 +208,121 @@
     </section>
 </div>
 
+<!-- Modal: registrar pago a un proveedor (a cuenta o imputado a una compra) -->
+<div class="modal fade" id="pccModalPago" tabindex="-1" aria-labelledby="pccModalPagoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content pg-pago-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="pccModalPagoLabel">Registrar pago a proveedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="pg-pago-modal-intro mb-3">
+                    <i class="fa fa-info-circle me-1"></i>
+                    Podés pagar a cuenta del proveedor o imputar el pago a una compra puntual. En ambos casos se descuenta de la cuenta corriente y se registra el egreso en caja.
+                </p>
+                <div class="pg-pago-form-shell">
+                    <form id="pccFormPago" class="row g-3" autocomplete="off">
+                        <div class="col-md-6">
+                            <label for="pccPagoProveedor" class="form-label">Proveedor <span class="pg-req">*</span></label>
+                            <select id="pccPagoProveedor" class="form-select"></select>
+                            <small class="pcc-pago-saldo" id="pccPagoSaldo"></small>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="pccPagoCompra" class="form-label">Imputar a</label>
+                            <select id="pccPagoCompra" class="form-select">
+                                <option value="">Sin compra (a cuenta del proveedor)</option>
+                            </select>
+                            <small class="pcc-pago-hint">Opcional. Solo aparecen compras con deuda pendiente.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoFecha" class="form-label">Fecha del pago <span class="pg-req">*</span></label>
+                            <input type="date" class="form-control" id="pccPagoFecha" />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoImporte" class="form-label">Importe <span class="pg-req">*</span></label>
+                            <div class="pg-input-money-wrap">
+                                <span class="pg-input-money-prefix">$</span>
+                                <input type="text" class="form-control pg-input-money" id="pccPagoImporte" placeholder="0,00" inputmode="decimal" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoCuenta" class="form-label">Cuenta de origen <span class="pg-req">*</span></label>
+                            <select id="pccPagoCuenta" class="form-select">
+                                <option value="">Elegí la cuenta…</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label for="pccPagoConcepto" class="form-label">Concepto</label>
+                            <input type="text" class="form-control" id="pccPagoConcepto" maxlength="200" placeholder="Ej: Transferencia, cheque, efectivo…" list="pccPagoConceptosList" />
+                            <datalist id="pccPagoConceptosList">
+                                <option value="Transferencia bancaria"></option>
+                                <option value="Cheque"></option>
+                                <option value="Efectivo"></option>
+                                <option value="Débito automático"></option>
+                            </datalist>
+                            <small class="pcc-pago-hint">Obligatorio si el pago es a cuenta. Si imputás a una compra, se arma solo.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoNota" class="form-label">Nota interna</label>
+                            <input type="text" class="form-control" id="pccPagoNota" maxlength="200" placeholder="Opcional" />
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa fa-times me-1"></i> Cancelar
+                </button>
+                <button type="button" class="btn btn-new" id="pccBtnGuardarPago">
+                    <i class="fa fa-check me-1"></i> Registrar pago
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Visor de compra: se abre desde el concepto "Compra #N" de los movimientos -->
+<div class="pcc-compra" id="pccCompra" hidden>
+    <div class="pcc-compra-scrim" data-pcc-compra-cerrar></div>
+    <section class="pcc-compra-panel" role="dialog" aria-modal="true" aria-labelledby="pccCompraTitulo">
+        <header class="pcc-compra-head">
+            <div class="pcc-compra-head-main">
+                <span class="pcc-compra-ico" aria-hidden="true"><i class="fa fa-shopping-cart"></i></span>
+                <div>
+                    <h2 id="pccCompraTitulo">Compra</h2>
+                    <p id="pccCompraSub">Cuenta corriente</p>
+                </div>
+            </div>
+            <div class="pcc-compra-head-tools">
+                <button type="button" class="pcc-compra-nav" id="pccCompraPrev" title="Compra anterior (←)" aria-label="Compra anterior">
+                    <i class="fa fa-chevron-left"></i>
+                </button>
+                <span class="pcc-compra-pos" id="pccCompraPos" aria-live="polite"></span>
+                <button type="button" class="pcc-compra-nav" id="pccCompraNext" title="Compra siguiente (→)" aria-label="Compra siguiente">
+                    <i class="fa fa-chevron-right"></i>
+                </button>
+                <button type="button" class="pcc-compra-x" data-pcc-compra-cerrar title="Cerrar (Esc)" aria-label="Cerrar">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+        </header>
+        <div class="pcc-compra-body" id="pccCompraBody"></div>
+        <footer class="pcc-compra-foot">
+            <button type="button" class="pcc-compra-btn" data-pcc-compra-cerrar>Cerrar</button>
+            <button type="button" class="pcc-compra-btn pcc-compra-btn--primary" id="pccCompraAbrir">
+                <i class="fa fa-external-link"></i>
+                <span>Abrir compra completa</span>
+            </button>
+        </footer>
+    </section>
+</div>
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/site-row-detail.js" asp-append-version="true"></script>
+    <script src="~/js/ComprasDetalle.js" asp-append-version="true"></script>
     <script src="~/js/ProveedoresCuentaCorriente.js" asp-append-version="true"></script>
 }

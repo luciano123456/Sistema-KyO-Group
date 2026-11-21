@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SistemaKyoGroup.Application.Extensions;
 using SistemaKyoGroup.Application.Helpers;
 using SistemaKyoGroup.Application.Models;
+using SistemaKyoGroup.Application.ListaPrecios;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.BLL.Common;
 using SistemaKyoGroup.BLL.Service;
@@ -24,13 +25,185 @@ namespace SistemaKyoGroup.Application.Controllers
     {
         private readonly IProveedoresInsumoservice _ProveedoresInsumosService;
         private readonly SistemaKyoGroupContext _db;
+        private readonly ListaPreciosImportService _listaPrecios;
 
         public ProveedoresInsumosController(
             IProveedoresInsumoservice ProveedoresInsumosService,
-            SistemaKyoGroupContext db)
+            SistemaKyoGroupContext db,
+            ListaPreciosImportService listaPrecios)
         {
             _ProveedoresInsumosService = ProveedoresInsumosService;
             _db = db;
+            _listaPrecios = listaPrecios;
+        }
+
+        // =====================================================================
+        //  IMPORTADOR INTELIGENTE DE LISTAS DE PRECIOS (xlsx / xls / csv / pdf)
+        // =====================================================================
+
+        /// <summary>
+        /// Lee un archivo de lista de precios, detecta las tablas/columnas y sugiere el proveedor.
+        /// No guarda nada: el front arma la vista previa y elige proveedor por archivo.
+        /// </summary>
+        [HttpPost]
+        [RequestSizeLimit(150_000_000)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 150_000_000)]
+        public async Task<IActionResult> AnalizarArchivo(IFormFile archivo)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return BadRequest(new { valor = false, mensaje = "El archivo está vacío." });
+            if (ListaPreciosReader.TipoPorNombre(archivo.FileName) == "")
+                return BadRequest(new { valor = false, mensaje = "Formato no soportado. Usá .xlsx, .xls, .csv o .pdf." });
+
+            try
+            {
+                var provs = await _db.Proveedores.AsNoTracking()
+                    .Select(p => new ProveedorRef(p.Id, p.Nombre, p.Apodo, p.Fantasia))
+                    .ToListAsync();
+
+                var res = await Task.Run(() =>
+                {
+                    using var s = archivo.OpenReadStream();
+                    return ListaPreciosAnalizador.Analizar(s, archivo.FileName, archivo.Length, provs);
+                });
+                return Ok(res);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(422, new { valor = false, mensaje = "No se pudo leer el archivo: " + (ex.InnerException?.Message ?? ex.Message) });
+            }
+        }
+
+        /// <summary>Compara las filas a importar contra la lista actual del proveedor (nuevo / modificado / sin cambios).</summary>
+        [HttpPost]
+        public async Task<IActionResult> PrevisualizarImportacion([FromBody] ImportacionMasivaRequest model)
+        {
+            if (model == null || model.IdProveedor <= 0 || model.Items == null)
+                return BadRequest(new { valor = false, mensaje = "Datos incompletos." });
+            try
+            {
+                return Ok(await _listaPrecios.Previsualizar(model.IdProveedor, model.Items));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { valor = false, mensaje = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        /// <summary>Importación masiva (alta + actualización) de una lista a un proveedor, con historial de precios.</summary>
+        [HttpPost]
+        public async Task<IActionResult> ImportarMasivo([FromBody] ImportacionMasivaRequest model)
+        {
+            if (model == null || model.IdProveedor <= 0 || model.Items == null || model.Items.Count == 0)
+                return BadRequest(new { valor = false, mensaje = "Datos incompletos." });
+
+            var userId = User.GetUserId() ?? 0;
+            var r = await _listaPrecios.Importar(model.IdProveedor, model.Items, userId);
+            return Ok(r);
+        }
+
+        /// <summary>Alta rápida de proveedor (solo nombre) para poder asignarlo a una lista en el momento.</summary>
+        [HttpPost]
+        public async Task<IActionResult> CrearProveedorRapido([FromBody] VMCrearProveedorRapido model)
+        {
+            var nombre = (model?.Nombre ?? "").Trim();
+            if (nombre.Length < 2)
+                return BadRequest(new { valor = false, mensaje = "Ingresá el nombre del proveedor." });
+            if (nombre.Length > 200) nombre = nombre[..200];
+
+            var existente = await _db.Proveedores.AsNoTracking()
+                .Where(p => p.Nombre.ToLower() == nombre.ToLower())
+                .Select(p => new { p.Id, p.Nombre }).FirstOrDefaultAsync();
+            if (existente != null)
+                return Ok(new { valor = true, existente = true, id = existente.Id, nombre = existente.Nombre,
+                                mensaje = "Ya existía un proveedor con ese nombre; se usará ese." });
+
+            try
+            {
+                var userId = User.GetUserId();
+                var prov = new Proveedor
+                {
+                    Nombre = nombre,
+                    IdUsuarioRegistra = userId,
+                    FechaRegistra = DateTime.Now
+                };
+                _db.Proveedores.Add(prov);
+                await _db.SaveChangesAsync();
+
+                if (userId is > 0)
+                {
+                    var nom = await EntidadHistorialHelper.NombreUsuarioAsync(_db, userId);
+                    EntidadHistorialHelper.Agregar(_db, EntidadHistorialHelper.Proveedor, prov.Id,
+                        EntidadHistorialHelper.AccionCreacion, $"Alta de proveedor \"{prov.Nombre}\"",
+                        "Alta rápida desde el importador de listas de precios.", userId.Value, nom);
+                    await _db.SaveChangesAsync();
+                }
+                return Ok(new { valor = true, existente = false, id = prov.Id, nombre = prov.Nombre });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { valor = false, mensaje = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        /// <summary>Ítems de lista sin vincular, con los insumos del catálogo más parecidos.</summary>
+        [HttpGet]
+        public async Task<IActionResult> SugerenciasVinculo([FromQuery] int idProveedor = -1, [FromQuery] int minScore = 45, [FromQuery] int take = 1500)
+        {
+            try
+            {
+                return Ok(await _listaPrecios.SugerirVinculos(idProveedor, minScore, take));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { valor = false, mensaje = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        /// <summary>Vincula ítems de lista con insumos del catálogo en lote (aceptar sugerencias).</summary>
+        [HttpPost]
+        public async Task<IActionResult> VincularLote([FromBody] VincularLoteRequest model)
+        {
+            if (model?.Items == null || model.Items.Count == 0)
+                return BadRequest(new { valor = false, mensaje = "No hay vínculos para guardar." });
+            try
+            {
+                var (vinculados, yaExistian, invalidos) = await _listaPrecios.VincularLote(model.Items);
+                return Ok(new { valor = true, vinculados, yaExistian, invalidos });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { valor = false, mensaje = ex.InnerException?.Message ?? ex.Message });
+            }
+        }
+
+        /// <summary>Búsqueda manual en el catálogo de insumos (para elegir otro insumo al vincular).</summary>
+        [HttpGet]
+        public async Task<IActionResult> BuscarInsumos([FromQuery] string? q, [FromQuery] int take = 25)
+        {
+            var term = (q ?? "").Trim();
+            if (term.Length < 2) return Ok(Array.Empty<object>());
+            take = Math.Clamp(take, 5, 60);
+
+            var tl = term.ToLower();
+            var items = await _db.Insumos.AsNoTracking()
+                .Where(i => i.Activo && (i.Descripcion.ToLower().Contains(tl) || i.Sku.ToLower().Contains(tl)))
+                .OrderBy(i => i.Descripcion)
+                .Take(take)
+                .Select(i => new { id = i.Id, sku = i.Sku, descripcion = i.Descripcion })
+                .ToListAsync();
+            return Ok(items);
+        }
+
+        /// <summary>Cantidad de ítems de lista sin vincular (para el KPI de la pantalla).</summary>
+        [HttpGet]
+        public async Task<IActionResult> ResumenVinculos([FromQuery] int idProveedor = -1)
+        {
+            var q = _db.ProveedoresInsumosListas.AsNoTracking().AsQueryable();
+            if (idProveedor > 0) q = q.Where(l => l.IdProveedor == idProveedor);
+            var total = await q.CountAsync();
+            var sin = await q.CountAsync(l => !l.InsumosProveedores.Any());
+            return Ok(new { total, sinVincular = sin, vinculados = total - sin });
         }
 
         [AllowAnonymous]
@@ -243,7 +416,13 @@ namespace SistemaKyoGroup.Application.Controllers
                     UsuarioModifica = c.IdUsuarioModificaNavigation != null ? c.IdUsuarioModificaNavigation.Usuario : null,
                     Cantidad = c.Cantidad ?? 1,
                     Costo = c.Costo ?? 1,
-                    PorcDesc = c.PorcDesc ?? 0
+                    PorcDesc = c.PorcDesc ?? 0,
+                    IdInsumo = c.InsumosProveedores.Select(p => p.IdInsumo).FirstOrDefault(),
+                    Vinculado = c.InsumosProveedores.Any(),
+                    InsumoVinculado = string.Join(", ", c.InsumosProveedores
+                        .Select(p => p.IdInsumoNavigation?.Descripcion)
+                        .Where(n => !string.IsNullOrWhiteSpace(n))
+                        .Distinct())
                 }).ToList();
 
                 return Ok(new
@@ -609,8 +788,29 @@ namespace SistemaKyoGroup.Application.Controllers
             if (payload == null || payload.ids == null || payload.ids.Count == 0)
                 return BadRequest(new { valor = false, mensaje = "Sin IDs" });
 
-            var ok = await _ProveedoresInsumosService.EliminarMasivo(payload.ids);
-            return Ok(new { valor = ok });
+            var r = await _ProveedoresInsumosService.EliminarMasivoDetallado(payload.ids, payload.cascade);
+
+            // Se devuelven solo los primeros fallos con detalle (con miles de ítems el aviso sería ilegible).
+            const int maxDetalle = 12;
+            var fallidos = r.Fallidos.Take(maxDetalle)
+                .Select(f => new { id = f.Id, etiqueta = f.Etiqueta, motivo = f.Motivo })
+                .ToList();
+
+            string? mensaje = null;
+            if (r.Eliminados == 0 && r.Fallidos.Count > 0 && r.BloqueadosPorCompras.Count == 0)
+                mensaje = r.Fallidos[0].Motivo;
+
+            return Ok(new
+            {
+                valor = r.Eliminados > 0 || r.Fallidos.Count == 0 || r.BloqueadosPorCompras.Count > 0,
+                eliminados = r.Eliminados,
+                totalFallidos = r.Fallidos.Count,
+                // Los que solo quedaron por tener compras: el front ofrece eliminarlos en cascada.
+                bloqueadosIds = r.BloqueadosPorCompras,
+                lineasCompra = r.LineasCompraBloqueantes,
+                fallidos,
+                mensaje
+            });
         }
 
         public IActionResult Privacy()

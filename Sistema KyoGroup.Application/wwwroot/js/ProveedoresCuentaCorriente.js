@@ -44,6 +44,32 @@ function pccSaldoClass(saldo) {
     return 'cero';
 }
 
+// Los que tienen saldo van primero: primero a los que les debemos (mayor deuda arriba),
+// después los que nos deben a nosotros, y al final los que están en cero (por nombre).
+function pccOrdenarPorSaldo(lista) {
+    const grupo = (p) => {
+        const s = Number(p.Saldo ?? 0);
+        return s > 0 ? 0 : (s < 0 ? 1 : 2);
+    };
+    return [...lista].sort((a, b) => {
+        const ga = grupo(a), gb = grupo(b);
+        if (ga !== gb) return ga - gb;
+        if (ga !== 2) {
+            const d = Math.abs(Number(b.Saldo ?? 0)) - Math.abs(Number(a.Saldo ?? 0));
+            if (d !== 0) return d;
+        }
+        return String(a.Nombre || '').localeCompare(String(b.Nombre || ''), 'es', { sensitivity: 'base' });
+    });
+}
+
+// leyenda del saldo: positivo = se les debe, negativo = nos deben
+function pccSaldoTitulo(saldo) {
+    const n = Number(saldo ?? 0);
+    if (n > 0) return 'Les debemos';
+    if (n < 0) return 'Nos deben';
+    return 'Sin saldo';
+}
+
 /* ===================== Init ===================== */
 $(document).ready(function () {
     pccCargarProveedores();
@@ -57,6 +83,8 @@ $(document).ready(function () {
     document.getElementById('pccSoloConSaldo')?.addEventListener('change', pccCargarProveedores);
     document.getElementById('pccBtnPagoMasivo')?.addEventListener('click', pccAbrirMasivo);
     pccInitMasivo();
+    pccInitCompra();
+    pccInitPagoProveedor();
 });
 
 /* ===================== Master: proveedores ===================== */
@@ -72,7 +100,7 @@ async function pccCargarProveedores() {
 
     try {
         const data = await pccFetchJson(`/ProveedoresCuentaCorriente/Proveedores?${params}`);
-        pccListaCache = data || [];
+        pccListaCache = pccOrdenarPorSaldo(data || []);
         pccRenderListaProveedores(pccListaCache);
 
         if (pccProveedorSeleccionado) {
@@ -103,7 +131,7 @@ function pccRenderListaProveedores(lista) {
                     <div class="pg-cc-nombre">${pccHtml(p.Nombre)}</div>
                     ${cuit}
                 </div>
-                <div class="pg-cc-saldo ${pccSaldoClass(p.Saldo)}">${pccFmtMoney(p.Saldo)}</div>
+                <div class="pg-cc-saldo ${pccSaldoClass(p.Saldo)}" title="${pccSaldoTitulo(p.Saldo)}">${pccFmtMoney(p.Saldo)}</div>
             </div>`;
     }).join('');
 
@@ -169,6 +197,7 @@ async function pccCargarMovimientos() {
             pccFetchJson(`/ProveedoresCuentaCorriente/Resumen?${params}`)
         ]);
 
+        pccCompraOlvidar(); // los pagos pudieron cambiar el estado de las compras
         pccActualizarKpis(resumen);
         pccConfigGridMovimientos(movs || []);
     } catch (err) {
@@ -221,13 +250,51 @@ function pccRenderSaldo(d, t) {
     return `<span class="cc-amt cc-amt--saldo ${cls}">${pccFmtMoney(n)}</span>`;
 }
 
+// Id de la compra a la que apunta un movimiento: en la CC, IdMov es el Id de la compra (no el Id del movimiento)
+function pccIdCompraDeMov(m) {
+    if (!m || String(m.TipoMov || '').toUpperCase() !== 'COMPRA') return 0;
+    const n = Number(m.IdMov);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// En los movimientos de compra el concepto se vuelve un enlace + ojito que abre la compra sin salir de la pantalla
+// Id del pago al que apunta un movimiento PAGO (IdMov = ProveedoresPago.Id). Sirve tanto para pagos sueltos como imputados a compras.
+function pccIdPagoDeMov(m) {
+    if (!m || String(m.TipoMov || '').toUpperCase() !== 'PAGO') return 0;
+    const n = Number(m.IdMov);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function pccRenderConcepto(d, t, row) {
+    if (t !== 'display') return d;
+    const txt = pccHtml(d);
+
+    // pagos: tachito para eliminarlos (pago a cuenta o imputado a compras, da igual)
+    const idPago = pccIdPagoDeMov(row);
+    if (idPago) {
+        const tip = `Eliminar el pago #${idPago}`;
+        return `<span class="pcc-concepto">`
+            + `<button type="button" class="btn btn-sm rp-act rp-act-del pcc-del-pago pcc-ver-compra--ico" data-pago="${idPago}" data-importe="${Number(row.Haber || 0)}" data-concepto="${pccAttr(d)}" title="${tip}" aria-label="${tip}"><i class="fa fa-trash-o"></i></button>`
+            + `<span class="pcc-concepto-txt">${txt}</span>`
+            + `</span>`;
+    }
+
+    const idCompra = pccIdCompraDeMov(row);
+    if (!idCompra) return txt;
+    const tip = `Ver la compra #${idCompra}`;
+    return `<span class="pcc-concepto">`
+        + `<button type="button" class="btn btn-sm rp-act rp-act-view pcc-ver-compra pcc-ver-compra--ico" data-compra="${idCompra}" title="${tip}" aria-label="${tip}"><i class="fa fa-eye"></i></button>`
+        + `<button type="button" class="pcc-ver-compra pcc-concepto-link" data-compra="${idCompra}" title="${tip}">${txt}</button>`
+        + `</span>`;
+}
+
 function pccConfigGridMovimientos(data) {
     const rows = pccConSaldoAcumulado(data);
     const cols = [
         columnaGridId(),
         { data: 'Fecha', render: (d, t) => t === 'display' ? pccFmtDate(d) : d },
         { data: 'TipoMov' },
-        { data: 'Concepto' },
+        { data: 'Concepto', render: pccRenderConcepto },
         { data: 'Debe', className: 'text-end', render: pccRenderDebe },
         { data: 'Haber', className: 'text-end', render: pccRenderHaber },
         { data: 'Saldo', className: 'text-end', render: pccRenderSaldo }
@@ -266,6 +333,160 @@ function pccConfigGridMovimientos(data) {
             return pccConfigGridMovimientos(data);
         }
         pccGridMovimientos.clear().rows.add(rows).draw();
+    }
+}
+
+/* ===================== Ver compra (visor sin salir de la pantalla) ===================== */
+// Reutiliza el renderer de ComprasDetalle.js (CompraDetalle.render) y el endpoint /Compras/EditarInfo.
+// El estado de pago / local / unidad salen de /Compras/Lista filtrado por el proveedor elegido.
+let pccCompraAbierta = false;
+let pccCompraId = 0;
+let pccCompraSeq = 0;
+let pccCompraDatosCache = new Map();   // idCompra -> Promise<datos>
+let pccCompraFilasCache = new Map();   // idProveedor -> Promise<Map<idCompra, fila>>
+
+function pccCompraOlvidar() {
+    pccCompraDatosCache = new Map();
+    pccCompraFilasCache = new Map();
+}
+
+async function pccFetchCompra(url) {
+    const res = await fetch(url, { headers: pccAuthHeaders() });
+    if (res.status === 404) throw new Error('No se encontró la compra o no tenés acceso a ella.');
+    if (res.status === 401 || res.status === 403) throw new Error('No tenés permiso para ver esta compra.');
+    if (!res.ok) throw new Error('No se pudo cargar la compra (' + res.status + ').');
+    return res.json();
+}
+
+function pccCompraDatos(id) {
+    if (!pccCompraDatosCache.has(id)) {
+        const p = pccFetchCompra('/Compras/EditarInfo?id=' + encodeURIComponent(id));
+        p.catch(() => pccCompraDatosCache.delete(id));
+        pccCompraDatosCache.set(id, p);
+    }
+    return pccCompraDatosCache.get(id);
+}
+
+// datos de lista de las compras del proveedor (local, unidad, pagado, pendiente, estado): una sola llamada por proveedor
+function pccCompraFilas(idProveedor) {
+    if (!pccCompraFilasCache.has(idProveedor)) {
+        const p = pccFetchCompra('/Compras/Lista?IdProveedor=' + encodeURIComponent(idProveedor))
+            .then(lista => new Map((Array.isArray(lista) ? lista : []).map(c => [Number(c.Id), c])));
+        p.catch(() => pccCompraFilasCache.delete(idProveedor));
+        pccCompraFilasCache.set(idProveedor, p);
+    }
+    return pccCompraFilasCache.get(idProveedor);
+}
+
+// ids de las compras visibles en el grid, en el orden y filtro actuales (para navegar con ‹ ›)
+function pccComprasVisibles() {
+    if (!pccGridMovimientos) return [];
+    const ids = [];
+    pccGridMovimientos.rows({ search: 'applied', order: 'current' }).data().each(m => {
+        const id = pccIdCompraDeMov(m);
+        if (id && !ids.includes(id)) ids.push(id);
+    });
+    return ids;
+}
+
+function pccCompraActualizarNav() {
+    const ids = pccComprasVisibles();
+    const i = ids.indexOf(pccCompraId);
+    const prev = document.getElementById('pccCompraPrev');
+    const next = document.getElementById('pccCompraNext');
+    const pos = document.getElementById('pccCompraPos');
+    if (prev) prev.disabled = i <= 0;
+    if (next) next.disabled = i < 0 || i >= ids.length - 1;
+    if (pos) pos.textContent = i >= 0 && ids.length > 1 ? `${i + 1} de ${ids.length}` : '';
+}
+
+function pccCompraNavegar(dir) {
+    const ids = pccComprasVisibles();
+    const i = ids.indexOf(pccCompraId);
+    const destino = ids[i + dir];
+    if (i >= 0 && destino) pccAbrirCompra(destino);
+}
+
+function pccInitCompra() {
+    const root = document.getElementById('pccCompra');
+    if (!root) return;
+    if (root.parentElement !== document.body) document.body.appendChild(root);
+
+    // ojito / concepto de las filas de compra (botones: el selector de filas del grid ya los ignora)
+    $(document).on('click', '#grd_PccMovimientos .pcc-ver-compra', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = Number(this.dataset.compra);
+        if (id) pccAbrirCompra(id);
+    });
+
+    root.querySelectorAll('[data-pcc-compra-cerrar]').forEach(el => el.addEventListener('click', pccCerrarCompra));
+    document.getElementById('pccCompraPrev')?.addEventListener('click', () => pccCompraNavegar(-1));
+    document.getElementById('pccCompraNext')?.addEventListener('click', () => pccCompraNavegar(1));
+    document.getElementById('pccCompraAbrir')?.addEventListener('click', () => {
+        if (pccCompraId) window.location.href = '/Compras/NuevoModif/' + pccCompraId;
+    });
+
+    // botones del panel armados por KyoRowDetail (ej. "Ver orden #N") y reintentar
+    document.getElementById('pccCompraBody')?.addEventListener('click', (e) => {
+        const href = e.target.closest('[data-rd-href]');
+        if (href) { window.location.href = href.getAttribute('data-rd-href'); return; }
+        if (e.target.closest('[data-pcc-compra-retry]') && pccCompraId) pccAbrirCompra(pccCompraId);
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (!pccCompraAbierta) return;
+        if (e.key === 'Escape') { pccCerrarCompra(); return; }
+        if (e.target.closest?.('input, textarea, select')) return;
+        if (e.key === 'ArrowLeft') pccCompraNavegar(-1);
+        if (e.key === 'ArrowRight') pccCompraNavegar(1);
+    });
+}
+
+function pccCerrarCompra() {
+    const root = document.getElementById('pccCompra');
+    if (root) root.hidden = true;
+    document.body.classList.remove('pcc-compra-open');
+    pccCompraAbierta = false;
+    pccCompraSeq++; // descarta respuestas en vuelo
+}
+
+async function pccAbrirCompra(id) {
+    const root = document.getElementById('pccCompra');
+    const body = document.getElementById('pccCompraBody');
+    if (!root || !body) return;
+
+    const seq = ++pccCompraSeq;
+    pccCompraId = id;
+    pccCompraAbierta = true;
+    root.hidden = false;
+    document.body.classList.add('pcc-compra-open');
+
+    const nombreProv = pccListaCache.find(p => p.Id === pccProveedorSeleccionado)?.Nombre
+        || document.getElementById('pccDetalleTitulo')?.textContent || '';
+    const titulo = document.getElementById('pccCompraTitulo');
+    const sub = document.getElementById('pccCompraSub');
+    if (titulo) titulo.textContent = 'Compra #' + id;
+    if (sub) sub.textContent = nombreProv ? `Cuenta corriente · ${nombreProv}` : 'Cuenta corriente';
+    pccCompraActualizarNav();
+
+    body.scrollTop = 0;
+    body.innerHTML = '<div class="rd-loading"><span class="rd-spin"></span> Cargando compra…</div>';
+
+    try {
+        const [datos, filas] = await Promise.all([
+            pccCompraDatos(id),
+            pccCompraFilas(pccProveedorSeleccionado).catch(() => new Map())
+        ]);
+        if (seq !== pccCompraSeq) return;
+        const fila = filas.get(id) || { Proveedor: nombreProv, Fecha: datos?.Fecha };
+        body.innerHTML = '<div class="pcc-compra-rd">' + window.CompraDetalle.render(datos, fila, { sinEditar: true }) + '</div>';
+        body.scrollTop = 0;
+    } catch (err) {
+        if (seq !== pccCompraSeq) return;
+        console.error(err);
+        body.innerHTML = `<div class="rd-error"><i class="fa fa-exclamation-triangle"></i> ${pccHtml(err.message || 'No se pudo cargar la compra.')}
+            <button type="button" class="btn btn-sm rd-btn" data-pcc-compra-retry>Reintentar</button></div>`;
     }
 }
 
@@ -692,5 +913,218 @@ async function pccConfirmarMasivo() {
         errorModal(err.message || 'No se pudo registrar el pago.');
     } finally {
         if (btn) btn.disabled = pccMasivoElegidas.size === 0;
+    }
+}
+
+/* ===================== Registrar pago a un proveedor (a cuenta o imputado a una compra) ===================== */
+// Sin compra: POST RegistrarPago (pago suelto al proveedor, se aplica FIFO a sus compras).
+// Con compra: POST PagarMasivo con un solo ítem, así queda imputado a esa compra puntual.
+let pccPagoProveedores = [];   // todos los proveedores con su saldo (para el selector)
+let pccPagoDeuda = [];         // compras con deuda pendiente, agrupadas por proveedor
+
+function pccInitPagoProveedor() {
+    document.getElementById('pccBtnPagoProveedor')?.addEventListener('click', pccAbrirPagoProveedor);
+    document.getElementById('pccPagoProveedor')?.addEventListener('change', pccPagoOnProveedorChange);
+    document.getElementById('pccPagoCompra')?.addEventListener('change', pccPagoOnCompraChange);
+    document.getElementById('pccBtnGuardarPago')?.addEventListener('click', pccGuardarPagoProveedor);
+
+    // tachito de las filas PAGO del grid de movimientos
+    $(document).on('click', '#grd_PccMovimientos .pcc-del-pago', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = Number(this.dataset.pago);
+        if (id) pccEliminarPagoMovimiento(id, Number(this.dataset.importe || 0), this.dataset.concepto || '', this);
+    });
+}
+
+async function pccEliminarPagoMovimiento(idPago, importe, concepto, btn) {
+    const detalle = [concepto ? `"${concepto}"` : '', importe > 0 ? pccFmtMoney(importe) : ''].filter(Boolean).join(' · ');
+    const ok = await confirmarModal(
+        `¿Eliminar el pago #${idPago}${detalle ? ' (' + detalle + ')' : ''}? Se revierte el movimiento en la cuenta corriente y el egreso en caja. Si estaba imputado a compras, vuelven a quedar con deuda pendiente.`,
+        { title: 'Eliminar pago', okText: 'Sí, eliminar', cancelText: 'Cancelar' }
+    );
+    if (!ok) return;
+
+    if (btn) btn.disabled = true;
+    try {
+        const res = await pccFetchJson(`/ProveedoresCuentaCorriente/EliminarPago?id=${idPago}`, { method: 'DELETE' });
+        if (!res?.valor) {
+            errorModal(res?.mensaje || 'No se pudo eliminar el pago.');
+            return;
+        }
+        exitoModal(res.mensaje || 'Pago eliminado.');
+        await pccCargarProveedores();      // refresca saldos del master
+        await pccCargarMovimientos();      // y la grilla + KPIs del proveedor abierto
+    } catch (err) {
+        console.error(err);
+        errorModal(err.message || 'No se pudo eliminar el pago.');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function pccAbrirPagoProveedor() {
+    const modalEl = document.getElementById('pccModalPago');
+    if (!modalEl) return;
+
+    const selProv = document.getElementById('pccPagoProveedor');
+    const selCompra = document.getElementById('pccPagoCompra');
+    document.getElementById('pccPagoFecha').value = pccHoy();
+    document.getElementById('pccPagoImporte').value = '';
+    document.getElementById('pccPagoConcepto').value = '';
+    document.getElementById('pccPagoNota').value = '';
+    selProv.innerHTML = '<option value="">Cargando proveedores…</option>';
+    selProv.disabled = true;
+    selCompra.innerHTML = '<option value="">Sin compra (a cuenta del proveedor)</option>';
+    selCompra.disabled = true;
+    pccPagoActualizarSaldo(null);
+
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+    try {
+        const [provs, deuda] = await Promise.all([
+            pccFetchJson('/ProveedoresCuentaCorriente/Proveedores'),
+            pccFetchJson('/ProveedoresCuentaCorriente/DeudaCompras'),
+            pccCargarCuentasPago()
+        ]);
+        pccPagoProveedores = Array.isArray(provs) ? provs : [];
+        pccPagoDeuda = Array.isArray(deuda) ? deuda : [];
+
+        selProv.innerHTML = '<option value="">Elegí el proveedor…</option>' + pccPagoProveedores.map(p =>
+            `<option value="${p.Id}">${pccHtml(p.Nombre)}${p.Cuit ? ' · ' + pccHtml(p.Cuit) : ''}</option>`
+        ).join('');
+        selProv.disabled = false;
+        if (pccProveedorSeleccionado && pccPagoProveedores.some(p => p.Id === pccProveedorSeleccionado)) {
+            selProv.value = String(pccProveedorSeleccionado);
+        }
+        pccPagoOnProveedorChange();
+    } catch (err) {
+        console.error(err);
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+        errorModal(err.message || 'No se pudieron cargar los datos para registrar el pago.');
+    }
+}
+
+async function pccCargarCuentasPago() {
+    if (!pccMasivoCuentas.length) {
+        const data = await pccFetchJson('/Cuentas/Lista?soloActivas=true');
+        pccMasivoCuentas = Array.isArray(data) ? data : [];
+    }
+    const sel = document.getElementById('pccPagoCuenta');
+    if (!sel) return;
+    const actual = sel.value;
+    sel.innerHTML = '<option value="">Elegí la cuenta…</option>' + pccMasivoCuentas.map(c => {
+        const extra = c.Tipo ? ` · ${pccHtml(c.Tipo)}` : '';
+        return `<option value="${c.Id}">${pccHtml(c.Nombre)}${extra}</option>`;
+    }).join('');
+    if (actual) sel.value = actual;
+    else if (pccMasivoCuentas.length === 1) sel.value = String(pccMasivoCuentas[0].Id);
+}
+
+function pccPagoActualizarSaldo(saldo) {
+    const el = document.getElementById('pccPagoSaldo');
+    if (!el) return;
+    el.textContent = saldo == null
+        ? ''
+        : `Saldo actual: ${pccFmtMoney(saldo)} · ${pccSaldoTitulo(saldo)}`;
+}
+
+function pccPagoOnProveedorChange() {
+    const id = Number(document.getElementById('pccPagoProveedor')?.value || 0);
+    const prov = pccPagoProveedores.find(p => p.Id === id);
+    pccPagoActualizarSaldo(prov ? prov.Saldo : null);
+
+    const selCompra = document.getElementById('pccPagoCompra');
+    const compras = (pccPagoDeuda.find(p => p.Id === id)?.Compras || [])
+        .filter(c => Number(c.Pendiente || 0) > 0.009);
+    selCompra.innerHTML = '<option value="">Sin compra (a cuenta del proveedor)</option>' + compras.map(c =>
+        `<option value="${c.IdCompra}" data-pendiente="${Number(c.Pendiente || 0)}">Compra #${c.IdCompra} · ${pccFmtDate(c.Fecha)} · pendiente ${pccFmtMoney(c.Pendiente)}</option>`
+    ).join('');
+    selCompra.value = '';
+    selCompra.disabled = !id;
+    pccPagoOnCompraChange();
+}
+
+function pccPagoOnCompraChange() {
+    const selCompra = document.getElementById('pccPagoCompra');
+    const importe = document.getElementById('pccPagoImporte');
+    const concepto = document.getElementById('pccPagoConcepto');
+    const pendiente = Number(selCompra?.selectedOptions?.[0]?.dataset?.pendiente || 0);
+    if (pendiente > 0) {
+        // al imputar a una compra, por defecto se propone pagar lo pendiente completo
+        importe.value = pendiente.toFixed(2);
+        concepto.placeholder = 'Opcional: si lo dejás vacío se arma con el número de compra';
+    } else {
+        concepto.placeholder = 'Ej: Transferencia, cheque, efectivo…';
+    }
+}
+
+async function pccGuardarPagoProveedor() {
+    const idProv = Number(document.getElementById('pccPagoProveedor')?.value || 0);
+    const idCuenta = Number(document.getElementById('pccPagoCuenta')?.value || 0);
+    const idCompra = Number(document.getElementById('pccPagoCompra')?.value || 0);
+    const fecha = document.getElementById('pccPagoFecha')?.value || '';
+    const importe = Math.round(Number(parseNumeroLoose(document.getElementById('pccPagoImporte')?.value)) * 100) / 100;
+    const concepto = document.getElementById('pccPagoConcepto')?.value?.trim() || '';
+    const nota = document.getElementById('pccPagoNota')?.value?.trim() || '';
+
+    if (!idProv) { advertenciaModal('Elegí el proveedor.'); return; }
+    if (!idCuenta) { advertenciaModal('Elegí la cuenta de la que sale el dinero.'); return; }
+    if (!fecha) { advertenciaModal('Indicá la fecha del pago.'); return; }
+    if (!(importe > 0)) { advertenciaModal('El importe debe ser mayor a cero.'); return; }
+    if (!idCompra && !concepto) { advertenciaModal('Indicá un concepto para el pago a cuenta.'); return; }
+
+    if (idCompra) {
+        const pendiente = Number(document.getElementById('pccPagoCompra')?.selectedOptions?.[0]?.dataset?.pendiente || 0);
+        if (importe > pendiente + 0.009) {
+            advertenciaModal(`La compra #${idCompra} tiene ${pccFmtMoney(pendiente)} pendientes. Bajá el importe o pagalo a cuenta del proveedor.`);
+            return;
+        }
+    }
+
+    const btn = document.getElementById('pccBtnGuardarPago');
+    if (btn) btn.disabled = true;
+    try {
+        const res = idCompra
+            ? await pccFetchJson('/ProveedoresCuentaCorriente/PagarMasivo', {
+                method: 'POST',
+                body: JSON.stringify({
+                    Fecha: fecha,
+                    IdCuenta: idCuenta,
+                    Concepto: concepto,
+                    NotaInterna: nota,
+                    Items: [{ IdCompra: idCompra, Importe: importe }]
+                })
+            })
+            : await pccFetchJson('/ProveedoresCuentaCorriente/RegistrarPago', {
+                method: 'POST',
+                body: JSON.stringify({
+                    Id: 0,
+                    IdProveedor: idProv,
+                    Fecha: fecha,
+                    IdCuenta: idCuenta,
+                    Concepto: concepto,
+                    Importe: importe,
+                    NotaInterna: nota
+                })
+            });
+
+        if (!res?.valor) {
+            errorModal(res?.mensaje || 'No se pudo registrar el pago.');
+            return;
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('pccModalPago'))?.hide();
+        exitoModal(res.mensaje || 'Pago registrado.');
+
+        // refresca el master y deja seleccionado al proveedor que se le pagó
+        await pccCargarProveedores();
+        const prov = pccListaCache.find(p => p.Id === idProv) || pccPagoProveedores.find(p => p.Id === idProv);
+        pccSeleccionarProveedor(idProv, prov?.Nombre, prov?.Saldo, true);
+    } catch (err) {
+        console.error(err);
+        errorModal(err.message || 'No se pudo registrar el pago.');
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }

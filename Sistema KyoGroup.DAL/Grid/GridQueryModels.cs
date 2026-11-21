@@ -17,6 +17,12 @@ public class GridResult<T>
     public List<T> Items { get; set; } = new();
 }
 
+/// <summary>Resultado de grilla que además trae un resumen de todo el conjunto (sin filtros de columna).</summary>
+public class GridResultConResumen<T, TResumen> : GridResult<T>
+{
+    public TResumen Resumen { get; set; } = default!;
+}
+
 public static class GridQueryExtensions
 {
     /// <summary>Take menor o igual a 0 no aplica límite: es la opción "Todos".</summary>

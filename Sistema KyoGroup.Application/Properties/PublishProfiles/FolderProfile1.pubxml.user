@@ -3,816 +3,873 @@
 <Project>
   <PropertyGroup>
     <_PublishTargetUrl>D:\Publicaciones Webs\Sistema KyoGroup</_PublishTargetUrl>
-    <History>True|2026-11-17T16:23:37.3234447Z||;True|2026-09-03T23:42:38.6126124-03:00||;True|2026-09-03T23:18:21.0323804-03:00||;True|2026-09-03T23:02:14.9244065-03:00||;True|2026-09-03T16:39:44.7818569-03:00||;True|2026-09-03T16:39:26.8038607-03:00||;True|2026-09-03T12:23:11.3739394-03:00||;True|2026-09-03T11:59:36.5852163-03:00||;True|2026-09-03T11:45:15.5291933-03:00||;True|2026-09-03T10:41:05.8513271-03:00||;True|2025-11-05T02:21:25.1454383-03:00||;True|2025-11-04T23:44:29.2247568-03:00||;True|2025-11-03T22:07:52.1429643-03:00||;True|2025-11-03T22:04:12.3571635-03:00||;True|2025-11-02T00:51:20.5393445-03:00||;</History>
+    <History>True|2026-11-20T20:11:04.5227162Z||;True|2026-11-20T16:36:32.0940102-03:00||;True|2026-11-20T16:36:03.6885384-03:00||;True|2026-11-20T16:35:47.7599816-03:00||;True|2026-11-20T16:07:03.8325488-03:00||;True|2026-11-20T16:06:10.4459683-03:00||;True|2026-11-17T13:23:37.3234447-03:00||;True|2026-09-03T23:42:38.6126124-03:00||;True|2026-09-03T23:18:21.0323804-03:00||;True|2026-09-03T23:02:14.9244065-03:00||;True|2026-09-03T16:39:44.7818569-03:00||;True|2026-09-03T16:39:26.8038607-03:00||;True|2026-09-03T12:23:11.3739394-03:00||;True|2026-09-03T11:59:36.5852163-03:00||;True|2026-09-03T11:45:15.5291933-03:00||;True|2026-09-03T10:41:05.8513271-03:00||;True|2025-11-05T02:21:25.1454383-03:00||;True|2025-11-04T23:44:29.2247568-03:00||;True|2025-11-03T22:07:52.1429643-03:00||;True|2025-11-03T22:04:12.3571635-03:00||;True|2025-11-02T00:51:20.5393445-03:00||;</History>
     <LastFailureDetails />
   </PropertyGroup>
   <ItemGroup>
+    <File Include="Plantillas/Plantilla_Recetas_Subrecetas_KyO.xlsx">
+      <publishTime>01/01/0001 00:00:00</publishTime>
+    </File>
+    <File Include="Plantillas/Recetas_Subrecetas_KyO_COMPLETA.xlsx">
+      <publishTime>01/01/0001 00:00:00</publishTime>
+    </File>
     <File Include="Views/AccesoDenegado/Index.cshtml">
-      <publishTime>10/29/2025 19:25:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/AnalisisDatos/Index.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Cajas/Index.cshtml">
-      <publishTime>09/03/2026 23:39:40</publishTime>
+      <publishTime>03/09/2026 23:39:40</publishTime>
     </File>
     <File Include="Views/Cajas/Sesiones.cshtml">
-      <publishTime>09/03/2026 22:47:58</publishTime>
+      <publishTime>03/09/2026 22:47:58</publishTime>
     </File>
     <File Include="Views/Compras/Index.cshtml">
-      <publishTime>11/16/2026 19:37:09</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Compras/NuevoModif.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Cuentas/Index.cshtml">
-      <publishTime>09/03/2026 22:48:17</publishTime>
+      <publishTime>03/09/2026 22:48:17</publishTime>
     </File>
     <File Include="Views/Finanzas/Index.cshtml">
-      <publishTime>09/03/2026 22:46:46</publishTime>
+      <publishTime>03/09/2026 22:46:46</publishTime>
     </File>
     <File Include="Views/Finanzas/_Cajas.cshtml">
-      <publishTime>09/03/2026 23:39:39</publishTime>
+      <publishTime>03/09/2026 23:39:39</publishTime>
     </File>
     <File Include="Views/Finanzas/_CajasModales.cshtml">
-      <publishTime>09/03/2026 22:44:49</publishTime>
+      <publishTime>03/09/2026 22:44:49</publishTime>
     </File>
     <File Include="Views/Finanzas/_ControlMensual.cshtml">
-      <publishTime>09/03/2026 21:55:22</publishTime>
+      <publishTime>03/09/2026 21:55:22</publishTime>
     </File>
     <File Include="Views/Finanzas/_Gastos.cshtml">
-      <publishTime>09/03/2026 23:39:42</publishTime>
+      <publishTime>03/09/2026 23:39:42</publishTime>
     </File>
     <File Include="Views/Finanzas/_GastosModales.cshtml">
-      <publishTime>09/03/2026 22:45:00</publishTime>
+      <publishTime>03/09/2026 22:45:00</publishTime>
     </File>
     <File Include="Views/Finanzas/_Resumen.cshtml">
-      <publishTime>09/03/2026 21:55:22</publishTime>
+      <publishTime>03/09/2026 21:55:22</publishTime>
     </File>
     <File Include="Views/Gastos/Index.cshtml">
-      <publishTime>09/03/2026 23:39:42</publishTime>
+      <publishTime>03/09/2026 23:39:42</publishTime>
     </File>
     <File Include="Views/Gastos/NuevoModif.cshtml">
-      <publishTime>09/03/2026 21:55:22</publishTime>
+      <publishTime>03/09/2026 21:55:22</publishTime>
     </File>
     <File Include="Views/Insumos/Index.cshtml">
-      <publishTime>11/16/2026 17:42:01</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Login/Index.cshtml">
-      <publishTime>11/12/2026 16:14:28</publishTime>
+      <publishTime>12/11/2026 16:14:28</publishTime>
     </File>
     <File Include="Views/OrdenesCompras/Index.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/OrdenesCompras/NuevoModif.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Pedidos/Editor.cshtml">
-      <publishTime>11/12/2026 17:13:15</publishTime>
+      <publishTime>12/11/2026 17:13:15</publishTime>
     </File>
     <File Include="Views/Pedidos/Index.cshtml">
-      <publishTime>11/12/2026 17:12:57</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Proveedores/Analisis.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Proveedores/Gestion.cshtml">
-      <publishTime>11/16/2026 16:54:10</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Proveedores/Index.cshtml">
-      <publishTime>11/16/2026 17:31:44</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/ProveedoresCuentaCorriente/Index.cshtml">
-      <publishTime>11/16/2026 19:35:34</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/ProveedoresInsumos/Index.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
+    </File>
+    <File Include="Views/ProveedoresInsumos/_ImportadorInteligente.cshtml">
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/Analisis.cshtml">
-      <publishTime>11/17/2026 13:22:17</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/Detalle.cshtml">
-      <publishTime>11/17/2026 12:18:45</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/Importar.cshtml">
-      <publishTime>11/16/2026 19:57:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/Index.cshtml">
-      <publishTime>11/17/2026 13:21:52</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/_PanelAnalisis.cshtml">
-      <publishTime>11/17/2026 13:22:16</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/RankingVentas/_PanelImportar.cshtml">
-      <publishTime>11/16/2026 23:16:42</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Recetas/Index.cshtml">
-      <publishTime>09/03/2026 22:07:44</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Recetas/NuevoModif.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Shared/Error.cshtml">
-      <publishTime>11/03/2025 20:18:23</publishTime>
+      <publishTime>03/11/2025 20:18:23</publishTime>
     </File>
     <File Include="Views/Shared/Partials/BotonMenu.cshtml">
-      <publishTime>10/29/2025 19:25:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/Partials/DataTablesCoreScripts.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Shared/Partials/GridColumnConfigDropdown.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Shared/Partials/HistorialModal.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Shared/Partials/NavBarLogin.cshtml">
-      <publishTime>11/16/2026 23:12:50</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/Partials/SessionModals.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Shared/Partials/_AltasGlobales.cshtml">
-      <publishTime>11/16/2026 17:42:02</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
+    </File>
+    <File Include="Views/Shared/Partials/_ImportarRecetasModal.cshtml">
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/_Layout.cshtml">
-      <publishTime>11/12/2026 15:52:41</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/_Layout.cshtml.css">
-      <publishTime>10/29/2025 19:25:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/_LayoutModulo.cshtml">
-      <publishTime>11/16/2026 15:28:27</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Shared/_ValidationScriptsPartial.cshtml">
-      <publishTime>10/29/2025 19:25:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Stock/Index.cshtml">
-      <publishTime>09/03/2026 23:14:06</publishTime>
+      <publishTime>03/09/2026 23:14:06</publishTime>
     </File>
     <File Include="Views/SubRecetas/Index.cshtml">
-      <publishTime>09/03/2026 22:07:48</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/SubRecetas/NuevoModif.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Tesoreria/Index.cshtml">
-      <publishTime>09/03/2026 22:48:19</publishTime>
+      <publishTime>03/09/2026 22:48:19</publishTime>
     </File>
     <File Include="Views/Usuarios/Configuracion.cshtml">
-      <publishTime>11/12/2026 15:56:36</publishTime>
+      <publishTime>12/11/2026 15:56:36</publishTime>
     </File>
     <File Include="Views/Usuarios/Index.cshtml">
-      <publishTime>11/12/2026 15:53:23</publishTime>
+      <publishTime>12/11/2026 15:53:23</publishTime>
     </File>
     <File Include="Views/Utils/Modals.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="Views/Ventas/Analisis.cshtml">
-      <publishTime>11/17/2026 13:02:15</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Calidad.cshtml">
-      <publishTime>11/16/2026 20:33:24</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Conciliacion.cshtml">
-      <publishTime>11/16/2026 20:33:13</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/ControlAjustes.cshtml">
-      <publishTime>11/16/2026 20:33:18</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Detalle.cshtml">
-      <publishTime>11/17/2026 12:16:51</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Importar.cshtml">
-      <publishTime>11/17/2026 12:54:30</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Index.cshtml">
-      <publishTime>11/17/2026 13:21:06</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/Ventas/Operaciones.cshtml">
-      <publishTime>11/16/2026 20:33:07</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/_ViewImports.cshtml">
-      <publishTime>10/29/2025 19:25:29</publishTime>
+      <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="Views/_ViewStart.cshtml">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/AnalisisDatos.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/BotonMenu.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/css/ComprasNuevoModif.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>11/20/2026 12:31:11</publishTime>
     </File>
     <File Include="wwwroot/css/DisenoPantallas.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/14/2026 01:08:47</publishTime>
     </File>
     <File Include="wwwroot/css/GridColumnConfig.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/GridViewMode.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 19:42:12</publishTime>
     </File>
     <File Include="wwwroot/css/Insumos.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/19/2026 17:22:17</publishTime>
     </File>
     <File Include="wwwroot/css/kyo-modals.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 15:29:56</publishTime>
     </File>
     <File Include="wwwroot/css/kyo-theme-dark.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 15:59:22</publishTime>
     </File>
     <File Include="wwwroot/css/kyo-theme.css">
-      <publishTime>12/11/2026 17:29:03</publishTime>
+      <publishTime>11/12/2026 17:29:03</publishTime>
     </File>
     <File Include="wwwroot/css/kyo-toasts.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 15:21:24</publishTime>
     </File>
     <File Include="wwwroot/css/Login.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/NavBarLogin.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/OrdenesCompraNuevoModif.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>11/20/2026 15:27:34</publishTime>
     </File>
     <File Include="wwwroot/css/OrdenesCompras.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>11/20/2026 11:43:04</publishTime>
     </File>
     <File Include="wwwroot/css/Pedidos.css">
-      <publishTime>12/11/2026 17:09:26</publishTime>
+      <publishTime>11/12/2026 17:09:26</publishTime>
     </File>
     <File Include="wwwroot/css/ProveedorAnalisisTab.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/Proveedores.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 17:09:26</publishTime>
     </File>
     <File Include="wwwroot/css/ProveedoresAnalisis.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/ProveedoresCuentaCorriente.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 15:50:10</publishTime>
     </File>
     <File Include="wwwroot/css/ProveedoresGestion.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 16:54:48</publishTime>
     </File>
     <File Include="wwwroot/css/ProveedoresInsumos.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>11/20/2026 10:52:46</publishTime>
+    </File>
+    <File Include="wwwroot/css/ProveedoresInsumosImport.css">
+      <publishTime>11/20/2026 16:45:36</publishTime>
     </File>
     <File Include="wwwroot/css/RankingVentas.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 12:07:45</publishTime>
     </File>
     <File Include="wwwroot/css/RankingVentasAnalisis.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:11:34</publishTime>
+    </File>
+    <File Include="wwwroot/css/RecetasImportar.css">
+      <publishTime>11/20/2026 10:02:35</publishTime>
     </File>
     <File Include="wwwroot/css/RecetasNuevoModif.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/rp-shell.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 19:48:58</publishTime>
     </File>
     <File Include="wwwroot/css/RpAvatar.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/RpDataTable.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 15:27:32</publishTime>
     </File>
     <File Include="wwwroot/css/RpPresence.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/RpSelect2.css">
-      <publishTime>12/11/2026 16:05:41</publishTime>
+      <publishTime>11/12/2026 16:05:41</publishTime>
+    </File>
+    <File Include="wwwroot/css/site-row-detail.css">
+      <publishTime>11/20/2026 15:55:18</publishTime>
     </File>
     <File Include="wwwroot/css/site.css">
-      <publishTime>12/11/2026 15:43:58</publishTime>
+      <publishTime>11/12/2026 15:43:58</publishTime>
     </File>
     <File Include="wwwroot/css/Stock.css">
-      <publishTime>12/11/2026 16:39:27</publishTime>
+      <publishTime>11/12/2026 16:39:27</publishTime>
     </File>
     <File Include="wwwroot/css/SubRecetasNuevoModif.css">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/Tesoreria.css">
-      <publishTime>03/09/2026 23:39:52</publishTime>
+      <publishTime>09/03/2026 23:39:52</publishTime>
     </File>
     <File Include="wwwroot/css/Usuarios.css">
-      <publishTime>12/11/2026 15:56:39</publishTime>
+      <publishTime>11/12/2026 15:56:39</publishTime>
     </File>
     <File Include="wwwroot/css/Ventas.css">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/css/VentasAnalisis.css">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
+    </File>
+    <File Include="wwwroot/css/VentasLoteWidget.css">
+      <publishTime>11/17/2026 16:15:18</publishTime>
     </File>
     <File Include="wwwroot/css/VentasTransaccional.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/18/2026 17:25:15</publishTime>
     </File>
     <File Include="wwwroot/favicon.ico">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/agregar.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Barra Lateral.jpg">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/categorias.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/choferes.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Clientes.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/colores.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/configuraciones.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/historialprecios.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Logo.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 20:51:50</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Logo_Main.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 20:51:50</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Marcas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Analisis.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Chofer.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Choferes.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Clientes.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Configuraciones.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/historialprecios.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Lista Productos.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Lista Proveedores.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Logo.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Monedas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Nueva Venta.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Nueva Zona.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Nuevo Cliente.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Nuevo Pedido.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Nuevo Usuario.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Pedidos.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Productos.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Proveedor.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Usuarios.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Ventas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu Principal/Zonas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Menu.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Monedas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/productos.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/proveedores.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Roles.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/sin-imagen.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/tiposinsumos.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/unidadmedida.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/usuario.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/Imagenes/Ventas.png">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/js/AnalisisDatos.js">
-      <publishTime>12/11/2026 15:43:29</publishTime>
+      <publishTime>11/12/2026 15:43:29</publishTime>
     </File>
     <File Include="wwwroot/js/Cajas.js">
-      <publishTime>03/09/2026 23:36:02</publishTime>
+      <publishTime>09/03/2026 23:36:02</publishTime>
     </File>
     <File Include="wwwroot/js/CajasSesiones.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/Compras.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 11:56:39</publishTime>
+    </File>
+    <File Include="wwwroot/js/ComprasDetalle.js">
+      <publishTime>11/20/2026 15:47:51</publishTime>
     </File>
     <File Include="wwwroot/js/ComprasNuevoModif.js">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>11/20/2026 12:30:18</publishTime>
     </File>
     <File Include="wwwroot/js/Cuentas.js">
-      <publishTime>12/11/2026 15:49:59</publishTime>
+      <publishTime>11/12/2026 15:49:59</publishTime>
     </File>
     <File Include="wwwroot/js/Finanzas.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/FinanzasControlMensual.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/Gastos.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/GastosNuevoModif.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/GridViewMode.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 19:42:42</publishTime>
     </File>
     <File Include="wwwroot/js/Insumos.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/19/2026 16:58:28</publishTime>
     </File>
     <File Include="wwwroot/js/kyo-modal-place.js">
-      <publishTime>12/11/2026 14:47:31</publishTime>
+      <publishTime>11/12/2026 14:47:31</publishTime>
     </File>
     <File Include="wwwroot/js/Login.js">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/js/NavBarLogin.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 23:12:37</publishTime>
     </File>
     <File Include="wwwroot/js/OrdenesCompra.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/20/2026 11:56:49</publishTime>
+    </File>
+    <File Include="wwwroot/js/OrdenesCompraDetalle.js">
+      <publishTime>11/20/2026 11:55:31</publishTime>
     </File>
     <File Include="wwwroot/js/OrdenesCompraNuevoModif.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/20/2026 11:45:05</publishTime>
     </File>
     <File Include="wwwroot/js/Pedidos.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 11:56:18</publishTime>
+    </File>
+    <File Include="wwwroot/js/PedidosDetalle.js">
+      <publishTime>11/20/2026 11:56:11</publishTime>
     </File>
     <File Include="wwwroot/js/PedidosEditor.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/14/2026 01:08:14</publishTime>
     </File>
     <File Include="wwwroot/js/ProvedoresInsumos.js">
-      <publishTime>11/03/2025 21:57:31</publishTime>
+      <publishTime>03/11/2025 21:57:31</publishTime>
     </File>
     <File Include="wwwroot/js/Proveedores.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 17:32:20</publishTime>
     </File>
     <File Include="wwwroot/js/ProveedoresAnalisis.js">
-      <publishTime>12/11/2026 15:29:29</publishTime>
+      <publishTime>11/12/2026 15:29:29</publishTime>
     </File>
     <File Include="wwwroot/js/ProveedoresCuentaCorriente.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 15:56:21</publishTime>
     </File>
     <File Include="wwwroot/js/ProveedoresGestion.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 16:54:13</publishTime>
     </File>
     <File Include="wwwroot/js/ProveedoresInsumos.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/20/2026 10:52:54</publishTime>
+    </File>
+    <File Include="wwwroot/js/ProveedoresInsumosImport.js">
+      <publishTime>11/20/2026 16:45:24</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentas.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:21:50</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentasAnalisis.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:22:10</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentasDetalle.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 12:18:21</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentasFiltros.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 19:52:33</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentasImportar.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:22:21</publishTime>
     </File>
     <File Include="wwwroot/js/RankingVentasShell.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 23:15:32</publishTime>
     </File>
     <File Include="wwwroot/js/Recetas.js">
-      <publishTime>12/11/2026 16:26:54</publishTime>
+      <publishTime>11/20/2026 11:11:39</publishTime>
+    </File>
+    <File Include="wwwroot/js/RecetasDetalle.js">
+      <publishTime>11/20/2026 11:54:22</publishTime>
+    </File>
+    <File Include="wwwroot/js/RecetasImportar.js">
+      <publishTime>11/20/2026 10:02:09</publishTime>
     </File>
     <File Include="wwwroot/js/RecetasNuevoModif.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/12/2026 15:53:33</publishTime>
     </File>
     <File Include="wwwroot/js/rp-altas.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 17:40:27</publishTime>
     </File>
     <File Include="wwwroot/js/rp-shell.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 23:12:50</publishTime>
     </File>
     <File Include="wwwroot/js/RpAvatar.js">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/js/RpModulos.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 23:17:38</publishTime>
     </File>
     <File Include="wwwroot/js/RpPresence.js">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/js/SessionManager.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 20:17:50</publishTime>
     </File>
     <File Include="wwwroot/js/site-datatable-rows.js">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/js/site-grid-actions.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 16:31:43</publishTime>
     </File>
     <File Include="wwwroot/js/site-grid-bulk.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 17:05:22</publishTime>
     </File>
     <File Include="wwwroot/js/site-grid-server.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 17:49:06</publishTime>
+    </File>
+    <File Include="wwwroot/js/site-row-detail.js">
+      <publishTime>11/20/2026 12:19:02</publishTime>
     </File>
     <File Include="wwwroot/js/site-select2.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 09:50:27</publishTime>
     </File>
     <File Include="wwwroot/js/site-table-loading.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/16/2026 15:47:36</publishTime>
     </File>
     <File Include="wwwroot/js/site.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/20/2026 11:08:49</publishTime>
     </File>
     <File Include="wwwroot/js/stock-core.js">
-      <publishTime>12/11/2026 16:39:26</publishTime>
+      <publishTime>11/12/2026 16:39:26</publishTime>
     </File>
     <File Include="wwwroot/js/Stock.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/14/2026 01:08:15</publishTime>
     </File>
     <File Include="wwwroot/js/SubRecetas.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/12/2026 15:53:33</publishTime>
     </File>
     <File Include="wwwroot/js/SubRecetasNuevoModif.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/12/2026 15:53:33</publishTime>
     </File>
     <File Include="wwwroot/js/tesoreria-core.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/12/2026 15:53:33</publishTime>
     </File>
     <File Include="wwwroot/js/Tesoreria.js">
-      <publishTime>03/09/2026 21:55:22</publishTime>
+      <publishTime>09/03/2026 21:55:22</publishTime>
     </File>
     <File Include="wwwroot/js/Usuarios.js">
-      <publishTime>12/11/2026 15:53:33</publishTime>
+      <publishTime>11/12/2026 15:53:33</publishTime>
     </File>
     <File Include="wwwroot/js/UsuariosConfiguracion.js">
-      <publishTime>12/11/2026 15:56:46</publishTime>
+      <publishTime>11/12/2026 15:56:46</publishTime>
     </File>
     <File Include="wwwroot/js/Utils/moment.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/js/Ventas.js">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/js/VentasAnalisis.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:20:22</publishTime>
     </File>
     <File Include="wwwroot/js/VentasCore.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 13:20:09</publishTime>
     </File>
     <File Include="wwwroot/js/VentasDashboard.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 16:45:51</publishTime>
     </File>
     <File Include="wwwroot/js/VentasDetalle.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 16:19:39</publishTime>
     </File>
     <File Include="wwwroot/js/VentasFiltros.js">
-      <publishTime>09/03/2026 18:37:59</publishTime>
+      <publishTime>03/09/2026 18:37:59</publishTime>
+    </File>
+    <File Include="wwwroot/js/VentasGrillas.js">
+      <publishTime>11/20/2026 11:08:54</publishTime>
     </File>
     <File Include="wwwroot/js/VentasImportar.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 16:01:25</publishTime>
+    </File>
+    <File Include="wwwroot/js/VentasImportarLote.js">
+      <publishTime>11/17/2026 16:14:15</publishTime>
     </File>
     <File Include="wwwroot/js/VentasImportarUI.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 16:01:03</publishTime>
+    </File>
+    <File Include="wwwroot/js/VentasLoteWidget.js">
+      <publishTime>11/17/2026 16:15:02</publishTime>
     </File>
     <File Include="wwwroot/js/VentasOperativas.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/18/2026 17:20:15</publishTime>
     </File>
     <File Include="wwwroot/js/VentasShell.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2026 16:19:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.min.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.rtl.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.rtl.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.rtl.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-grid.rtl.min.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.min.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.rtl.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.rtl.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.rtl.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-reboot.rtl.min.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.min.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.rtl.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.rtl.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.rtl.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap-utilities.rtl.min.css.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.min.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.rtl.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.rtl.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.rtl.min.css">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/css/bootstrap.rtl.min.css.map">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.bundle.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.bundle.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.bundle.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.bundle.min.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.esm.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.esm.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.esm.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.esm.min.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/dist/js/bootstrap.min.js.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/30/2025 03:00:52</publishTime>
     </File>
     <File Include="wwwroot/lib/bootstrap/LICENSE">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation-unobtrusive/LICENSE.txt">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation/dist/additional-methods.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation/dist/additional-methods.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation/dist/jquery.validate.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation/dist/jquery.validate.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery-validation/LICENSE.md">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery/dist/jquery.js">
-      <publishTime>04/11/2025 16:16:46</publishTime>
+      <publishTime>11/04/2025 16:16:46</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery/dist/jquery.min.js">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>11/17/2025 10:57:28</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery/dist/jquery.min.map">
-      <publishTime>01/01/0001 00:00:00</publishTime>
+      <publishTime>10/29/2025 19:25:29</publishTime>
     </File>
     <File Include="wwwroot/lib/jquery/LICENSE.txt">
+      <publishTime>10/29/2025 19:25:29</publishTime>
+    </File>
+    <File Include="wwwroot/plantillas/Plantilla_Recetas_Subrecetas_KyO.xlsx">
       <publishTime>01/01/0001 00:00:00</publishTime>
     </File>
     <File Include="wwwroot/Uploads/Avatares/u_1005_2849cda712c746bb8aa3595ec4630e5e.jpeg">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
     <File Include="wwwroot/Uploads/Avatares/u_1005_56019551c5f542f08ba1b57f3993443b.jpeg">
-      <publishTime>03/09/2026 18:37:59</publishTime>
+      <publishTime>09/03/2026 18:37:59</publishTime>
     </File>
   </ItemGroup>
 </Project>

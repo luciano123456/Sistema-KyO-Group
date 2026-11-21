@@ -305,46 +305,61 @@ async function poblarLocales(idUnidadNegocio) {
 async function inicializarTablaDetalle() {
     gridDetalleOC = $('#grd_Detalle').DataTable({
         data: [],
-        language: window.kyoDtLanguageEs,
+        // tabla chica de detalle: sin filtros por columna ni ordenamiento (no aportan y ensucian el encabezado)
+        kyoColumnFilters: false,
+        ordering: false,
+        language: Object.assign({}, window.kyoDtLanguageEs || {}, {
+            emptyTable: '<div class="oc-det-vacio"><i class="fa fa-inbox"></i><b>Todavía no cargaste insumos</b><span>Tocá «Añadir» para agregar el primero.</span></div>'
+        }),
         paging: false,
         searching: false,
         info: false,
         columns: [
-            { data: 'nombreInsumo', title: 'Insumo' },
+            {
+                data: 'nombreInsumo',
+                title: 'Insumo',
+                className: 'oc-col-insumo',
+                render: d => `<span class="oc-insumo-nombre">${escHtmlOC(d)}</span>`
+            },
             {
                 data: 'precioUnitario',
-                title: 'Precio Unitario',
+                title: 'Precio unitario',
+                className: 'text-end oc-col-num',
                 render: d => fmtARS(d)
             },
             {
                 data: 'cantidad',
                 title: 'Cantidad',
-                render: d => fmtDec(d)
+                className: 'text-end oc-col-num',
+                render: d => `<span class="oc-qty-chip">${fmtDec(d)}</span>`
             },
             {
                 data: 'subTotal',
-                title: 'SubTotal',
+                title: 'Subtotal',
+                className: 'text-end oc-col-num oc-col-subtotal',
                 render: d => fmtARS(d)
             },
             {
                 data: null,
-                title: 'Acciones',
+                title: '',
+                className: 'text-center oc-col-acc',
                 orderable: false,
                 searchable: false,
                 render: function (data, type, row, meta) {
                     const idx = meta.row;
 
                     if (OC_BLOQUEADA) {
-                        return `<span class="badge bg-secondary">Bloqueado</span>`;
+                        return `<span class="oc-lock" title="Tiene compras asociadas: no se puede modificar el detalle"><i class="fa fa-lock"></i> Bloqueado</span>`;
                     }
 
-                    return `
-                        <button class="btn btn-sm btn-outline-light me-1" type="button" onclick="editarDetalle(${idx})" title="Editar">
-                            <i class="fa fa-pencil"></i>
+                    return `<div class="rp-row-actions">
+                        <button class="btn btn-sm rp-act rp-act-edit" type="button" onclick="editarDetalle(${idx})" title="Editar">
+                            <i class="fa fa-pencil-square-o"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-danger" type="button" onclick="eliminarDetalle(${idx})" title="Eliminar">
-                            <i class="fa fa-trash"></i>
-                        </button>`;
+                        <button class="btn btn-sm rp-act rp-act-del" type="button" onclick="eliminarDetalle(${idx})" title="Eliminar">
+                            <i class="fa fa-trash-o"></i>
+                        </button>
+                    </div>`;
                 }
             }
         ]
@@ -358,9 +373,24 @@ function refrescarTablaDetalle() {
     recalcularCostoTotal();
 }
 
+function escHtmlOC(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function recalcularCostoTotal() {
     const total = detalleOC.reduce((a, r) => a + _num(r.subTotal), 0);
     $('#CostoTotal').val(fmtARS(total));
+
+    // resúmenes visibles (cabecera de la pantalla, detalle y barra de guardar)
+    const n = detalleOC.length;
+    const txtItems = n === 1 ? '1 insumo' : n + ' insumos';
+    const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    set('ocHeroTotal', fmtARS(total));
+    set('ocHeroItems', txtItems);
+    set('ocResTotal', fmtARS(total));
+    set('ocResItems', String(n));
+    set('ocBarTotal', fmtARS(total));
+    set('ocDetCount', String(n));
 }
 
 /* ================== MODAL DETALLE ================== */

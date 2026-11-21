@@ -64,7 +64,9 @@
         document.getElementById('pdKpiTotal').textContent = money(rows.reduce((a, x) => a + Number(x.Total || 0), 0));
 
         const columnas = [
-            columnaGridAcciones({ ver: 'abrirPedido', eliminar: 'eliminarPedido' }),
+            window.KyoRowDetail
+                ? KyoRowDetail.columnaAcciones({ ver: 'abrirPedido', eliminar: 'eliminarPedido' })
+                : columnaGridAcciones({ ver: 'abrirPedido', eliminar: 'eliminarPedido' }),
             columnaGridId(),
             { data: 'Fecha', title: 'Fecha', render: d => d ? new Date(d).toLocaleDateString('es-AR') : '' },
             { data: 'Local', title: 'Local' },
@@ -84,7 +86,10 @@
             language: window.kyoDtLanguageEs || {},
             order: [[2, 'desc']],
             columnDefs: columnDefsGridLista(),
-            dom: 'frtip'
+            dom: 'frtip',
+            initComplete: function () {
+                if (window.PedidoDetalle) PedidoDetalle.enlazar('#grd_Pedidos', () => grid);
+            }
         });
     }
 

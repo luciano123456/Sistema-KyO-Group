@@ -1,3 +1,4 @@
+using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.Models.Ventas;
 
 namespace SistemaKyoGroup.BLL.Service;
@@ -18,6 +19,10 @@ public interface IVentasService
     Task<VentaImportacionResultadoDto> ConfirmarImportacionAsync(VentaImportacionRequestDto request, int idUsuario, IReadOnlyCollection<int> locales);
     Task<VentaPaginaDto<VentaTransaccionalListItemDto>> HistorialAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales);
     Task<VentaPaginaDto<VentaOperacionListItemDto>> OperacionesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? buscar, IReadOnlyCollection<int> locales);
+    Task<GridResult<VentaTransaccionalListItemDto>> HistorialGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales);
+    Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales);
+    Task<GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>> ConciliacionesGridAsync(GridQuery query, int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales);
+    Task<GridResultConResumen<VentaAjusteDto, VentaDiferenciasCobroDto>> AjustesGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales);
     Task<VentaOperacionDetalleDto?> ObtenerOperacionAsync(long id, IReadOnlyCollection<int> locales);
     Task<VentaDashboardCompletoDto> DashboardAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales);
     Task<List<VentaSnapshotDiarioDto>> SerieDiariaAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales);
@@ -28,4 +33,8 @@ public interface IVentasService
     Task<VentaDiferenciasCobroDto> AjustesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? estado, IReadOnlyCollection<int> locales);
     Task<VentaPaginaDto<VentaIncidenciaDto>> IncidenciasAsync(int pagina, int tamano, int? idLocal, string? estado, string? severidad, IReadOnlyCollection<int> locales);
     Task<bool> ResolverIncidenciaAsync(long id, string estado, int idUsuario, IReadOnlyCollection<int> locales);
+    Task<bool> EliminarImportacionAsync(int id, int idUsuario, IReadOnlyCollection<int> locales);
+    Task<bool> EliminarOperacionAsync(long id, int idUsuario, IReadOnlyCollection<int> locales);
+    Task<VentaEliminacionMasivaDto> EliminarImportacionesMasivoAsync(IReadOnlyCollection<int> ids, int idUsuario, IReadOnlyCollection<int> locales);
+    Task<VentaEliminacionMasivaDto> EliminarOperacionesMasivoAsync(IReadOnlyCollection<long> ids, int idUsuario, IReadOnlyCollection<int> locales);
 }
