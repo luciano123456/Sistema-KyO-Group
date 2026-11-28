@@ -29,8 +29,8 @@ function renderAccionesGrid(id, acciones, modulo = null) {
 
 function columnDefsGridLista() {
     return [
-        { targets: 0, className: "rp-col-acciones", width: "148px", orderable: false },
-        { targets: 1, className: "rp-col-id", width: "92px" }
+        { targets: 0, className: "rp-col-acciones", width: "1%", orderable: false },
+        { targets: 1, className: "rp-col-id", width: "1%" }
     ];
 }
 
@@ -39,7 +39,7 @@ function columnaGridAcciones(acciones, modulo, renderCustom) {
         data: "Id",
         name: "grid_acciones",
         title: "",
-        width: "148px",
+        width: "1%",
         className: "text-center rp-col-acciones",
         orderable: false,
         searchable: false,
@@ -58,7 +58,7 @@ function columnaGridId() {
     return {
         data: "Id",
         title: "Id",
-        width: "92px",
+        width: "1%",
         className: "rp-col-id text-center",
         render: function (data, type) {
             if (data === null || data === undefined || data === "") return "";
@@ -110,6 +110,18 @@ const RP_COLUMN_LABELS = {
     Ubicacion: "Ubicación",
     Cuit: "CUIT",
     Cbu: "CBU",
+    Fantasia: "Fantasía",
+    Rubro: "Rubro",
+    Subrubro: "Subrubro",
+    FormaPago: "Forma de pago",
+    PlazoDias: "Plazo días",
+    CondicionPago: "Condición de pago",
+    PercepcionIibb: "Percepción IIBB %",
+    PercepcionIva: "Percepción IVA %",
+    OtrosImpuestos: "Otros impuestos %",
+    RetencionIibb: "Retención IIBB %",
+    RetencionGanancias: "Retención ganancias %",
+    RetencionIva: "Retención IVA %",
     Cantidad: "Cantidad",
     Costo: "Costo",
     Proveedor: "Proveedor",

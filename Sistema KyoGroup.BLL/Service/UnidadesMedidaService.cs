@@ -38,7 +38,7 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.ObtenerTodos();
         }
 
-
-
+        public Task<List<UnidadesMedida>> CrearSiNoExisten(IEnumerable<string> nombres)
+            => _contactRepo.CrearSiNoExistenAsync(nombres);
     }
 }

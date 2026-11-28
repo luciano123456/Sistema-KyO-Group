@@ -101,15 +101,80 @@
             <!-- Datos -->
             <div class="tab-pane fade show active" id="tab-datos" role="tabpanel">
                 <form id="formProveedorGestion" class="row g-3 p-3 pg-form-grid" autocomplete="off">
+                    <div class="col-12"><div class="pg-form-section">Identificación</div></div>
                     <div class="col-md-6">
-                        <label for="pgNombre" class="form-label">Nombre (*)</label>
+                        <label for="pgNombre" class="form-label">Proveedor (*)</label>
                         <input type="text" class="form-control" id="pgNombre" required />
                         <div class="invalid-feedback">Campo obligatorio</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="pgApodo" class="form-label">Apodo</label>
-                        <input type="text" class="form-control" id="pgApodo" />
+                        <label for="pgFantasia" class="form-label">Fantasía</label>
+                        <input type="text" class="form-control" id="pgFantasia" />
                     </div>
+                    <div class="col-md-6">
+                        <label for="pgCuit" class="form-label">CUIT</label>
+                        <input type="text" class="form-control" id="pgCuit" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pgRubro" class="form-label">Rubro</label>
+                        <div class="input-group input-plus">
+                            <select id="pgRubro" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Rubro de proveedor"
+                                    data-s2-config-controller="ProveedoresRubros"
+                                    data-s2-config-reload="/ProveedoresRubros/Lista"
+                                    data-s2-config-title="Nuevo rubro">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nuevo rubro">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pgSubrubro" class="form-label">Subrubro</label>
+                        <div class="input-group input-plus">
+                            <select id="pgSubrubro" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Subrubro de proveedor"
+                                    data-s2-config-controller="ProveedoresSubrubros"
+                                    data-s2-config-reload="/ProveedoresSubrubros/Lista"
+                                    data-s2-config-title="Nuevo subrubro">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nuevo subrubro">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-12"><div class="pg-form-section">Condiciones comerciales</div></div>
+                    <div class="col-md-4">
+                        <label for="pgFormaPago" class="form-label">Forma de pago</label>
+                        <div class="input-group input-plus">
+                            <select id="pgFormaPago" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Forma de pago"
+                                    data-s2-config-controller="ProveedoresFormasPago"
+                                    data-s2-config-reload="/ProveedoresFormasPago/Lista"
+                                    data-s2-config-title="Nueva forma de pago">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nueva forma de pago">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgPlazoDias" class="form-label">Plazo días</label>
+                        <input type="number" class="form-control" id="pgPlazoDias" min="0" step="1" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgCondicionPago" class="form-label">Condición de pago</label>
+                        <input type="text" class="form-control" id="pgCondicionPago" maxlength="80" autocomplete="off" />
+                    </div>
+
+                    <div class="col-12"><div class="pg-form-section">Contacto</div></div>
                     <div class="col-md-6">
                         <label for="pgUbicacion" class="form-label">Ubicación</label>
                         <input type="text" class="form-control" id="pgUbicacion" />
@@ -119,13 +184,43 @@
                         <input type="text" class="form-control" id="pgTelefono" />
                     </div>
                     <div class="col-md-6">
+                        <label for="pgApodo" class="form-label">Apodo</label>
+                        <input type="text" class="form-control" id="pgApodo" />
+                    </div>
+                    <div class="col-md-6">
                         <label for="pgCbu" class="form-label">CBU</label>
                         <input type="text" class="form-control" id="pgCbu" />
                     </div>
-                    <div class="col-md-6">
-                        <label for="pgCuit" class="form-label">CUIT</label>
-                        <input type="text" class="form-control" id="pgCuit" />
+
+                    <div class="col-12">
+                        <div class="pg-form-section">Percepciones y retenciones</div>
+                        <p class="pg-form-hint">Porcentajes tomados de los parámetros de la lista de precios.</p>
                     </div>
+                    <div class="col-md-4">
+                        <label for="pgPercIibb" class="form-label">Percepción IIBB %</label>
+                        <input type="number" class="form-control" id="pgPercIibb" min="0" max="100" step="0.01" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgPercIva" class="form-label">Percepción IVA %</label>
+                        <input type="number" class="form-control" id="pgPercIva" min="0" max="100" step="0.01" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgOtrosImp" class="form-label">Otros impuestos %</label>
+                        <input type="number" class="form-control" id="pgOtrosImp" min="0" max="100" step="0.01" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgRetIibb" class="form-label">Retención IIBB %</label>
+                        <input type="number" class="form-control" id="pgRetIibb" min="0" max="100" step="0.01" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgRetGan" class="form-label">Retención ganancias %</label>
+                        <input type="number" class="form-control" id="pgRetGan" min="0" max="100" step="0.01" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="pgRetIva" class="form-label">Retención IVA %</label>
+                        <input type="number" class="form-control" id="pgRetIva" min="0" max="100" step="0.01" />
+                    </div>
+
                     <div class="col-12">
                         <div id="pgErrorCampos" class="alert alert-danger d-none mt-2">
                             Debes completar los campos requeridos.

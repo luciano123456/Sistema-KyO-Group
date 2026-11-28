@@ -20,7 +20,7 @@ async function fetchJson(url, options = {}) {
 }
 
 /* ===== Formateo ===== */
-const fmtN = n => Number(n || 0);
+const fmtN = n => (typeof formatearSinMiles === 'function' ? formatearSinMiles(n) : Number(n || 0));
 const fmtMon = n => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(Number(n || 0));
 const toNumberFromMoney = v => window.ccValidators.moneyToNumber(v);
 
@@ -199,7 +199,7 @@ async function configurarDataTableSubRecetas(data) {
     if (!gridRecetas) {
         gridRecetas = $('#grd_SubRecetas').DataTable({
             data: rows,
-            language: { url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json" },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
@@ -230,7 +230,7 @@ async function configurarDataTableInsumos(data) {
     if (!gridInsumos) {
         gridInsumos = $('#grd_Insumos').DataTable({
             data: rows,
-            language: { url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json" },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
@@ -712,7 +712,7 @@ async function calcularDatosReceta() {
     }
 
     const costoPorcion = subTotal + insumoTotal;
-    const rendimiento = parseFloat(document.getElementById("Rendimiento").value) || 1;
+    const rendimiento = formatearSinMiles(document.getElementById("Rendimiento").value) || 1;
     const costoUnitario = +(costoPorcion / (rendimiento || 1)).toFixed(2);
 
     $("#CostoUnitario").val(fmtMon(costoUnitario));
@@ -787,7 +787,7 @@ function guardarCambios() {
             "IdCategoria": parseInt($("#Categorias").val()),
             "IdUnidadMedida": parseInt($("#UnidadMedidas").val()),
             "CostoPorcion": toNumberFromMoney($("#CostoPorcion").val()),
-            "Rendimiento": parseFloat($("#Rendimiento").val()),
+            "Rendimiento": formatearSinMiles($("#Rendimiento").val()),
             "CostoUnitario": toNumberFromMoney($("#CostoUnitario").val()),
             "CostoSubRecetas": toNumberFromMoney($("#costoRecetas").val()),
             "CostoInsumos": toNumberFromMoney($("#costoInsumos").val()),

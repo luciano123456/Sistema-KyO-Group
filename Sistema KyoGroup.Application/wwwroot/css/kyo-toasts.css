@@ -120,6 +120,7 @@
     line-height: 1.35;
     color: #3d3548;
     word-break: break-word;
+    white-space: pre-line;
 }
 
 .kyo-toast__close {

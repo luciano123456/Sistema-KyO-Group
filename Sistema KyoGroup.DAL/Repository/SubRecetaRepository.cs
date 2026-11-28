@@ -423,6 +423,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 if (insumos.Count > 0) _dbcontext.SubRecetasInsumos.RemoveRange(insumos);
                 if (uns.Count > 0) _dbcontext.SubRecetasUnidadesNegocios.RemoveRange(uns);
 
+                await StockItemDeleteHelper.QuitarItemAsync(_dbcontext, StockTipoItem.SubReceta, id);
+
                 var cab = await _dbcontext.SubRecetas.FirstOrDefaultAsync(c => c.Id == id);
                 if (cab == null) return DeleteResult.NotFound("la SubReceta");
 
@@ -470,6 +472,7 @@ namespace SistemaKyoGroup.DAL.Repository
             try
             {
                 var model = await _dbcontext.SubRecetas
+                    .AsSplitQuery()
                     .Include(p => p.SubRecetasInsumos)
                         .ThenInclude(p => p.IdInsumoNavigation)
                     .Include(p => p.SubRecetasSubRecetaIdSubRecetaPadreNavigations)
@@ -497,11 +500,6 @@ namespace SistemaKyoGroup.DAL.Repository
                 // Base: excluir Recetas sin unidad (null o 0)
                 var baseQuery = _dbcontext.SubRecetas
                     .AsNoTracking()
-                    .Include(r => r.IdCategoriaNavigation)
-                    .Include(r => r.IdUnidadMedidaNavigation)
-                    .Include(r => r.IdUnidadNegocioNavigation)
-                    .Include(r => r.IdUsuarioRegistraNavigation)
-                    .Include(r => r.IdUsuarioModificaNavigation)
                     .Where(r => r.IdUnidadNegocio > 0);
 
                 // Unidad puntual: mantener comportamiento original
@@ -518,14 +516,14 @@ namespace SistemaKyoGroup.DAL.Repository
                     .ToListAsync();
 
                 if (idsPermitidos == null || idsPermitidos.Count == 0)
-                    return Enumerable.Empty<SubReceta>().AsQueryable();
+                    return _dbcontext.SubRecetas.AsNoTracking().Where(r => false);
 
                 var filtrado = baseQuery.Where(r => idsPermitidos.Contains(r.IdUnidadNegocio));
                 return await Task.FromResult(filtrado);
             }
             catch
             {
-                return Enumerable.Empty<SubReceta>().AsQueryable();
+                return _dbcontext.SubRecetas.AsNoTracking().Where(r => false);
             }
         }
 

@@ -266,7 +266,7 @@ async function cuGuardar() {
         Alias: document.getElementById('cuAlias').value.trim() || null,
         Icono: document.getElementById('cuIcono').value || null,
         Color: document.getElementById('cuColor').value || null,
-        Orden: Number(document.getElementById('cuOrden').value || 50),
+        Orden: formatearSinMiles(document.getElementById('cuOrden').value || 50),
         RequiereArqueo: false,
         PermiteNegativo: document.getElementById('cuPermiteNegativo').checked,
         Activa: document.getElementById('cuActiva').checked
@@ -432,7 +432,7 @@ async function cuGuardarCatalogo() {
 
         let valor;
         if (campo.tipo === 'switch') valor = el.checked;
-        else if (campo.tipo === 'number') valor = Number(el.value || 0);
+        else if (campo.tipo === 'number') valor = formatearSinMiles(el.value);
         else if (campo.tipo === 'select') valor = Number(el.value || 0) || null;
         else valor = el.value.trim() || null;
 

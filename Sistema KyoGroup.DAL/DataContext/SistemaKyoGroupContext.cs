@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using SistemaKyoGroup.Models;
+using SistemaKyoGroup.Models.Ventas;
 
 namespace SistemaKyoGroup.DAL.DataContext;
 
@@ -43,6 +44,8 @@ public partial class SistemaKyoGroupContext : DbContext
 
     public virtual DbSet<ComprasInsumo> ComprasInsumos { get; set; }
 
+    public virtual DbSet<CompraAdjunto> ComprasAdjuntos { get; set; }
+
     public virtual DbSet<Cuenta> Cuentas { get; set; }
 
     public virtual DbSet<CuentasTipo> CuentasTipos { get; set; }
@@ -71,6 +74,8 @@ public partial class SistemaKyoGroupContext : DbContext
 
     public virtual DbSet<InsumosCategoria> InsumosCategorias { get; set; }
 
+    public virtual DbSet<InsumosTipo> InsumosTipos { get; set; }
+
     public virtual DbSet<InsumosCostoHistorial> InsumosCostoHistoriales { get; set; }
 
     public virtual DbSet<RecetaSubRecetaHistorial> RecetaSubRecetaHistoriales { get; set; }
@@ -86,6 +91,7 @@ public partial class SistemaKyoGroupContext : DbContext
     public virtual DbSet<UnidadNegocioHistorial> UnidadesNegocioHistorial { get; set; }
     public virtual DbSet<UnidadMedidaHistorial> UnidadesMedidaHistorial { get; set; }
     public virtual DbSet<CategoriaInsumoHistorial> InsumosCategoriasHistorial { get; set; }
+    public virtual DbSet<TipoInsumoHistorial> InsumosTiposHistorial { get; set; }
     public virtual DbSet<CategoriaRecetaHistorial> RecetasCategoriasHistorial { get; set; }
     public virtual DbSet<CategoriaSubRecetaHistorial> SubRecetasCategoriasHistorial { get; set; }
     public virtual DbSet<RolHistorial> RolesHistorial { get; set; }
@@ -94,11 +100,17 @@ public partial class SistemaKyoGroupContext : DbContext
     public virtual DbSet<CuentaHistorial> CuentasHistorial { get; set; }
     public virtual DbSet<ImportacionHistorial> ImportacionesHistorial { get; set; }
     public virtual DbSet<RubroHistorial> RubrosHistorial { get; set; }
+    public virtual DbSet<ProveedorRubroHistorial> ProveedoresRubrosHistorial { get; set; }
+    public virtual DbSet<ProveedorSubrubroHistorial> ProveedoresSubrubrosHistorial { get; set; }
+    public virtual DbSet<ProveedorFormaPagoHistorial> ProveedoresFormasPagoHistorial { get; set; }
     public virtual DbSet<GastoHistorial> GastosHistorial { get; set; }
     public virtual DbSet<CategoriaGastoHistorial> GastosCategoriasHistorial { get; set; }
     public virtual DbSet<MedioPagoHistorial> MediosPagoHistorial { get; set; }
     public virtual DbSet<CuentaTipoHistorial> CuentasTiposHistorial { get; set; }
     public virtual DbSet<Rubro> Rubros { get; set; }
+    public virtual DbSet<ProveedorRubro> ProveedoresRubros { get; set; }
+    public virtual DbSet<ProveedorSubrubro> ProveedoresSubrubros { get; set; }
+    public virtual DbSet<ProveedorFormaPago> ProveedoresFormasPago { get; set; }
 
     public virtual DbSet<InsumosProveedor> InsumosProveedores { get; set; }
 
@@ -111,6 +123,10 @@ public partial class SistemaKyoGroupContext : DbContext
     public virtual DbSet<InventarioTransferencia> InventarioTransferencias { get; set; }
 
     public virtual DbSet<InventarioTransferenciasMotivo> InventarioTransferenciasMotivos { get; set; }
+
+    public virtual DbSet<StockSaldo> StockSaldos { get; set; }
+
+    public virtual DbSet<StockMovimiento> StockMovimientos { get; set; }
 
     public virtual DbSet<InvetarioTransferenciasDetalle> InvetarioTransferenciasDetalles { get; set; }
 
@@ -131,6 +147,8 @@ public partial class SistemaKyoGroupContext : DbContext
     public virtual DbSet<ProveedoresInsumosLista> ProveedoresInsumosListas { get; set; }
 
     public virtual DbSet<ProveedoresPago> ProveedoresPagos { get; set; }
+
+    public virtual DbSet<ProveedoresPagoCompra> ProveedoresPagosCompras { get; set; }
 
     public virtual DbSet<Provincia> Provincias { get; set; }
 
@@ -167,6 +185,32 @@ public partial class SistemaKyoGroupContext : DbContext
     public virtual DbSet<UsuariosLocal> UsuariosLocales { get; set; }
 
     public virtual DbSet<UsuariosUnidadesNegocio> UsuariosUnidadesNegocios { get; set; }
+
+    public virtual DbSet<Pedido> Pedidos { get; set; }
+
+    public virtual DbSet<PedidoEstadoCatalogo> PedidosEstados { get; set; }
+
+    public virtual DbSet<PedidoLinea> PedidosLineas { get; set; }
+
+    public virtual DbSet<InsumoFicha> InsumosFichas { get; set; }
+
+    public virtual DbSet<RecetaPrecioVenta> RecetasPreciosVenta { get; set; }
+
+    public virtual DbSet<VentaImportacion> VentasImportaciones { get; set; }
+
+    public virtual DbSet<VentaOperacion> VentasOperaciones { get; set; }
+
+    public virtual DbSet<VentaMedioPagoDetectado> VentasMediosPagoDetectados { get; set; }
+
+    public virtual DbSet<VentaPago> VentasPagos { get; set; }
+
+    public virtual DbSet<VentaSnapshotDiario> VentasSnapshotsDiarios { get; set; }
+
+    public virtual DbSet<VentaAjuste> VentasAjustes { get; set; }
+
+    public virtual DbSet<VentaIncidencia> VentasIncidencias { get; set; }
+
+    public virtual DbSet<VentaConciliacion> VentasConciliaciones { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -343,6 +387,12 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Fecha).HasColumnType("datetime");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+            entity.Property(e => e.TipoFactura)
+                .HasMaxLength(40)
+                .IsUnicode(false);
+            entity.Property(e => e.NroFactura)
+                .HasMaxLength(50)
+                .IsUnicode(false);
             entity.Property(e => e.NotaInterna)
                 .HasMaxLength(500)
                 .IsUnicode(false);
@@ -377,6 +427,32 @@ public partial class SistemaKyoGroupContext : DbContext
                 .HasForeignKey(d => d.IdUsuarioRegistra)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Compras_UsuarioRegistra");
+        });
+
+        modelBuilder.Entity<CompraAdjunto>(entity =>
+        {
+            entity.ToTable("ComprasAdjuntos");
+            entity.Property(e => e.NombreOriginal)
+                .HasMaxLength(260)
+                .IsUnicode(false);
+            entity.Property(e => e.RutaRelativa)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.ContentType)
+                .HasMaxLength(120)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+            entity.HasIndex(e => e.IdCompra).HasDatabaseName("IX_ComprasAdjuntos_Compra");
+
+            entity.HasOne(d => d.IdCompraNavigation).WithMany(p => p.ComprasAdjuntos)
+                .HasForeignKey(d => d.IdCompra)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ComprasAdjuntos_Compras");
+
+            entity.HasOne(d => d.IdUsuarioRegistraNavigation).WithMany()
+                .HasForeignKey(d => d.IdUsuarioRegistra)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ComprasAdjuntos_Usuario");
         });
 
         modelBuilder.Entity<ComprasInsumo>(entity =>
@@ -584,13 +660,23 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK_VentasImportaciones");
 
             entity.Property(e => e.Fecha).HasColumnType("date");
+            entity.Property(e => e.PeriodoDesde).HasColumnType("date");
+            entity.Property(e => e.PeriodoHasta).HasColumnType("date");
+            entity.Property(e => e.TipoPeriodo).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Moneda).HasMaxLength(3).IsUnicode(false).IsFixedLength();
+            entity.Property(e => e.HashSHA256).HasMaxLength(64).IsUnicode(false).IsFixedLength();
+            entity.Property(e => e.Estado).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.FechaGeneracion).HasColumnType("datetime2(0)");
+            entity.Property(e => e.TotalDeclarado).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalCalculado).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
             entity.Property(e => e.NombreArchivo)
                 .HasMaxLength(100)
                 .IsUnicode(false);
 
-            entity.HasIndex(e => new { e.IdLocal, e.Fecha }).IsUnique().HasDatabaseName("UX_Importaciones_Local_Fecha");
+            entity.HasIndex(e => new { e.IdTipo, e.IdLocal, e.Fecha }).IsUnique().HasDatabaseName("UX_Importaciones_Tipo_Local_Fecha");
+            entity.HasIndex(e => e.HashSHA256).HasFilter("[HashSHA256] IS NOT NULL").HasDatabaseName("IX_Importaciones_HashSHA256");
 
             entity.HasOne(d => d.IdLocalNavigation).WithMany(p => p.Importaciones)
                 .HasForeignKey(d => d.IdLocal)
@@ -658,9 +744,9 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Rubro)
                 .HasMaxLength(100)
                 .IsUnicode(false);
-            entity.Ignore(e => e.IdInsumo);
-            entity.Ignore(e => e.TipoVinculo);
-            entity.Ignore(e => e.IdRubro);
+            entity.Property(e => e.TipoVinculo)
+                .HasMaxLength(20)
+                .IsUnicode(false);
             entity.Property(e => e.Cantidad).HasColumnType("decimal(18, 2)");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
@@ -673,6 +759,24 @@ public partial class SistemaKyoGroupContext : DbContext
                 .HasForeignKey(d => d.IdImportacion)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_VentasRecetas_VentasImportaciones");
+
+            entity.HasOne(d => d.IdInsumoNavigation).WithMany()
+                .HasForeignKey(d => d.IdInsumo)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_ImportacionesRecetas_Insumos");
+
+            entity.HasOne(d => d.IdRubroNavigation).WithMany()
+                .HasForeignKey(d => d.IdRubro)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_ImportacionesRecetas_Rubros");
+
+            entity.HasIndex(e => e.IdInsumo)
+                .HasFilter("[IdInsumo] IS NOT NULL")
+                .HasDatabaseName("IX_ImportacionesRecetas_IdInsumo");
+
+            entity.HasIndex(e => e.IdRubro)
+                .HasFilter("[IdRubro] IS NOT NULL")
+                .HasDatabaseName("IX_ImportacionesRecetas_IdRubro");
 
             entity.HasOne(d => d.IdUsuarioModificaNavigation).WithMany(p => p.ImportacionesRecetaIdUsuarioModificaNavigations)
                 .HasForeignKey(d => d.IdUsuarioModifica)
@@ -732,11 +836,26 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Sku)
                 .HasMaxLength(100)
                 .IsUnicode(false);
+            entity.Property(e => e.CodRubro).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.CodProducto).HasMaxLength(40).IsUnicode(false);
+            entity.Property(e => e.IvaPorc).HasColumnType("decimal(9, 4)");
+            entity.Property(e => e.Rendimiento)
+                .HasColumnType("decimal(9, 4)")
+                .HasDefaultValue(1m);
+            entity.Property(e => e.TipoRendimiento).HasDefaultValue((byte)0);
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Ignore(e => e.Presentacion);
+            entity.Ignore(e => e.ActualizarPresentacion);
 
             entity.HasOne(d => d.IdCategoriaNavigation).WithMany(p => p.Insumos)
                 .HasForeignKey(d => d.IdCategoria)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Insumos_Insumos_Categorias");
+
+            entity.HasOne(d => d.IdTipoNavigation).WithMany(p => p.Insumos)
+                .HasForeignKey(d => d.IdTipo)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Insumos_Insumos_Tipos");
 
             entity.HasOne(d => d.IdUnidadMedidaNavigation).WithMany(p => p.Insumos)
                 .HasForeignKey(d => d.IdUnidadMedida)
@@ -759,6 +878,16 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Nombre)
                 .HasMaxLength(255)
                 .IsUnicode(false);
+        });
+
+        modelBuilder.Entity<InsumosTipo>(entity =>
+        {
+            entity.ToTable("Insumos_Tipos");
+
+            entity.Property(e => e.Nombre)
+                .HasMaxLength(80)
+                .IsUnicode(false);
+            entity.HasIndex(e => e.Nombre).IsUnique().HasDatabaseName("UQ_Insumos_Tipos_Nombre");
         });
 
         modelBuilder.Entity<InsumosCostoHistorial>(entity =>
@@ -842,6 +971,7 @@ public partial class SistemaKyoGroupContext : DbContext
         MapEntidadHistorial<UnidadNegocioHistorial>(modelBuilder, "UnidadesNegocio_Historial");
         MapEntidadHistorial<UnidadMedidaHistorial>(modelBuilder, "UnidadesMedida_Historial");
         MapEntidadHistorial<CategoriaInsumoHistorial>(modelBuilder, "InsumosCategorias_Historial");
+        MapEntidadHistorial<TipoInsumoHistorial>(modelBuilder, "InsumosTipos_Historial");
         MapEntidadHistorial<CategoriaRecetaHistorial>(modelBuilder, "RecetasCategorias_Historial");
         MapEntidadHistorial<CategoriaSubRecetaHistorial>(modelBuilder, "SubRecetasCategorias_Historial");
         MapEntidadHistorial<RolHistorial>(modelBuilder, "Roles_Historial");
@@ -850,6 +980,9 @@ public partial class SistemaKyoGroupContext : DbContext
         MapEntidadHistorial<CuentaHistorial>(modelBuilder, "Cuentas_Historial");
         MapEntidadHistorial<ImportacionHistorial>(modelBuilder, "Importaciones_Historial");
         MapEntidadHistorial<RubroHistorial>(modelBuilder, "Rubros_Historial");
+        MapEntidadHistorial<ProveedorRubroHistorial>(modelBuilder, "ProveedoresRubros_Historial");
+        MapEntidadHistorial<ProveedorSubrubroHistorial>(modelBuilder, "ProveedoresSubrubros_Historial");
+        MapEntidadHistorial<ProveedorFormaPagoHistorial>(modelBuilder, "ProveedoresFormasPago_Historial");
         MapEntidadHistorial<GastoHistorial>(modelBuilder, "Gastos_Historial");
         MapEntidadHistorial<CategoriaGastoHistorial>(modelBuilder, "GastosCategorias_Historial");
         MapEntidadHistorial<MedioPagoHistorial>(modelBuilder, "MediosPago_Historial");
@@ -1184,6 +1317,14 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Ubicacion)
                 .HasMaxLength(500)
                 .IsUnicode(false);
+            entity.Property(e => e.Fantasia).HasMaxLength(255).IsUnicode(false);
+            entity.Property(e => e.CondicionPago).HasMaxLength(80).IsUnicode(false);
+            entity.Property(e => e.PercepcionIibb).HasColumnType("decimal(6, 2)");
+            entity.Property(e => e.PercepcionIva).HasColumnType("decimal(6, 2)");
+            entity.Property(e => e.OtrosImpuestos).HasColumnType("decimal(6, 2)");
+            entity.Property(e => e.RetencionIibb).HasColumnType("decimal(6, 2)");
+            entity.Property(e => e.RetencionGanancias).HasColumnType("decimal(6, 2)");
+            entity.Property(e => e.RetencionIva).HasColumnType("decimal(6, 2)");
 
             entity.HasOne(d => d.IdUsuarioModificaNavigation).WithMany(p => p.ProveedorIdUsuarioModificaNavigations)
                 .HasForeignKey(d => d.IdUsuarioModifica)
@@ -1192,6 +1333,44 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.HasOne(d => d.IdUsuarioRegistraNavigation).WithMany(p => p.ProveedorIdUsuarioRegistraNavigations)
                 .HasForeignKey(d => d.IdUsuarioRegistra)
                 .HasConstraintName("FK_Proveedores_UsuarioRegistra");
+
+            entity.HasOne(d => d.IdRubroNavigation).WithMany(p => p.Proveedores)
+                .HasForeignKey(d => d.IdRubro)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Proveedores_ProveedoresRubros");
+
+            entity.HasOne(d => d.IdSubrubroNavigation).WithMany()
+                .HasForeignKey(d => d.IdSubrubro)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Proveedores_ProveedoresSubrubros");
+
+            entity.HasOne(d => d.IdFormaPagoNavigation).WithMany()
+                .HasForeignKey(d => d.IdFormaPago)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Proveedores_ProveedoresFormasPago");
+        });
+
+        modelBuilder.Entity<ProveedorRubro>(entity =>
+        {
+            entity.ToTable("ProveedoresRubros");
+            entity.Property(e => e.Nombre)
+                .HasMaxLength(80)
+                .IsUnicode(false);
+            entity.HasIndex(e => e.Nombre).IsUnique().HasDatabaseName("UQ_ProveedoresRubros_Nombre");
+        });
+
+        modelBuilder.Entity<ProveedorSubrubro>(entity =>
+        {
+            entity.ToTable("ProveedoresSubrubros");
+            entity.Property(e => e.Nombre).HasMaxLength(80).IsUnicode(false);
+            entity.HasIndex(e => e.Nombre).IsUnique().HasDatabaseName("UQ_ProveedoresSubrubros_Nombre");
+        });
+
+        modelBuilder.Entity<ProveedorFormaPago>(entity =>
+        {
+            entity.ToTable("ProveedoresFormasPago");
+            entity.Property(e => e.Nombre).HasMaxLength(80).IsUnicode(false);
+            entity.HasIndex(e => e.Nombre).IsUnique().HasDatabaseName("UQ_ProveedoresFormasPago_Nombre");
         });
 
         modelBuilder.Entity<ProveedoresCuentaCorriente>(entity =>
@@ -1291,6 +1470,26 @@ public partial class SistemaKyoGroupContext : DbContext
                 .HasConstraintName("FK_ProveedoresPagos_UsuarioRegistra");
         });
 
+        modelBuilder.Entity<ProveedoresPagoCompra>(entity =>
+        {
+            entity.ToTable("ProveedoresPagosCompras");
+            entity.Property(e => e.Importe).HasColumnType("decimal(18, 2)");
+            entity.HasIndex(e => e.IdCompra).HasDatabaseName("IX_ProveedoresPagosCompras_Compra");
+            entity.HasIndex(e => e.IdPago).HasDatabaseName("IX_ProveedoresPagosCompras_Pago");
+
+            entity.HasOne(d => d.IdPagoNavigation)
+                .WithMany()
+                .HasForeignKey(d => d.IdPago)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProveedoresPagosCompras_Pago");
+
+            entity.HasOne(d => d.IdCompraNavigation)
+                .WithMany()
+                .HasForeignKey(d => d.IdCompra)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ProveedoresPagosCompras_Compra");
+        });
+
         modelBuilder.Entity<Provincia>(entity =>
         {
             entity.Property(e => e.Nombre)
@@ -1362,7 +1561,7 @@ public partial class SistemaKyoGroupContext : DbContext
 
             entity.ToTable("Recetas_Insumos");
 
-            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 6)");
             entity.Property(e => e.CostoUnitario).HasColumnType("decimal(20, 2)");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra)
@@ -1396,7 +1595,7 @@ public partial class SistemaKyoGroupContext : DbContext
 
             entity.ToTable("Recetas_SubRecetas");
 
-            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 6)");
             entity.Property(e => e.CostoUnitario).HasColumnType("decimal(20, 2)");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra)
@@ -1510,7 +1709,7 @@ public partial class SistemaKyoGroupContext : DbContext
 
             entity.ToTable("SubRecetas_Insumos");
 
-            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(20, 6)");
             entity.Property(e => e.CostoUnitario).HasColumnType("decimal(20, 2)");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra)
@@ -1692,6 +1891,353 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.HasOne(d => d.IdUsuarioNavigation).WithMany(p => p.UsuariosUnidadesNegocios)
                 .HasForeignKey(d => d.IdUsuario)
                 .HasConstraintName("FK_Usuarios_UnidadesNegocio_Usuarios");
+        });
+
+        modelBuilder.Entity<StockSaldo>(entity =>
+        {
+            entity.ToTable("StockSaldos");
+            entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.StockActual).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.StockMinimo).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.FechaActualiza).HasColumnType("datetime");
+            entity.HasIndex(e => new { e.TipoItem, e.IdItem, e.IdLocal }).IsUnique().HasDatabaseName("UQ_StockSaldos_ItemLocal");
+        });
+
+        modelBuilder.Entity<StockMovimiento>(entity =>
+        {
+            entity.ToTable("StockMovimientos");
+            entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.TipoMov).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Origen).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Concepto).HasMaxLength(250).IsUnicode(false);
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.StockResultante).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.Fecha).HasColumnType("datetime");
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+        });
+
+        modelBuilder.Entity<Pedido>(entity =>
+        {
+            entity.ToTable("Pedidos");
+            entity.Property(e => e.Estado).HasMaxLength(80);
+            entity.Property(e => e.Nota).HasMaxLength(500);
+            entity.Property(e => e.Fecha).HasColumnType("date");
+            entity.Property(e => e.Total).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.IvaPorcentaje).HasColumnType("decimal(5, 2)");
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+            entity.Property(e => e.FechaModifica).HasColumnType("datetime");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(e => e.Lineas).WithOne(l => l.Pedido!)
+                .HasForeignKey(l => l.IdPedido)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PedidoLinea>(entity =>
+        {
+            entity.ToTable("PedidosLineas");
+            entity.Property(e => e.Cantidad).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.CantidadPedidoLocal).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.PrecioUnitario).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.Stock).HasColumnType("decimal(18, 4)");
+            entity.Property(e => e.ConsumoTeorico).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.Marca).HasMaxLength(80);
+            entity.Property(e => e.Presentacion).HasMaxLength(150);
+            entity.Property(e => e.UnidadMedida).HasMaxLength(30);
+            entity.Property(e => e.DiaEntrega).HasMaxLength(40);
+            entity.Property(e => e.EstadoLinea).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Observaciones).HasMaxLength(300);
+            entity.Property(e => e.MotivoAjuste).HasMaxLength(300);
+            entity.HasOne(e => e.Insumo).WithMany()
+                .HasForeignKey(e => e.IdInsumo)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Receta).WithMany()
+                .HasForeignKey(e => e.IdReceta)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.SubReceta).WithMany()
+                .HasForeignKey(e => e.IdSubReceta)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Proveedor).WithMany()
+                .HasForeignKey(e => e.IdProveedor)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PedidoEstadoCatalogo>(entity =>
+        {
+            entity.ToTable("PedidosEstados");
+            entity.Property(e => e.Nombre).HasMaxLength(80);
+            entity.HasIndex(e => e.Nombre).IsUnique();
+        });
+
+        modelBuilder.Entity<InsumoFicha>(entity =>
+        {
+            entity.ToTable("Insumos_Ficha");
+            entity.HasKey(e => e.IdInsumo);
+            entity.Property(e => e.IdInsumo).ValueGeneratedNever();
+            entity.Property(e => e.Presentacion).HasMaxLength(150);
+            entity.Property(e => e.Marca).HasMaxLength(80);
+            entity.Property(e => e.DiaEntrega).HasMaxLength(40);
+            entity.Property(e => e.UnidadCompra).HasMaxLength(30);
+            entity.HasOne<Insumo>().WithOne(i => i.Ficha)
+                .HasForeignKey<InsumoFicha>(e => e.IdInsumo)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<RecetaPrecioVenta>(entity =>
+        {
+            entity.ToTable("Recetas_PreciosVenta");
+            entity.HasIndex(e => e.IdReceta).IsUnique();
+            entity.Property(e => e.Precio).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.FechaActualizacion).HasColumnType("datetime");
+            entity.HasOne<Receta>().WithMany()
+                .HasForeignKey(e => e.IdReceta)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<VentaImportacion>(entity =>
+        {
+            entity.ToTable("VentasImportaciones");
+            entity.HasKey(e => e.Id).HasName("PK_VentasImportacionesTransaccionales");
+            entity.Property(e => e.Lote).HasDefaultValueSql("(newsequentialid())");
+            entity.Property(e => e.NombreArchivo).HasMaxLength(260);
+            entity.Property(e => e.HashSHA256).HasMaxLength(64).IsUnicode(false).IsFixedLength();
+            entity.Property(e => e.Formato).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.TipoFuente).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.HojaOrigen).HasMaxLength(128);
+            entity.Property(e => e.Estado).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.PeriodoDesde).HasColumnType("date");
+            entity.Property(e => e.PeriodoHasta).HasColumnType("date");
+            entity.Property(e => e.Moneda).HasMaxLength(3).IsUnicode(false).IsFixedLength().HasDefaultValue("ARS");
+            entity.Property(e => e.FechaGeneracion).HasColumnType("datetime2(0)");
+            entity.Property(e => e.FechaImportacion).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.CantidadRegistros).HasDefaultValue(0);
+            entity.Property(e => e.TotalDeclarado).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalCalculado).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.HasIndex(e => e.Lote).IsUnique().HasDatabaseName("UX_VentasImportaciones_Lote");
+            entity.HasIndex(e => new { e.IdLocal, e.TipoFuente, e.HashSHA256 }).IsUnique().HasDatabaseName("UX_VentasImportaciones_Local_Fuente_Hash");
+            entity.HasIndex(e => new { e.IdLocal, e.PeriodoDesde, e.PeriodoHasta }).HasDatabaseName("IX_VentasImportaciones_Periodo");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasImportaciones_Locales");
+            entity.HasOne(e => e.IdUnidadNegocioNavigation).WithMany()
+                .HasForeignKey(e => e.IdUnidadNegocio).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasImportaciones_UnidadesNegocio");
+            entity.HasOne(e => e.IdUsuarioNavigation).WithMany()
+                .HasForeignKey(e => e.IdUsuario).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasImportaciones_Usuarios");
+        });
+
+        modelBuilder.Entity<VentaOperacion>(entity =>
+        {
+            entity.ToTable("VentasOperaciones");
+            entity.Property(e => e.IdVenta).HasMaxLength(60);
+            entity.Property(e => e.TurnoId).HasMaxLength(60);
+            entity.Property(e => e.Turno).HasMaxLength(80);
+            entity.Property(e => e.Fecha).HasColumnType("datetime2(0)");
+            entity.Property(e => e.FechaNegocio).HasColumnType("date");
+            entity.Property(e => e.FechaFiscal).HasColumnType("date");
+            entity.Property(e => e.FechaEntrega).HasColumnType("datetime2(0)");
+            entity.Property(e => e.PuntoDeVenta).HasMaxLength(60);
+            entity.Property(e => e.TipoDocumento).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.NumeroDocumento).HasMaxLength(60);
+            entity.Property(e => e.RazonSocial).HasMaxLength(200);
+            entity.Property(e => e.TipoComprobante).HasMaxLength(80);
+            entity.Property(e => e.NroComp).HasMaxLength(80);
+            entity.Property(e => e.CAE).HasMaxLength(60);
+            entity.Property(e => e.Anular).HasMaxLength(30);
+            entity.Property(e => e.Identificador).HasMaxLength(100);
+            entity.Property(e => e.Mesa).HasMaxLength(60);
+            entity.Property(e => e.Concepto).HasMaxLength(250);
+            entity.Property(e => e.Mozo).HasMaxLength(160);
+            entity.Property(e => e.Canal).HasMaxLength(80);
+            entity.Property(e => e.IdCliente).HasMaxLength(60);
+            entity.Property(e => e.ClienteNombre).HasMaxLength(160);
+            entity.Property(e => e.IdMozo).HasMaxLength(60);
+            entity.Property(e => e.MozoNombre).HasMaxLength(160);
+            entity.Property(e => e.Subtotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Descuento).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.Recargo).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.Impuestos).HasColumnType("decimal(18, 2)").HasDefaultValue(0m);
+            entity.Property(e => e.Total).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalOrigen).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.FormaPagoOriginal).HasMaxLength(160);
+            entity.Property(e => e.ImporteCobrado).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TarjetaVip).HasMaxLength(80);
+            entity.Property(e => e.Anulada).HasDefaultValue(false);
+            entity.Property(e => e.FechaAnulacion).HasColumnType("datetime2(0)");
+            entity.Property(e => e.MotivoAnulacion).HasMaxLength(250);
+            entity.HasIndex(e => new { e.IdLocal, e.IdVenta }).IsUnique().HasDatabaseName("UX_VentasOperaciones_Local_IdVenta");
+            entity.HasIndex(e => e.IdImportacion).HasDatabaseName("IX_VentasOperaciones_Importacion");
+            entity.HasIndex(e => new { e.IdLocal, e.FechaNegocio }).HasDatabaseName("IX_VentasOperaciones_Local_Fecha");
+            entity.HasIndex(e => new { e.IdLocal, e.IdCliente }).HasFilter("[IdCliente] IS NOT NULL").HasDatabaseName("IX_VentasOperaciones_Cliente");
+            entity.HasIndex(e => new { e.IdLocal, e.IdMozo }).HasFilter("[IdMozo] IS NOT NULL").HasDatabaseName("IX_VentasOperaciones_Mozo");
+            entity.HasOne(e => e.IdImportacionNavigation).WithMany(e => e.Operaciones)
+                .HasForeignKey(e => e.IdImportacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasOperaciones_Importaciones");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasOperaciones_Locales");
+        });
+
+        modelBuilder.Entity<VentaMedioPagoDetectado>(entity =>
+        {
+            entity.ToTable("VentasMediosPagoDetectados");
+            entity.Property(e => e.CodigoOrigen).HasMaxLength(60);
+            entity.Property(e => e.NombreOrigen).HasMaxLength(120);
+            entity.Property(e => e.NombreNormalizado).HasMaxLength(120);
+            entity.Property(e => e.Activo).HasDefaultValue(true);
+            entity.Property(e => e.FechaDeteccion).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.HasIndex(e => new { e.NombreNormalizado, e.CodigoOrigen }).IsUnique().HasDatabaseName("UX_VentasMediosPagoDetectados_Origen");
+            entity.HasOne(e => e.IdMedioPagoNavigation).WithMany()
+                .HasForeignKey(e => e.IdMedioPago).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasMediosPagoDetectados_MediosPago");
+        });
+
+        modelBuilder.Entity<VentaPago>(entity =>
+        {
+            entity.ToTable("VentasPagos");
+            entity.Property(e => e.IdPago).HasMaxLength(60);
+            entity.Property(e => e.Importe).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Moneda).HasMaxLength(3).IsUnicode(false).IsFixedLength().HasDefaultValue("ARS");
+            entity.Property(e => e.Referencia).HasMaxLength(120);
+            entity.HasIndex(e => e.IdOperacion).HasDatabaseName("IX_VentasPagos_Operacion");
+            entity.HasOne(e => e.IdOperacionNavigation).WithMany(e => e.Pagos)
+                .HasForeignKey(e => e.IdOperacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasPagos_Operaciones");
+            entity.HasOne(e => e.IdMedioDetectadoNavigation).WithMany(e => e.Pagos)
+                .HasForeignKey(e => e.IdMedioDetectado).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasPagos_MediosDetectados");
+        });
+
+        modelBuilder.Entity<VentaSnapshotDiario>(entity =>
+        {
+            entity.ToTable("VentasSnapshotsDiarios");
+            entity.Property(e => e.Fecha).HasColumnType("date");
+            entity.Property(e => e.VentaBruta).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.NotaCredito).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Descuentos).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Impuestos).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaNeta).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaFueraSalonDia).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaFueraSalonNoche).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaFueraSalonTotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaSalonDia).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaSalonNoche).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.VentaSalonTotal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.SushiGift).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.ValorizacionSushiGift).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CierreZBruto).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CierreZNotas).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.CierreZNeto).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.PorcentajeZ).HasColumnType("decimal(9, 4)");
+            entity.Property(e => e.DiaSemana).HasMaxLength(20);
+            entity.Property(e => e.EstadoCompletitud).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.HojaOrigen).HasMaxLength(128);
+            entity.Property(e => e.TotalCobrado).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.FechaCalculado).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.HasIndex(e => new { e.IdLocal, e.Fecha }).IsUnique().HasDatabaseName("UX_VentasSnapshotsDiarios_Local_Fecha");
+            entity.HasIndex(e => e.IdImportacion).HasFilter("[IdImportacion] IS NOT NULL").HasDatabaseName("IX_VentasSnapshotsDiarios_Importacion");
+            entity.HasOne(e => e.IdImportacionNavigation).WithMany()
+                .HasForeignKey(e => e.IdImportacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasSnapshotsDiarios_Importaciones");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasSnapshotsDiarios_Locales");
+        });
+
+        modelBuilder.Entity<VentaAjuste>(entity =>
+        {
+            entity.ToTable("VentasAjustes");
+            entity.Property(e => e.Fecha).HasColumnType("date");
+            entity.Property(e => e.IdVentaOrigen).HasMaxLength(60);
+            entity.Property(e => e.ValorOriginal).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.ValorCobrado).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Diferencia).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Categoria).HasMaxLength(40).IsUnicode(false);
+            entity.Property(e => e.Porcentaje).HasColumnType("decimal(9, 4)");
+            entity.Property(e => e.Regla).HasMaxLength(250);
+            entity.Property(e => e.Estado).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Tipo).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.Importe).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Motivo).HasMaxLength(300);
+            entity.Property(e => e.DatosOrigen).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.HasIndex(e => new { e.IdLocal, e.Fecha }).HasDatabaseName("IX_VentasAjustes_Local_Fecha");
+            entity.HasIndex(e => e.IdImportacion).HasFilter("[IdImportacion] IS NOT NULL").HasDatabaseName("IX_VentasAjustes_Importacion");
+            entity.HasOne(e => e.IdOperacionNavigation).WithMany(e => e.Ajustes)
+                .HasForeignKey(e => e.IdOperacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasAjustes_Operaciones");
+            entity.HasOne(e => e.IdImportacionNavigation).WithMany()
+                .HasForeignKey(e => e.IdImportacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasAjustes_Importaciones");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasAjustes_Locales");
+            entity.HasOne(e => e.IdUsuarioNavigation).WithMany()
+                .HasForeignKey(e => e.IdUsuario).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasAjustes_Usuarios");
+        });
+
+        modelBuilder.Entity<VentaIncidencia>(entity =>
+        {
+            entity.ToTable("VentasIncidencias");
+            entity.Property(e => e.Tipo).HasMaxLength(40).IsUnicode(false);
+            entity.Property(e => e.Severidad).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Estado).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.Codigo).HasMaxLength(50).IsUnicode(false);
+            entity.Property(e => e.Descripcion).HasMaxLength(500);
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.FechaResuelve).HasColumnType("datetime2(0)");
+            entity.HasIndex(e => new { e.Estado, e.Severidad, e.FechaRegistra }).HasDatabaseName("IX_VentasIncidencias_Estado");
+            entity.HasOne(e => e.IdImportacionNavigation).WithMany(e => e.Incidencias)
+                .HasForeignKey(e => e.IdImportacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasIncidencias_Importaciones");
+            entity.HasOne(e => e.IdOperacionNavigation).WithMany(e => e.Incidencias)
+                .HasForeignKey(e => e.IdOperacion).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasIncidencias_Operaciones");
+            entity.HasOne(e => e.IdUsuarioResuelveNavigation).WithMany()
+                .HasForeignKey(e => e.IdUsuarioResuelve).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasIncidencias_UsuarioResuelve");
+        });
+
+        modelBuilder.Entity<VentaConciliacion>(entity =>
+        {
+            entity.ToTable("VentasConciliaciones");
+            entity.Property(e => e.PeriodoDesde).HasColumnType("date");
+            entity.Property(e => e.PeriodoHasta).HasColumnType("date");
+            entity.Property(e => e.Estado).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.TotalOperaciones).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalPagos).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalAjustes).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Diferencia).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalDetalle).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalSnapshot).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.TotalCierreZ).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DiferenciaDetalleSnapshot).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DiferenciaSnapshotZ).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.DiferenciaDetalleZ).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.Observaciones).HasMaxLength(500);
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime2(0)").HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.FechaCierre).HasColumnType("datetime2(0)");
+            entity.HasIndex(e => new { e.IdLocal, e.PeriodoDesde, e.PeriodoHasta }).IsUnique().HasDatabaseName("UX_VentasConciliaciones_Local_Periodo");
+            entity.HasIndex(e => new { e.IdImportacionDetalle, e.IdImportacionSnapshot }).HasDatabaseName("IX_VentasConciliaciones_Importaciones");
+            entity.HasOne(e => e.IdImportacionDetalleNavigation).WithMany()
+                .HasForeignKey(e => e.IdImportacionDetalle).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasConciliaciones_ImportacionDetalle");
+            entity.HasOne(e => e.IdImportacionSnapshotNavigation).WithMany()
+                .HasForeignKey(e => e.IdImportacionSnapshot).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasConciliaciones_ImportacionSnapshot");
+            entity.HasOne(e => e.IdLocalNavigation).WithMany()
+                .HasForeignKey(e => e.IdLocal).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasConciliaciones_Locales");
+            entity.HasOne(e => e.IdUsuarioNavigation).WithMany()
+                .HasForeignKey(e => e.IdUsuario).OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_VentasConciliaciones_Usuarios");
         });
 
         OnModelCreatingPartial(modelBuilder);

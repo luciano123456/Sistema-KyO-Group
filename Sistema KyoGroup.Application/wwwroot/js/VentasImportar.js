@@ -1,601 +1,701 @@
 (function () {
     'use strict';
+    const C = window.VentasCore;
+    const input = document.getElementById('vxFile');
+    const UI = window.VentasImportUI;
+    const Lote = window.VentasImportLote;
+    if (!C || !input || !UI) return;
+    const previewHost = document.getElementById('vxPreview');
+    const localSelect = document.getElementById('vxImportLocal');
+    let preview = null, locales = [];
+    /* Una sola fuente de verdad para el local elegido (id como texto, '' si no hay). */
+    let idLocal = '', busy = false, verifyToken = 0;
+    /* Los select pasan por Select2 (site-select2.js), que avisa los cambios con jQuery: addEventListener no se entera. */
+    const jq = window.jQuery;
+    const preLocalBox = localSelect.closest('.vx-prelocal');
+    const showPreLocal = show => preLocalBox?.classList.toggle('d-none', !show);
+    const drop = document.getElementById('vxDrop');
+    /** Con el Excel ya leído: paso 3 hasta que haya al menos un local elegido, paso 4 cuando ya se puede cargar. Mientras se trabaja, manda VentasImportUI. */
+    const refreshSteps = () => {
+        if (UI.isBusy()) return;
+        UI.steps(!preview ? 1 : (preview.Transaccional ? !!idLocal : readyCount() > 0) ? 4 : 3);
+    };
+    const fmt = n => Number(n || 0).toLocaleString('es-AR');
+    const esc = C.esc;
+    const dash = '<span class="vxi-muted">—</span>';
 
-    let previews = [];
-    let locales = [];
-
-    function authHeaders(json) {
-        const h = { Authorization: 'Bearer ' + (window.token || localStorage.getItem('JwtToken') || '') };
-        if (json) h['Content-Type'] = 'application/json';
-        return h;
+    function optionList(selected) {
+        return '<option value="">Elegir local…</option>' + locales.map(x => `<option value="${Number(x.Id)}" ${Number(selected) === Number(x.Id) ? 'selected' : ''}>${esc(x.Nombre)}</option>`).join('');
+    }
+    function localName(id) {
+        const found = locales.find(x => Number(x.Id) === Number(id));
+        return found ? found.Nombre : '';
     }
 
-    function resumenCuerpoError(status, text, fallback) {
-        const snippet = String(text || '')
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 240);
-        const prefix = status ? `HTTP ${status}. ` : '';
-        if (!snippet) return prefix + fallback;
-        return prefix + snippet;
+    /* ---------- Resumen diario: un solo selector con los locales elegidos ---------- */
+    // Locales del Excel (origins), locales elegidos (chips: ids como texto) y, para los nombres que no
+    // coinciden con ningún local del sistema, la elección manual (manual: nombre del Excel -> id).
+    let origins = [], chips = [], manual = {};
+    const NAME_PREFIXES = ['local', 'sucursal', 'sushi', 'kyogroup', 'kyo'];
+    /** Misma regla que el servidor: sin tildes, mayúsculas ni símbolos, y sin prefijos como «Local» o «Sushi». */
+    function normName(value) {
+        let t = String(value || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+        // Se repite hasta que no quede ningún prefijo (p. ej. «Kyo Local Elcano»).
+        for (let again = true; again;) {
+            again = false;
+            NAME_PREFIXES.forEach(p => { if (t.startsWith(p) && t.length > p.length) { t = t.slice(p.length); again = true; } });
+        }
+        return t;
     }
-
-    async function parseResponseJson(r) {
-        const ct = (r.headers.get('content-type') || '').toLowerCase();
-        const text = await r.text();
-        const looksJson = /^\s*[\[{]/.test(text || '');
-        if (ct.includes('json') || looksJson) {
-            try {
-                return JSON.parse(text);
-            } catch {
-                throw new Error(resumenCuerpoError(r.status, text, 'El servidor devolvió un JSON inválido.'));
+    /** true si los dos textos difieren en a lo sumo un carácter (uno de más, de menos o cambiado): «Alcano» ~ «Elcano». */
+    function nearName(a, b) {
+        if (a === b) return true;
+        if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+        let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+        if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+        const [s, l] = a.length < b.length ? [a, b] : [b, a];
+        return s.slice(i) === l.slice(i + 1);
+    }
+    /** Busca en una lista de locales el que corresponde al nombre del Excel: igual, o el único que lo contiene. */
+    function findLocal(origin, pool) {
+        const n = normName(origin);
+        if (!n) return null;
+        const named = pool.map(x => ({ x, n: normName(x.Nombre) })).filter(e => e.n);
+        const exact = named.find(e => e.n === n);
+        if (exact) return exact.x;
+        const part = named.filter(e => e.n.includes(n) || n.includes(e.n));
+        return part.length === 1 ? part[0].x : null;
+    }
+    /** Sugerencia para el aviso: el local que coincide, o el único casi igual (errores de tipeo). Nunca se elige solo por parecido. */
+    function suggestLocal(origin, pool) {
+        const exact = findLocal(origin, pool);
+        if (exact) return exact;
+        const n = normName(origin);
+        const near = pool.filter(x => { const m = normName(x.Nombre); return m && nearName(n, m); });
+        return near.length === 1 ? near[0] : null;
+    }
+    const chipLocals = () => chips.map(id => locales.find(x => String(Number(x.Id)) === id)).filter(Boolean);
+    /** Para cada nombre del Excel: el local elegido (chip o elección manual) y si existe algún local con ese nombre. */
+    function localPlan() {
+        const picked = chipLocals();
+        return origins.map(origin => {
+            const chip = findLocal(origin, picked);
+            const manualId = Number(manual[origin] || 0);
+            return { origin, id: chip ? Number(chip.Id) : manualId, candidate: suggestLocal(origin, locales) };
+        });
+    }
+    const readyCount = () => localPlan().filter(p => p.id > 0).length;
+    const unitOf = x => Number(x.IdCombo) > 0 ? String(x.NombreCombo || `Unidad ${x.IdCombo}`) : '';
+    /** Locales a elegir al principio: los de la unidad de negocio donde más nombres del Excel se reconocen. */
+    function autoChips(list) {
+        const units = [...new Set(locales.map(x => Number(x.IdCombo) || 0))];
+        let best = [], bestScore = 0;
+        (units.length > 1 ? units : [units[0]]).forEach(u => {
+            const pool = locales.filter(x => (Number(x.IdCombo) || 0) === u);
+            const found = list.map(o => findLocal(o, pool)).filter(Boolean);
+            if (found.length > bestScore) { best = found; bestScore = found.length; }
+        });
+        return [...new Set(best.map(x => String(Number(x.Id))))];
+    }
+    function localOptionsMulti() {
+        const opt = x => `<option value="${Number(x.Id)}" ${chips.includes(String(Number(x.Id))) ? 'selected' : ''}>${esc(x.Nombre)}</option>`;
+        const groups = new Map();
+        locales.forEach(x => { const u = unitOf(x); groups.set(u, [...(groups.get(u) || []), x]); });
+        const named = [...groups.keys()].filter(Boolean);
+        if (!named.length) return locales.map(opt).join('');
+        return named.map(u => `<optgroup label="${esc(u)}">${groups.get(u).map(opt).join('')}</optgroup>`).join('') + (groups.get('') || []).map(opt).join('');
+    }
+    const listText = names => names.map(n => esc(n)).join(', ');
+    function localStatusHtml() {
+        const plan = localPlan(), total = plan.length, ready = plan.filter(p => p.id > 0).length;
+        const names = listText(origins);
+        const found = `Encontramos ${total} ${total === 1 ? 'local' : 'locales'} en el archivo: ${names}`;
+        const missing = plan.filter(p => !(p.id > 0));
+        let main, tone;
+        if (!total) { main = 'No encontramos locales en este archivo.'; tone = 'bad'; }
+        else if (!chips.length && !ready) { main = `${found}. Elegí al menos un local para poder cargarlo.`; tone = 'warn'; }
+        else if (!missing.length) { main = `${found} — ${total === 1 ? 'reconocido' : 'todos reconocidos'}.`; tone = 'ok'; }
+        else { main = `${found} — falta reconocer: ${listText(missing.map(p => p.origin))}.`; tone = 'warn'; }
+        const extras = chipLocals().filter(l => !origins.some(o => findLocal(o, [l])));
+        const count = `<span class="vxi-local-count">${chips.length} ${chips.length === 1 ? 'local elegido' : 'locales elegidos'}${ready ? ` · se van a cargar ${ready} de ${total}` : ''}.</span>`;
+        const extra = extras.length ? `<span class="vxi-local-count">${extras.length === 1 ? 'Este local elegido no figura' : 'Estos locales elegidos no figuran'} en el archivo y no se usa${extras.length === 1 ? '' : 'n'}: ${listText(extras.map(l => l.Nombre))}.</span>` : '';
+        const icon = tone === 'ok' ? 'fa-check-circle' : tone === 'bad' ? 'fa-times-circle' : 'fa-exclamation-triangle';
+        return `<div class="vxi-local-line vxi-local-line--${tone}"><i class="fa ${icon}" aria-hidden="true"></i><span>${main}</span></div>${count}${extra}`;
+    }
+    function localWarnHtml() {
+        // Nombres que sí existen en el sistema pero no están entre los chips: se pueden agregar con un toque.
+        // Los que no existen en el sistema: aviso simple (se agregan desde el selector si existen, o se eligen abajo).
+        return localPlan().filter(p => !(p.id > 0)).map(p => p.candidate
+            ? `<li><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><span>El local «${esc(p.origin)}» del archivo no está entre los elegidos — sus ventas no se cargarán.</span><button type="button" class="btn btn-sm btn-outline-secondary vxi-local-add" data-add-local="${Number(p.candidate.Id)}">Agregar «${esc(p.candidate.Nombre)}»</button></li>`
+            : `<li><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><span>El local «${esc(p.origin)}» del archivo no está entre los locales que tenés asignados. Agregalo en el selector o sus ventas no se cargarán.</span></li>`).join('');
+    }
+    /** Redibuja el estado de los locales (texto, avisos, tarjetas de arriba y botón) a partir del estado actual. */
+    function paintLocales() {
+        const status = document.getElementById('vxLocalStatus'), warn = document.getElementById('vxLocalWarn');
+        if (!status || !preview?.Consolidado) return;
+        status.innerHTML = localStatusHtml();
+        const w = localWarnHtml();
+        warn.innerHTML = w; warn.hidden = !w;
+        replaceKpi('vxKpiLocales', localsKpi());
+        refreshStatus(); updateConfirm();
+    }
+    function localsKpi() {
+        const total = origins.length, ready = readyCount();
+        return kpi('fa-map-marker', 'Locales', total ? `${ready} de ${total} listos` : 'Ninguno en el archivo', total && ready === total ? 'ok' : 'warn', 'vxKpiLocales');
+    }
+    /** Único punto donde cambian los locales elegidos del resumen diario. */
+    function setChips(values) {
+        const next = [...new Set((values || []).map(v => String(Number(v))).filter(v => locales.some(x => String(Number(x.Id)) === v)))];
+        chips = next;
+        const select = document.getElementById('vxMapLocales');
+        if (select) {
+            const current = [...select.selectedOptions].map(o => o.value).sort().join(',');
+            if (current !== [...next].sort().join(',')) {
+                if (jq) jq(select).val(next).trigger('change.select2');
+                else [...select.options].forEach(o => { o.selected = next.includes(o.value); });
             }
+            select.classList.remove('is-invalid');
         }
-        throw new Error(resumenCuerpoError(r.status, text, 'El servidor no devolvió JSON (posible error interno de ASP.NET).'));
+        const msg = document.getElementById('vxLocalMsg'); if (msg) msg.hidden = true;
+        paintLocales();
+    }
+    function setManual(origin, value) {
+        const id = locales.some(x => Number(x.Id) === Number(value)) ? Number(value) : 0;
+        if (id) manual[origin] = id; else delete manual[origin];
+        const msg = document.getElementById('vxLocalMsg'); if (msg) msg.hidden = true;
+        paintLocales();
+    }
+    function initSelect2Multi(select) {
+        if (!select || !jq || !jq.fn?.select2 || jq(select).data('select2')) return;
+        jq(select).select2({ width: '100%', placeholder: 'Agregar local…', closeOnSelect: false, dropdownParent: jq(document.body), language: { noResults: () => 'Sin resultados' } });
+        // El build normal de Select2 no trae dropdownCssClass: la lista (que vive en <body>) se marca al abrirla para poder darle estilo propio.
+        jq(select).on('select2:open', () => jq('.select2-container--open .select2-dropdown').addClass('vxi-s2-drop'));
     }
 
-    function money(n) {
-        return Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
+    /* ---------- Piezas visuales ---------- */
+    function card(icon, title, subtitle, body, extra) {
+        return `<section class="vxi-card ${extra?.cls || ''}"${extra?.id ? ` id="${extra.id}"` : ''}>
+            <header class="vxi-card-head">
+                <span class="vxi-card-icon" aria-hidden="true"><i class="fa ${icon}"></i></span>
+                <div class="vxi-card-titles"><h3>${title}</h3>${subtitle ? `<p>${subtitle}</p>` : ''}</div>
+                ${extra?.side || ''}
+            </header>
+            <div class="vxi-card-body">${body}</div>
+        </section>`;
     }
-
-    function toInputDate(v) {
-        if (!v) return '';
-        const d = new Date(v);
-        if (isNaN(d)) return '';
-        return d.toISOString().slice(0, 10);
+    function kpi(icon, label, value, tone, id) {
+        return `<div class="vxi-kpi vxi-kpi--${tone || 'base'}">
+            <span class="vxi-kpi-icon" aria-hidden="true"><i class="fa ${icon}"></i></span>
+            <div class="vxi-kpi-text"><small>${label}</small><strong${id ? ` id="${id}"` : ''}>${value}</strong></div>
+        </div>`;
     }
-
-    function getSessionUserName() {
-        try {
-            const raw = localStorage.getItem('userSession');
-            if (!raw) return '—';
-            const u = JSON.parse(raw);
-            if (!u) return '—';
-            const full = `${u.Nombre || ''} ${u.Apellido || ''}`.trim().replace(/\s+/g, ' ');
-            if (full) return full;
-            if (u.Usuario) return String(u.Usuario);
-            return '—';
-        } catch {
-            return '—';
+    function periodText(x) {
+        if (!x.PeriodoDesde && !x.PeriodoHasta) return '—';
+        const a = C.date(x.PeriodoDesde), b = C.date(x.PeriodoHasta);
+        return a === b ? a : `${a} al ${b}`;
+    }
+    function statusKpi(x, totals) {
+        const id = 'vxKpiEstado';
+        if (preview?.Transaccional === x && !idLocal) return kpi('fa-map-marker', 'Estado', 'Falta elegir el local', 'warn', id);
+        if (preview?.Consolidado === x && origins.length) {
+            const ready = readyCount();
+            if (!ready) return kpi('fa-map-marker', 'Estado', 'Falta elegir los locales', 'warn', id);
+            if (ready < origins.length) return kpi('fa-map-marker', 'Estado', 'Faltan locales por elegir', 'warn', id);
         }
+        if (x.YaImportado) return kpi('fa-repeat', 'Estado', 'Ya cargado antes', 'warn', id);
+        if (totals.error) return kpi('fa-times-circle', 'Estado', 'Con errores', 'bad', id);
+        if (totals.review) return kpi('fa-exclamation-triangle', 'Estado', 'Para revisar', 'warn', id);
+        return kpi('fa-check-circle', 'Estado', 'Todo en orden', 'ok', id);
+    }
+    function localKpi() {
+        const name = localName(idLocal);
+        return kpi('fa-map-marker', 'Local', name ? esc(name) : 'Sin elegir', name ? 'base' : 'warn', 'vxKpiLocal');
+    }
+    /** Redibuja una tarjeta de arriba (Local o Estado) a partir del estado actual. */
+    function replaceKpi(id, html) {
+        const tile = document.getElementById(id)?.closest('.vxi-kpi');
+        if (tile) tile.outerHTML = html;
     }
 
-    function lineaSeleccionada(l) {
-        return !!(l && l.Incluir === true);
-    }
-
-    function tieneVinculo(l) {
-        if (!l) return false;
-        const tipo = (l.TipoVinculo || '').toString();
-        return tipo === 'Receta' || tipo === 'Insumo' || !!l.IdReceta || !!l.IdInsumo || !!l.Matched;
-    }
-
-    function ordenarLineasPreview(p) {
-        const list = p.Lineas;
-        if (!list || list.length < 2) return;
-        list.forEach((l, i) => { if (l._ord == null) l._ord = i; });
-        list.sort((a, b) => {
-            const va = tieneVinculo(a) ? 0 : 1;
-            const vb = tieneVinculo(b) ? 0 : 1;
-            if (va !== vb) return va - vb;
-            const ta = Number(a.Subtotal || 0);
-            const tb = Number(b.Subtotal || 0);
-            if (tb !== ta) return tb - ta;
-            return (a._ord || 0) - (b._ord || 0);
-        });
-    }
-
-    function vinculoBadge(l) {
-        const title = 'Producto del Excel = SKU de una receta o insumo del sistema';
-        const tipo = (l.TipoVinculo || '').toString();
-        if (tipo === 'Receta' || l.IdReceta) {
-            return `<span class="vt-badge-ok" title="${title}">Receta</span>`;
+    /* ---------- Avisos ---------- */
+    function incidentsBody(list) {
+        if (!list?.length) {
+            return '<div class="vxi-allgood"><i class="fa fa-check-circle" aria-hidden="true"></i><div><strong>Todo en orden</strong><span>No encontramos nada para revisar en este archivo.</span></div></div>';
         }
-        if (tipo === 'Insumo' || l.IdInsumo) {
-            return `<span class="vt-badge-insumo" title="${title}">Insumo</span>`;
-        }
-        if (l.Matched) {
-            return `<span class="vt-badge-ok" title="${title}">Vinculado</span>`;
-        }
-        return `<span class="vt-badge-miss" title="${title}">Sin vínculo</span>`;
+        const summary = C.issueSummary(list);
+        const lead = summary.totals.error
+            ? 'Las filas con error no se van a cargar; el resto sí.'
+            : summary.totals.review
+                ? 'Podés cargar el archivo igual y revisar estos casos después.'
+                : 'No hace falta hacer nada; podés cargar el archivo.';
+        return `<p class="vxi-lead">Encontramos ${esc(summary.text)}. ${lead}</p><div class="vxi-issues">${C.issuesHtml(list, { rowKey: i => C.issueRef(i)?.key || null })}</div>`;
     }
 
-    function setSteps(active) {
-        document.querySelectorAll('#vtSteps .vt-step').forEach(el => {
-            el.classList.toggle('is-active', Number(el.dataset.step) <= active);
-        });
+    /* ---------- Archivo + estado de verificación ---------- */
+    function verifiedNote(x) {
+        if (x.Operaciones && !idLocal) return `<div class="vxi-note vxi-note--info"><i class="fa fa-info-circle" aria-hidden="true"></i><div><strong>Falta elegir el local</strong><span>Cuando elijas el local, comprobamos si este archivo ya se cargó antes.</span></div></div>`;
+        return x.YaImportado
+            ? `<div class="vxi-note vxi-note--warn"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><div><strong>Este archivo ya se cargó antes</strong><span>El sistema lo reconoce y no lo carga dos veces. Si querés volver a cargarlo, activá «Reemplazar» abajo.</span></div></div>`
+            : `<div class="vxi-note vxi-note--ok"><i class="fa fa-shield" aria-hidden="true"></i><div><strong>Archivo nuevo</strong><span>No se cargó antes. Si lo subís otra vez, el sistema lo reconoce y no se carga dos veces.</span></div></div>`;
+    }
+    function fileCard(x, kind) {
+        const hash = x.HashSHA256 || x.Hash || '';
+        const verified = `<div id="vxVerified">${verifiedNote(x)}</div>`;
+        const code = hash ? `<details class="vxi-code"><summary>Ver código de verificación</summary><code>${esc(hash)}</code></details>` : '';
+        return `<section class="vxi-file">
+            <span class="vxi-file-icon" aria-hidden="true"><i class="fa fa-file-excel-o"></i></span>
+            <div class="vxi-file-text">
+                <span class="vxi-chip vxi-chip--info">${esc(kind)}</span>
+                <h2 title="${esc(x.NombreArchivo || '')}">${esc(x.NombreArchivo || 'Archivo')}</h2>
+            </div>
+        </section>${verified}${code}`;
     }
 
-    function updateConfirmBar() {
-        const bar = document.getElementById('vtConfirmBar');
-        const replacePanel = document.getElementById('vtReplacePanel');
-        if (!previews.length) {
-            bar.classList.add('d-none');
-            setSteps(1);
-            return;
-        }
-        bar.classList.remove('d-none');
-        setSteps(3);
+    /* ---------- Tabla con todas las filas del archivo ---------- */
+    // Solo se dibujan las filas que se ven (más unas pocas de margen), así 1.300 o 10.000 filas andan igual de rápido.
+    const ROW_BUFFER = 10, ROW_HEIGHT = 44;
+    let tbl = null;
+    const money = v => C.money(v);
+    const colDef = (h, w, num) => ({ h, w, num: !!num });
 
-        const validos = previews.filter(p => !p.Error);
-        let lineas = 0, vinculadas = 0, venta = 0;
-        validos.forEach(p => {
-            recalcularArchivo(p);
-            lineas += p.CantidadLineas || 0;
-            vinculadas += p.LineasMatched || 0;
-            venta += Number(p.TotalVenta || 0);
-        });
-
-        document.getElementById('sumArchivos').textContent = String(validos.length);
-        document.getElementById('sumLineas').textContent = String(lineas);
-        document.getElementById('sumVinculadas').textContent = String(vinculadas);
-        document.getElementById('sumVenta').textContent = money(venta);
-        if (replacePanel) replacePanel.classList.add('d-none');
-    }
-
-    async function loadLocales() {
-        const r = await fetch('/Locales/Lista', { headers: authHeaders() });
-        if (!r.ok) return [];
-        const data = await r.json();
-        return (data || []).map(l => ({
-            Id: l.Id,
-            Nombre: l.Nombre,
-            IdUnidadNegocio: l.IdCombo || l.IdUnidadNegocio || 0
-        }));
-    }
-
-    function recalcularArchivo(p) {
-        const incluidas = (p.Lineas || []).filter(lineaSeleccionada);
-        p.CantidadLineas = incluidas.length;
-        p.LineasMatched = incluidas.filter(tieneVinculo).length;
-        p.TotalVenta = incluidas.reduce((a, l) => a + Number(l.Subtotal || 0), 0);
-        p.TotalCosto = incluidas.reduce((a, l) => a + Number(l.SubtotalCosto || 0), 0);
-    }
-
-    function render() {
-        const host = document.getElementById('vtPreviewHost');
-        if (!previews.length) {
-            host.classList.add('d-none');
-            host.innerHTML = '';
-            updateConfirmBar();
-            return;
-        }
-        host.classList.remove('d-none');
-        setSteps(2);
-
-        const sessionUser = getSessionUserName();
-
-        host.innerHTML = previews.map((p, fi) => {
-            recalcularArchivo(p);
-            const cls = p.Error ? 'is-error' : (p.YaExiste ? 'is-dup' : '');
-            const opts = locales.map(l =>
-                `<option value="${l.Id}" data-un="${l.IdUnidadNegocio || 0}" ${p.IdLocalSugerido == l.Id ? 'selected' : ''}>${escapeHtml(l.Nombre)}</option>`
-            ).join('');
-
-            const rows = (p.Lineas || []).map((l, li) => {
-                const sel = lineaSeleccionada(l);
-                const excl = sel ? '' : 'excluir';
-                return `<tr class="${excl}" data-fi="${fi}" data-li="${li}">
-                    <td><input type="checkbox" class="form-check-input vt-chk" title="Incluir línea" ${sel ? 'checked' : ''} /></td>
-                    <td>${escapeHtml(l.Codigo)}</td>
-                    <td><input class="form-control form-control-sm vt-desc" value="${escapeAttr(l.Descripcion)}" /></td>
-                    <td>${escapeHtml(l.Rubro || '')}</td>
-                    <td><input type="number" step="0.01" class="form-control form-control-sm vt-cant" value="${l.Cantidad}" /></td>
-                    <td><input type="number" step="0.01" class="form-control form-control-sm vt-precio" value="${l.PrecioUnitario}" /></td>
-                    <td><input type="number" step="0.01" class="form-control form-control-sm vt-sub" value="${l.Subtotal}" /></td>
-                    <td>${money(l.SubtotalCosto)}</td>
-                    <td>${vinculoBadge(l)}</td>
-                    <td><button type="button" class="btn btn-sm btn-outline-danger vt-del" title="Excluir línea"><i class="fa fa-trash-o"></i></button></td>
-                </tr>`;
-            }).join('');
-
-            return `<div class="vt-file-card ${cls}" data-fi="${fi}">
-                <div class="vt-file-head">
-                    <div>
-                        <div class="vt-file-name">${escapeHtml(p.NombreArchivo)}</div>
-                        ${p.Error ? `<div class="vt-file-error">${escapeHtml(p.Error)}</div>` : ''}
-                    </div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary ms-auto vt-remove-file"><i class="fa fa-times"></i> Quitar archivo</button>
-                </div>
-                ${p.YaExiste ? `<div class="vt-dup-banner vt-dup-banner--info">
-                    <i class="fa fa-info-circle"></i>
-                    <div>
-                        <strong>Ya hay ventas para este local y fecha</strong>
-                        <p>Al confirmar se actualiza la importación existente (#${p.IdImportacionExistente || '—'}) con estos datos.</p>
-                    </div>
-                </div>` : ''}
-                <div class="vt-meta-grid">
-                    <div class="vt-meta-item"><label>Empresa</label><div class="val">${escapeHtml(p.Empresa || '—')}</div></div>
-                    <div class="vt-meta-item vt-meta-item--accent">
-                        <label>Usuario</label>
-                        <div class="val">${escapeHtml(sessionUser)}</div>
-                    </div>
-                    <div class="vt-meta-item"><label>Fecha archivo</label><div class="val">${p.FechaExportacion ? new Date(p.FechaExportacion).toLocaleString('es-AR') : '—'}</div></div>
-                    <div class="vt-meta-item" title="Producto del Excel = SKU de una receta o insumo del sistema">
-                        <label>Ítems / vinculados</label>
-                        <div class="val vt-meta-lineas">${p.CantidadLineas} · ${p.LineasMatched} vinculados</div>
-                    </div>
-                    <div class="vt-meta-item vt-meta-item--money"><label>Total venta</label><div class="val vt-meta-venta">${money(p.TotalVenta)}</div></div>
-                </div>
-                <div class="vt-form-row">
-                    <div>
-                        <label>Local <span class="vt-req">*</span></label>
-                        <select class="form-select form-select-sm vt-local"><option value="0">Seleccionar...</option>${opts}</select>
-                    </div>
-                    <div>
-                        <label>Fecha de venta <span class="vt-req">*</span></label>
-                        <input type="date" class="form-control form-control-sm vt-fecha" value="${toInputDate(p.FechaSugerida)}" />
-                    </div>
-                </div>
-                ${p.Error ? '' : `<p class="vt-lines-hint"><i class="fa fa-info-circle"></i> Solo las líneas con receta o insumo vienen marcadas. Marcá manualmente las que estén sin vínculo si querés importarlas. <span class="vt-badge-ok">Receta</span> · <span class="vt-badge-insumo">Insumo</span> · <span class="vt-badge-miss">Sin vínculo</span></p>
-                <div class="vt-lines-wrap">
-                    <table class="table table-sm table-hover">
-                        <thead><tr>
-                            <th title="Incluir"></th><th>SKU</th><th>Descripción</th><th>Rubro</th><th>Cant.</th><th>Precio</th><th>Total</th><th>Costo sist.</th><th title="Producto del Excel = SKU de una receta o insumo del sistema">Vínculo</th><th></th>
-                        </tr></thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>`}
+    function tableCard(cols, total, withIssues) {
+        if (!total) return card('fa-table', 'Filas del archivo', '', '<div class="vxi-empty">Este archivo no tiene filas para mostrar.</div>');
+        const sub = 'Todas las filas que leímos del Excel. El número de la izquierda es el de la fila en tu archivo.';
+        const widths = cols.reduce((s, c) => s + c.w, 0);
+        const colgroup = cols.map(c => `<col style="width:${c.w}rem">`).join('');
+        const head = cols.map(c => `<th scope="col"${c.num ? ' class="vxi-num"' : ''}>${c.h}</th>`).join('');
+        const legend = withIssues
+            ? `<span class="vxi-legend" aria-hidden="true"><i class="vxi-dot vxi-dot--bad"></i>Error <i class="vxi-dot vxi-dot--warn"></i>Revisar <i class="vxi-dot vxi-dot--info"></i>Informativo</span>
+               <label class="vxi-rows-only" for="vxOnlyIssues"><input class="form-check-input" type="checkbox" id="vxOnlyIssues" /> Solo filas con avisos</label>`
+            : '';
+        const body = `<div class="vxi-rows-bar">
+                <span class="vxi-rows-count" id="vxRowsCount" aria-live="polite"></span>${legend}
+                <button class="btn btn-sm btn-outline-secondary vxi-rows-back" type="button" id="vxRowsBack" hidden><i class="fa fa-arrow-up" aria-hidden="true"></i> Volver a los avisos</button>
+            </div>
+            <div class="vxi-rows-note" id="vxRowsNote" role="status" hidden></div>
+            <div class="vxi-table-wrap vxi-table-wrap--rows" id="vxRows" tabindex="0" aria-label="Filas del archivo">
+                <table class="vxi-table vxi-table--rows" style="min-width:${widths}rem"><colgroup>${colgroup}</colgroup><thead><tr>${head}</tr></thead><tbody id="vxRowsBody"></tbody></table>
             </div>`;
-        }).join('');
-
-        updateConfirmBar();
+        return card('fa-table', 'Filas del archivo', sub, body, { id: 'vxRowsCard' });
     }
 
-    function escapeHtml(s) {
-        return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-    function escapeAttr(s) {
-        return escapeHtml(s).replace(/\n/g, ' ');
-    }
-
-    function syncFromDom() {
-        document.querySelectorAll('.vt-file-card').forEach(card => {
-            const fi = Number(card.dataset.fi);
-            const p = previews[fi];
-            if (!p) return;
-            const localSel = card.querySelector('.vt-local');
-            const fechaInp = card.querySelector('.vt-fecha');
-            p.IdLocalSugerido = Number(localSel?.value || 0) || null;
-            p.IdUnidadNegocioSugerido = Number(localSel?.selectedOptions?.[0]?.dataset?.un || 0) || p.IdUnidadNegocioSugerido;
-            p.FechaSugerida = fechaInp?.value || null;
-
-            card.querySelectorAll('tbody tr').forEach(tr => {
-                const li = Number(tr.dataset.li);
-                const l = p.Lineas[li];
-                if (!l) return;
-                l.Incluir = !!tr.querySelector('.vt-chk')?.checked;
-                l.Descripcion = tr.querySelector('.vt-desc')?.value ?? l.Descripcion;
-                l.Cantidad = Number(tr.querySelector('.vt-cant')?.value || 0);
-                l.PrecioUnitario = Number(tr.querySelector('.vt-precio')?.value || 0);
-                l.Subtotal = Number(tr.querySelector('.vt-sub')?.value || 0);
-            });
-            recalcularArchivo(p);
+    /** Une los avisos con su fila: devuelve fila → { nivel más grave, textos } */
+    function rowIssueMap(list) {
+        const map = new Map();
+        (list || []).forEach(issue => {
+            const ref = C.issueRef(issue);
+            if (!ref) return;
+            const level = C.levelOf(issue);
+            const item = map.get(ref.key) || { level, tips: [] };
+            if (C.LEVELS[level].order < C.LEVELS[item.level].order) item.level = level;
+            const text = C.issueText(issue);
+            item.tips.push(`${C.LEVELS[level].label}: ${text.length > 160 ? text.slice(0, 157) + '…' : text}`);
+            map.set(ref.key, item);
         });
+        return map;
     }
 
-    function refreshMetaTotals() {
-        document.querySelectorAll('.vt-file-card').forEach(card => {
-            const fi = Number(card.dataset.fi);
-            const p = previews[fi];
-            if (!p) return;
-            recalcularArchivo(p);
-            const lineasEl = card.querySelector('.vt-meta-lineas');
-            const ventaEl = card.querySelector('.vt-meta-venta');
-            if (lineasEl) lineasEl.textContent = `${p.CantidadLineas} · ${p.LineasMatched} vinculados`;
-            if (ventaEl) ventaEl.textContent = money(p.TotalVenta);
-        });
-        updateConfirmBar();
+    function rowHtml(r, index) {
+        const target = tbl.target === r.key;
+        const dot = r.level ? `<i class="vxi-dot vxi-dot--${C.LEVELS[r.level].css}" title="${esc(r.tips.join('\n'))}"></i>` : '<i class="vxi-dot vxi-dot--none"></i>';
+        const cls = `vxi-r${index % 2 ? ' is-alt' : ''}${r.cont ? ' is-cont' : ''}${r.level ? ` has-issue has-issue--${C.LEVELS[r.level].css}` : ''}${target ? ' is-target' : ''}`;
+        return `<tr class="${cls}" data-row-key="${esc(r.key)}"><td class="vxi-rowno">${dot}<span>${r.fila}</span></td>${r.cells}</tr>`;
     }
-
-    async function uploadFiles(fileList) {
-        if (!fileList || !fileList.length) return;
-        const fd = new FormData();
-        Array.from(fileList).forEach(f => fd.append('files', f));
-        const btn = document.getElementById('btnElegirArchivos');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Leyendo...';
-        try {
-            const r = await fetch('/Ventas/Previsualizar', { method: 'POST', headers: authHeaders(), body: fd });
-            const data = await parseResponseJson(r);
-            if (!r.ok) throw new Error((data && (data.mensaje || data.Mensaje)) || ('Error ' + r.status));
-            const incoming = Array.isArray(data) ? data : [];
-            incoming.forEach(p => {
-                (p.Lineas || []).forEach(l => { l.Incluir = tieneVinculo(l); });
-                ordenarLineasPreview(p);
-            });
-            previews = previews.concat(incoming);
-            render();
-        } catch (e) {
-            if (typeof errorModal === 'function') errorModal('Error al previsualizar: ' + (e.message || e));
-            else await vtAviso('Error al previsualizar: ' + (e.message || e), { soloOk: true, title: 'Error' });
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa fa-folder-open me-1"></i> Elegir archivos';
-            document.getElementById('vtFiles').value = '';
-        }
+    function spacer(px, cols) {
+        return px > 0 ? `<tr class="vxi-spacer" aria-hidden="true"><td colspan="${cols}" style="height:${px}px"></td></tr>` : '';
     }
-
-    async function confirmar() {
-        syncFromDom();
-        const archivos = [];
-        for (const p of previews) {
-            if (p.Error) continue;
-            const idLocal = Number(p.IdLocalSugerido || 0);
-            if (!idLocal) {
-                await vtAviso('Seleccioná el local para: ' + p.NombreArchivo, { soloOk: true, title: 'Local requerido' });
-                return;
-            }
-            if (!p.FechaSugerida) {
-                await vtAviso('Indicá la fecha de venta para: ' + p.NombreArchivo, { soloOk: true, title: 'Fecha requerida' });
-                return;
-            }
-            const lineas = (p.Lineas || []).filter(lineaSeleccionada).map(l => ({
-                Codigo: l.Codigo,
-                Descripcion: l.Descripcion,
-                Rubro: l.Rubro,
-                RubroCodigo: l.RubroCodigo,
-                Cantidad: Number(l.Cantidad || 0),
-                PrecioUnitario: Number(l.PrecioUnitario || 0),
-                Subtotal: Number(l.Subtotal || 0),
-                CostoUnitarioExcel: Number(l.CostoUnitarioExcel || 0)
-            }));
-            if (!lineas.length) {
-                await vtAviso('No quedan líneas para importar en: ' + p.NombreArchivo, { soloOk: true, title: 'Sin líneas' });
-                return;
-            }
-            archivos.push({
-                NombreArchivo: p.NombreArchivo,
-                Fecha: p.FechaSugerida,
-                IdLocal: idLocal,
-                IdUnidadNegocio: Number(p.IdUnidadNegocioSugerido || 0),
-                Empresa: p.Empresa,
-                Informe: p.Informe,
-                Lineas: lineas
-            });
-        }
-        if (!archivos.length) {
-            await vtAviso('Nada para importar.', { soloOk: true, title: 'Importar' });
+    function paintRows(force) {
+        const wrap = document.getElementById('vxRows'), body = document.getElementById('vxRowsBody');
+        if (!tbl || !wrap || !body) return;
+        const n = tbl.view.length, h = tbl.h;
+        const visible = Math.ceil(Math.max(wrap.clientHeight, 480) / h);
+        const first = Math.max(0, Math.min(n - 1, Math.floor((wrap.scrollTop - tbl.head) / h) - ROW_BUFFER));
+        const last = Math.min(n, first + visible + ROW_BUFFER * 2 + 1);
+        const sig = `${tbl.ver}|${first}|${last}|${tbl.target}|${h}`;
+        if (!force && sig === tbl.sig) return;
+        tbl.sig = sig;
+        let html = spacer(first * h, tbl.cols.length);
+        for (let i = first; i < last; i++) html += rowHtml(tbl.view[i], i);
+        body.innerHTML = html + spacer((n - last) * h, tbl.cols.length);
+    }
+    function scheduleRows() {
+        if (tbl.frame) return;
+        tbl.frame = requestAnimationFrame(() => { tbl.frame = 0; paintRows(); });
+    }
+    function rowsCountText() {
+        const total = tbl.rows.length, withIssues = tbl.rows.filter(r => r.level).length;
+        const el = document.getElementById('vxRowsCount');
+        if (!el) return;
+        const base = tbl.only ? `${fmt(tbl.view.length)} filas con avisos de ${fmt(total)}` : `${fmt(total)} ${total === 1 ? 'fila' : 'filas'}`;
+        el.textContent = !tbl.only && withIssues ? `${base} · ${fmt(withIssues)} con avisos` : base;
+    }
+    function setView() {
+        tbl.view = tbl.only ? tbl.rows.filter(r => r.level) : tbl.rows;
+        tbl.pos = new Map(tbl.view.map((r, i) => [r.key, i]));
+        tbl.ver++;
+        rowsCountText();
+    }
+    function initRows(rows, cols, issues) {
+        const wrap = document.getElementById('vxRows');
+        if (!wrap) { tbl = null; return; }
+        rows.forEach(r => { const m = issues.get(r.key); if (m) { r.level = m.level; r.tips = m.tips; } });
+        tbl = { rows, cols, view: rows, pos: null, only: false, h: ROW_HEIGHT, head: 40, target: null, timer: 0, frame: 0, ver: 0, sig: '' };
+        setView();
+        wrap.addEventListener('scroll', scheduleRows, { passive: true });
+        paintRows(true);
+        // Medimos la altura real de una fila y del encabezado para que el salto caiga justo.
+        const tr = wrap.querySelector('tr.vxi-r'), th = wrap.querySelector('thead');
+        if (th) tbl.head = th.offsetHeight;
+        if (tr && Math.abs(tr.offsetHeight - tbl.h) > 0.5) { tbl.h = tr.offsetHeight; paintRows(true); }
+    }
+    function rowsNote(text) {
+        const note = document.getElementById('vxRowsNote');
+        if (!note) return;
+        note.hidden = !text;
+        note.innerHTML = text ? `<i class="fa fa-info-circle" aria-hidden="true"></i> ${esc(text)}` : '';
+    }
+    /** Lleva la vista hasta la fila del Excel que menciona un aviso y la resalta unos segundos. */
+    function goToRow(key) {
+        const card = document.getElementById('vxRowsCard'), wrap = document.getElementById('vxRows');
+        if (!tbl || !card || !wrap) return;
+        const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        const fila = key.split(':')[1];
+        if (!tbl.rows.some(r => r.key === key)) {
+            rowsNote(`La fila ${fila} no aparece en la tabla porque no se va a cargar (tiene un error). Corregila en el Excel.`);
+            card.scrollIntoView({ behavior, block: 'start' });
             return;
         }
+        rowsNote('');
+        if (!tbl.pos.has(key)) {
+            tbl.only = false;
+            const box = document.getElementById('vxOnlyIssues'); if (box) box.checked = false;
+            setView();
+        }
+        tbl.target = key;
+        clearTimeout(tbl.timer);
+        tbl.timer = setTimeout(() => { if (tbl) { tbl.target = null; paintRows(); } }, 6000);
+        const idx = tbl.pos.get(key);
+        const top = Math.max(0, idx * tbl.h - (wrap.clientHeight - tbl.head - tbl.h) / 2);
+        // Dibujamos primero el tramo de destino, así la fila ya está lista cuando llegamos.
+        wrap.scrollTop = Math.abs(wrap.scrollTop - top) < wrap.clientHeight * 3 ? wrap.scrollTop : top;
+        paintRows(true);
+        wrap.scrollTo({ top, behavior });
+        card.scrollIntoView({ behavior, block: 'start' });
+        const back = document.getElementById('vxRowsBack'); if (back) back.hidden = false;
+    }
 
-        const btn = document.getElementById('btnConfirmarImport');
-        const host = document.getElementById('vtConfirmResult');
-        const run = async () => {
-            if (host) {
-                host.innerHTML = '<div class="vt-result-ok vt-result-summary vt-result-loading">'
-                    + '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>'
-                    + 'Importando ventas…</div>';
-            }
-            // Siempre reemplaza si ya existe local+fecha; el resumen lo explica
-            await confirmarConOpcion(archivos, true, false);
-        };
+    /* ---------- Local ---------- */
+    function localCardTrans() {
+        const body = `<div class="vxi-field">
+                <label for="vxPreviewLocal">¿De qué local son estas ventas?</label>
+                <select class="form-select" id="vxPreviewLocal">${optionList(idLocal)}</select>
+                <small>Todas las ventas de este archivo se cargan en el local que elijas. Solo ves los locales que tenés asignados.</small>
+                <div class="vxi-field-msg" id="vxLocalMsg" hidden></div>
+            </div>`;
+        return card('fa-map-marker', 'Local', 'Este archivo tiene las ventas de un solo local.', body, { id: 'vxLocalCard', cls: 'vxi-card--compact' });
+    }
+    function localCardConsolidated() {
+        if (!origins.length) return card('fa-map-marker', 'Locales del archivo', '', '<div class="vxi-empty">No encontramos locales en este archivo.</div>', { id: 'vxLocalCard' });
+        // Nombres del Excel que no se parecen a ningún local del sistema: se eligen a mano, solo esos.
+        const lost = origins.filter(o => !findLocal(o, locales));
+        const manualRows = lost.length
+            ? `<div class="vxi-manual"><p>Si en el sistema se llama distinto, elegí a cuál corresponde. Si lo dejás sin elegir, sus ventas no se cargan.</p>${lost.map((name, i) => `<div class="vxi-field"><label for="vxManual${i}">«${esc(name)}» del archivo</label><select class="form-select vx-map-local" id="vxManual${i}" data-origin="${esc(name)}"><option value="">No cargar sus ventas</option>${locales.map(x => `<option value="${Number(x.Id)}">${esc(x.Nombre)}</option>`).join('')}</select></div>`).join('')}</div>`
+            : '';
+        const body = `<div class="vxi-field vxi-field--chips">
+                <label for="vxMapLocales">Locales que se van a cargar</label>
+                <select class="form-select" id="vxMapLocales" multiple data-s2-skip>${localOptionsMulti()}</select>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-chips="all" title="Elige todos tus locales que aparecen en el archivo">Elegir todos</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-chips="none">Quitar todos</button>
+                </div>
+                <div class="vxi-local-status" id="vxLocalStatus" role="status" aria-live="polite">${localStatusHtml()}</div>
+                <ul class="vxi-local-warn" id="vxLocalWarn"${localWarnHtml() ? '' : ' hidden'}>${localWarnHtml()}</ul>
+                <div class="vxi-field-msg" id="vxLocalMsg" hidden></div>
+            </div>${manualRows}`;
+        return card('fa-map-marker', 'Locales del archivo', 'Estos son los locales tuyos que reconocimos en el Excel. Podés sacar o agregar locales.', body, { id: 'vxLocalCard' });
+    }
 
+    /* ---------- Render principal ---------- */
+    function renderTrans(x) {
+        const totals = C.issueSummary(x.Incidencias).totals;
+        const ventas = x.CantidadOperaciones || x.Operaciones?.length;
+        const kpis = [
+            kpi('fa-calendar', 'Período', periodText(x), 'base'),
+            kpi('fa-shopping-cart', 'Ventas', fmt(ventas), 'base'),
+            kpi('fa-usd', 'Total vendido', C.money(x.TotalCalculado), 'money'),
+            localKpi(),
+            statusKpi(x, totals)
+        ].join('');
+        const cols = [colDef('Fila', 7), colDef('Fecha', 7), colDef('N° de venta', 9), colDef('Canal', 11), colDef('Turno', 13), colDef('Comprobante', 13), colDef('Forma de pago', 13), colDef('Total', 9, true), colDef('Cobrado', 9, true)];
+        // Una fila por cada línea de pago del Excel: así el número coincide con el de los avisos.
+        const rows = [];
+        (x.Operaciones || []).forEach(o => {
+            const pagos = (o.Pagos || []).map(p => ({ p, fila: Number((String(p.IdPago || '').match(/:(\d+)$/) || [])[1]) || o.NumeroFilaOrigen }));
+            if (!pagos.length) pagos.push({ p: null, fila: o.NumeroFilaOrigen });
+            pagos.sort((a, b) => a.fila - b.fila).forEach((pg, i) => {
+                const first = i === 0, mute = first ? '' : ' class="vxi-muted"';
+                const total = first ? `<td class="vxi-num">${money(o.TotalOrigen ?? o.Total)}</td>` : `<td class="vxi-num">${dash}</td>`;
+                const paid = pg.p ? pg.p.Importe : o.ImporteCobrado;
+                rows.push({
+                    key: `t:${pg.fila}`, fila: pg.fila, cont: !first,
+                    cells: `<td${mute}>${C.date(o.Fecha)}</td><td${mute}>${esc(o.IdVenta)}</td><td${mute}>${o.Canal ? esc(o.Canal) : dash}</td><td${mute}>${o.Turno ? esc(o.Turno) : dash}</td><td${mute}>${esc(o.TipoComprobante || o.NroComp || '') || dash}</td><td>${pg.p?.MedioPagoOrigen ? esc(pg.p.MedioPagoOrigen) : dash}</td>${total}<td class="vxi-num">${money(paid)}</td>`
+                });
+            });
+        });
+        rows.sort((a, b) => a.fila - b.fila);
+        const extra = x.TotalDeclarado == null ? '' : `<p class="vxi-foot">Total que figura en el Excel: <strong>${C.money(x.TotalDeclarado)}</strong></p>`;
+        return { kpis, local: localCardTrans(), rows, cols, extra, kind: 'Ventas por ticket' };
+    }
+    function renderConsolidated(x) {
+        const totals = C.issueSummary(x.Incidencias).totals;
+        origins = [...new Set([...(x.Snapshots || []).map(v => v.LocalOrigen), ...(x.Ajustes || []).map(v => v.LocalOrigen)].filter(Boolean))];
+        manual = {}; chips = autoChips(origins);
+        const kpis = [
+            kpi('fa-calendar', 'Período', periodText(x), 'base'),
+            kpi('fa-list-alt', 'Días con resumen', fmt(x.CantidadSnapshots || x.Snapshots?.length), 'base'),
+            kpi('fa-usd', 'Venta neta total', C.money(x.TotalCalculado), 'money'),
+            localsKpi(),
+            statusKpi(x, totals)
+        ].join('');
+        const cols = [colDef('Fila', 7), colDef('Tipo', 13), colDef('Fecha', 7), colDef('Local en el Excel', 14), colDef('N° de venta', 10), colDef('Importe', 11, true), colDef('Estado', 12)];
+        const toRow = (v, sheet, type, amount) => ({
+            key: `${sheet}:${v.NumeroFilaOrigen}`, fila: v.NumeroFilaOrigen,
+            cells: `<td>${esc(type)}</td><td>${C.date(v.Fecha)}</td><td>${v.LocalOrigen ? esc(v.LocalOrigen) : dash}</td><td>${v.IdVentaOrigen ? esc(v.IdVentaOrigen) : dash}</td><td class="vxi-num">${money(amount)}</td><td>${v.Estado || v.EstadoCompletitud ? C.badge(v.Estado || v.EstadoCompletitud) : dash}</td>`
+        });
+        const rows = [
+            ...(x.Snapshots || []).map(v => toRow(v, 'h', 'Resumen del día', v.VentaNeta)),
+            ...(x.Ajustes || []).map(v => toRow(v, 'c', 'Diferencia de cobro', v.Diferencia))
+        ];
+        const extra = '<p class="vxi-foot">Se cargan las hojas HISTORICO y CONTROL $1. La hoja BASE no se carga porque repite datos.</p>';
+        return { kpis, local: localCardConsolidated(), rows, cols, extra, kind: 'Resumen diario de locales' };
+    }
+    function render() {
+        const x = preview.Transaccional || preview.Consolidado;
+        const r = preview.Transaccional ? renderTrans(x) : renderConsolidated(x);
+        const issuesCount = (x.Incidencias || []).length;
+        const issueSide = issuesCount ? `<span class="vxi-count-chip" title="Cantidad de avisos">${fmt(issuesCount)}</span>` : '';
+        previewHost.innerHTML = `
+            ${card('fa-file-text-o', 'Archivo elegido', 'Revisá que sea el correcto antes de cargarlo.', fileCard(x, r.kind), { cls: 'vxi-card--file' })}
+            <div class="vxi-kpis">${r.kpis}</div>
+            ${r.local}
+            ${card('fa-bell', 'Avisos sobre el archivo', 'Cosas que encontramos al leerlo. Tocá «Ver detalle» y después una fila para verla en la tabla.', incidentsBody(x.Incidencias), { side: issueSide, id: 'vxIssuesCard' })}
+            ${tableCard(r.cols, r.rows.length, [...rowIssueMap(x.Incidencias).keys()].some(k => r.rows.some(row => row.key === k)))}${r.extra}
+            <div class="vxi-actionbar" id="vxActionBar">
+                <div class="vxi-action-msg" id="vxActionMsg" role="alert" hidden></div>
+                <div class="vxi-action-row">
+                    <label class="vxi-replace" for="vxReplace">
+                        <input class="form-check-input" type="checkbox" id="vxReplace" />
+                        <span><strong>Reemplazar si ya estaba cargado</strong><small>Úsalo solo si estas ventas o estos días ya se habían cargado antes.</small></span>
+                    </label>
+                    <div class="vxi-action-btns">
+                        <button class="btn btn-outline-secondary" type="button" id="vxReset">Cancelar</button>
+                        <button class="btn btn-new vxi-primary" type="button" id="vxConfirm"><i class="fa fa-check" aria-hidden="true"></i> Cargar archivo</button>
+                    </div>
+                </div>
+            </div>`;
+        previewHost.classList.remove('d-none');
+        // Con el Excel ya leído, el local se elige en su tarjeta (un solo selector visible).
+        showPreLocal(false);
+        if (preview.Consolidado) initSelect2Multi(document.getElementById('vxMapLocales'));
+        updateConfirm();
+        if (r.rows.length) initRows(r.rows, r.cols, rowIssueMap(x.Incidencias)); else tbl = null;
+    }
+    function actionMsg(text) {
+        const box = document.getElementById('vxActionMsg');
+        if (!box) return;
+        box.hidden = !text;
+        box.innerHTML = text ? `<i class="fa fa-exclamation-triangle" aria-hidden="true"></i> ${esc(text)}` : '';
+    }
+    function localProblem(text, select) {
+        const msg = document.getElementById('vxLocalMsg');
+        if (msg) { msg.hidden = false; msg.innerHTML = `<i class="fa fa-exclamation-circle" aria-hidden="true"></i> ${esc(text)}`; }
+        select?.classList.add('is-invalid');
+        document.getElementById('vxLocalCard')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        select?.focus({ preventScroll: true });
+    }
+
+    /* ---------- Local elegido: una sola fuente de verdad ---------- */
+    function updateConfirm() {
+        refreshSteps();
+        const button = document.getElementById('vxConfirm');
+        if (!button || busy) return;
+        const ready = preview?.Transaccional ? !!idLocal : readyCount() > 0;
+        button.disabled = !ready;
+        button.title = ready ? '' : (preview?.Transaccional ? 'Elegí primero de qué local son las ventas.' : 'Elegí al menos un local del archivo.');
+    }
+    function refreshStatus() {
+        const x = preview?.Transaccional || preview?.Consolidado;
+        if (!x) return;
+        replaceKpi('vxKpiEstado', statusKpi(x, C.issueSummary(x.Incidencias).totals));
+        const verified = document.getElementById('vxVerified');
+        if (verified) verified.innerHTML = verifiedNote(x);
+    }
+    /** Vuelve a revisar si el archivo ya se cargó en el local elegido (sin releer el Excel). */
+    async function verifyLoaded() {
+        const x = preview?.Transaccional, token = ++verifyToken;
+        if (!x) return;
+        let loaded = false;
+        if (idLocal && x.HashSHA256) {
+            try {
+                const r = await C.get(`/Ventas/ArchivoYaCargado?hash=${encodeURIComponent(x.HashSHA256)}&idLocal=${encodeURIComponent(idLocal)}`);
+                loaded = !!(r.yaImportado ?? r.YaImportado);
+            } catch { loaded = false; }
+        }
+        if (token !== verifyToken || preview?.Transaccional !== x) return;
+        x.YaImportado = loaded;
+        refreshStatus();
+    }
+    /** Único punto donde cambia el local: actualiza estado, selectores, tarjetas, botón y revisión de duplicado. */
+    function setLocal(value) {
+        idLocal = localName(value) ? String(Number(value)) : '';
+        syncSelect(localSelect);
+        const card = document.getElementById('vxPreviewLocal');
+        if (card) { syncSelect(card); card.classList.remove('is-invalid'); }
+        const msg = document.getElementById('vxLocalMsg'); if (msg) msg.hidden = true;
+        replaceKpi('vxKpiLocal', localKpi());
+        if (preview?.Transaccional) {
+            preview.Transaccional.YaImportado = false;
+            refreshStatus(); updateConfirm(); verifyLoaded();
+        }
+    }
+    /** Deja el select mostrando el local del estado (también el cuadro de Select2, sin disparar otro cambio). */
+    function syncSelect(select) {
+        if (select.value !== idLocal) select.value = idLocal;
+        if (jq && jq(select).data('select2')) jq(select).trigger('change.select2');
+    }
+
+    /** Lee el Excel elegido. La zona del archivo queda bloqueada con el avance hasta que termine (bien o mal). */
+    /** Descarta la vista previa de un solo archivo y deja la zona lista para elegir otro. */
+    function resetSingle() {
+        tbl = null; preview = null; input.value = ''; previewHost.classList.add('d-none'); previewHost.innerHTML = ''; UI.idle(); showPreLocal(true);
+    }
+    async function upload(files) {
+        if (UI.isBusy() || busy) return;
+        // Varios archivos (o ya hay un lote armado): se arma el lote. Un solo archivo sigue el camino de siempre.
+        const many = Array.from(files || []);
+        if (Lote && (many.length > 1 || Lote.isActive())) { Lote.add(many); return; }
+        const check = UI.check(files);
+        if (check.error) { UI.error('No podemos usar este archivo', check.error, check.file); return; }
+        const file = check.file;
+        if (!file) return;
+        const fd = new FormData(); fd.append('files', file);
+        if (idLocal) fd.append('idLocal', idLocal);
+        showPreLocal(true); previewHost.classList.add('d-none');
+        UI.begin('reading', file);
         try {
-            if (typeof withBusy === 'function') {
-                await withBusy(btn, run, { label: 'Importando...' });
-            } else {
-                btn.disabled = true;
-                const prev = btn.innerHTML;
-                btn.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i> Importando...';
-                try { await run(); }
-                finally {
-                    btn.disabled = false;
-                    btn.innerHTML = prev;
-                }
-            }
+            const response = await fetch('/Ventas/Previsualizar', { method: 'POST', headers: C.headers(false), body: fd });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw Object.assign(new Error(data.mensaje || data.Mensaje || `No se pudo leer el archivo (código ${response.status}).`), { status: response.status });
+            preview = Array.isArray(data) ? data[0] : data;
+            if (!preview?.Transaccional && !preview?.Consolidado) throw new Error('No reconocimos este Excel como un archivo de ventas. Revisá que sea el que baja del sistema de ventas.');
+            UI.end(); UI.idle();
+            render();
+            previewHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (e) {
-            if (host) host.innerHTML = '';
-            if (typeof errorModal === 'function') errorModal(e.message || String(e));
-            else await vtAviso('Error al confirmar: ' + (e.message || e), { soloOk: true, title: 'Error' });
+            preview = null; tbl = null; previewHost.classList.add('d-none'); showPreLocal(true);
+            UI.end(); UI.error('No pudimos leer el archivo', UI.friendly(e, 'No se pudo leer el archivo.'), file);
         }
     }
-
-    function vtAviso(mensaje, opts = {}) {
-        return new Promise((resolve) => {
-            const el = document.getElementById('modalVtAviso');
-            if (!el || typeof bootstrap === 'undefined') {
-                if (opts.soloOk) {
-                    if (typeof advertenciaModal === 'function') advertenciaModal(mensaje);
-                    else if (typeof errorModal === 'function') errorModal(mensaje);
-                    resolve(true);
-                    return;
-                }
-                if (typeof confirmarModal === 'function') {
-                    confirmarModal(mensaje).then(resolve);
-                    return;
-                }
-                resolve(false);
-                return;
-            }
-            document.getElementById('modalVtAvisoTitle').textContent = opts.title || 'Atención';
-            document.getElementById('modalVtAvisoMsg').textContent = mensaje;
-            const btnSi = document.getElementById('btnVtAvisoSi');
-            const btnNo = document.getElementById('btnVtAvisoNo');
-            btnSi.textContent = opts.okText || 'Continuar';
-            btnNo.textContent = opts.cancelText || 'Cancelar';
-            btnNo.classList.toggle('d-none', !!opts.soloOk);
-            if (opts.soloOk) btnSi.textContent = opts.okText || 'Entendido';
-
-            const modal = bootstrap.Modal.getOrCreateInstance(el);
-            let done = false;
-            const finish = (val) => {
-                if (done) return;
-                done = true;
-                modal.hide();
-                resolve(val);
-            };
-            const onSi = () => finish(true);
-            const onNo = () => finish(false);
-            const onHidden = () => finish(false);
-            btnSi.addEventListener('click', onSi, { once: true });
-            btnNo.addEventListener('click', onNo, { once: true });
-            el.addEventListener('hidden.bs.modal', onHidden, { once: true });
-            modal.show();
-        });
-    }
-
-    function vtModalRubrosFaltantes(faltantes) {
-        return new Promise((resolve) => {
-            const el = document.getElementById('modalRubrosFaltantes');
-            if (!el || typeof bootstrap === 'undefined') {
-                if (typeof confirmarModal === 'function') {
-                    confirmarModal('Hay rubros faltantes. ¿Crearlos e importar?').then(resolve);
-                    return;
-                }
-                resolve(false);
-                return;
-            }
-            const list = document.getElementById('modalRubrosFaltantesList');
-            const sub = document.getElementById('modalRubrosFaltantesSub');
-            sub.textContent = faltantes.length === 1
-                ? '1 rubro del Excel no existe en el sistema'
-                : `${faltantes.length} rubros del Excel no existen en el sistema`;
-            list.innerHTML = faltantes.map(n =>
-                `<span class="vt-rubro-chip"><i class="fa fa-tag"></i>${escapeHtml(n)}</span>`
-            ).join('');
-
-            const modal = bootstrap.Modal.getOrCreateInstance(el);
-            let done = false;
-            const finish = (val) => {
-                if (done) return;
-                done = true;
-                modal.hide();
-                resolve(val);
-            };
-            const btnOk = document.getElementById('btnRubrosCrearImportar');
-            const btnCancel = document.getElementById('btnRubrosCancelar');
-            const onOk = () => finish(true);
-            const onCancel = () => finish(false);
-            const onHidden = () => finish(false);
-            btnOk.addEventListener('click', onOk, { once: true });
-            btnCancel.addEventListener('click', onCancel, { once: true });
-            el.addEventListener('hidden.bs.modal', onHidden, { once: true });
-            modal.show();
-        });
-    }
-
-    async function confirmarConOpcion(archivos, reemplazar, crearRubros) {
-        const r = await fetch('/Ventas/ConfirmarImportacion', {
-            method: 'POST',
-            headers: authHeaders(true),
-            body: JSON.stringify({
-                ReemplazarSiExiste: reemplazar,
-                CrearRubrosFaltantes: !!crearRubros,
-                Archivos: archivos
-            })
-        });
-        const data = await parseResponseJson(r);
-        const tipo = (data.tipo || data.Tipo || '').toString();
-        const faltantes = data.rubrosFaltantes || data.RubrosFaltantes || [];
-
-        if (tipo === 'rubrosFaltantes' && faltantes.length) {
-            const btn = document.getElementById('btnConfirmarImport');
-            if (typeof setBusyButton === 'function') setBusyButton(btn, false);
-            const ok = await vtModalRubrosFaltantes(faltantes);
-            if (!ok) {
-                const host = document.getElementById('vtConfirmResult');
-                if (host) host.innerHTML = '';
-                return;
-            }
-            if (typeof setBusyButton === 'function') setBusyButton(btn, true, { label: 'Importando...' });
-            const host = document.getElementById('vtConfirmResult');
-            if (host) {
-                host.innerHTML = '<div class="vt-result-ok vt-result-summary vt-result-loading">'
-                    + '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>'
-                    + 'Importando ventas…</div>';
-            }
-            return confirmarConOpcion(archivos, reemplazar, true);
-        }
-
-        const wrapped = Array.isArray(data)
-            ? { ok: data.length > 0 && data.every(x => x.Ok), mensaje: '', resultados: data }
-            : {
-                ok: data.ok === true || data.Ok === true,
-                mensaje: data.mensaje || data.Mensaje || '',
-                resultados: data.resultados || data.Resultados || [],
-                lineas: data.lineasImportadas ?? data.LineasImportadas ?? 0,
-                nuevos: data.archivosNuevos ?? data.ArchivosNuevos ?? 0,
-                actualizados: data.archivosActualizados ?? data.ArchivosActualizados ?? 0
-            };
-        const results = wrapped.resultados || [];
-        if (!results.length && !wrapped.mensaje) {
-            throw new Error(r.ok ? 'Sin resultado' : 'No se pudo confirmar la importación.');
-        }
-        const host = document.getElementById('vtConfirmResult');
-        const detalle = results.map(x => {
-            if (!x.Ok) return `<div class="vt-result-err">${escapeHtml(x.NombreArchivo)}: ${escapeHtml(x.Error || 'Error')}</div>`;
-            const tag = x.Reemplazo ? 'Actualizada (ya existía)' : 'Importada';
-            return `<div class="vt-result-ok">${escapeHtml(x.NombreArchivo)}: ${tag} — ${x.Lineas || 0} líneas (#${x.Id})</div>`;
-        }).join('');
-
-        const resumen = wrapped.mensaje
-            || (wrapped.ok
-                ? `Se importaron ${wrapped.lineas || 0} líneas de ventas.`
-                : 'No se pudo importar.');
-
-        host.innerHTML = `<div class="${wrapped.ok ? 'vt-result-ok' : 'vt-result-err'} vt-result-summary">${escapeHtml(resumen)}</div>${detalle}`;
-
-        if (wrapped.ok) {
-            if (typeof exitoModal === 'function') exitoModal(resumen);
-            else await vtAviso(resumen, { soloOk: true, title: 'Importación' });
-            setTimeout(() => window.location.href = '/Ventas', 1100);
+    async function confirm() {
+        if (!preview || busy || UI.isBusy()) return;
+        actionMsg('');
+        const request = { IdLocal: null, ReemplazarSiExiste: document.getElementById('vxReplace').checked, MapaLocales: {}, Preview: preview };
+        if (preview.Transaccional) {
+            const select = document.getElementById('vxPreviewLocal');
+            request.IdLocal = Number(idLocal || 0);
+            if (!request.IdLocal) { localProblem('Elegí de qué local son estas ventas para poder cargar el archivo.', select); return; }
         } else {
-            if (typeof errorModal === 'function') errorModal(resumen);
-            throw new Error(resumen);
+            const plan = localPlan();
+            if (!plan.some(p => p.id > 0)) { localProblem('Elegí al menos un local del archivo para poder cargarlo.', document.getElementById('vxMapLocales')); return; }
+            // Id 0 = ese local del Excel no se carga (el servidor lo saltea).
+            plan.forEach(p => { request.MapaLocales[p.origin] = p.id > 0 ? p.id : 0; });
+        }
+        const button = document.getElementById('vxConfirm');
+        const loaded = preview.Transaccional || preview.Consolidado;
+        const fileInfo = { name: loaded?.NombreArchivo || 'Archivo de ventas' };
+        busy = true; UI.begin('importing', fileInfo);
+        button.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Cargando…';
+        try {
+            const result = await C.get('/Ventas/ConfirmarImportacion', { method: 'POST', body: JSON.stringify(request) });
+            busy = false; UI.end();
+            previewHost.classList.add('d-none'); previewHost.innerHTML = '';
+            tbl = null; preview = null; showPreLocal(true);
+            UI.success(result.Mensaje || 'Las ventas se cargaron correctamente.', fileInfo);
+            drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) {
+            busy = false; UI.end(); UI.idle();
+            actionMsg(UI.friendly(e, 'No se pudieron cargar las ventas.'));
+            button.innerHTML = '<i class="fa fa-refresh" aria-hidden="true"></i> Probar de nuevo'; updateConfirm();
+            button.focus({ preventScroll: true });
         }
     }
-
     document.addEventListener('DOMContentLoaded', async () => {
-        locales = await loadLocales();
-        const input = document.getElementById('vtFiles');
-        const zone = document.getElementById('vtDropZone');
-        document.getElementById('btnElegirArchivos').addEventListener('click', () => input.click());
-        input.addEventListener('change', () => uploadFiles(input.files));
-        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('is-dragover'); });
-        zone.addEventListener('dragleave', () => zone.classList.remove('is-dragover'));
-        zone.addEventListener('drop', e => {
-            e.preventDefault();
-            zone.classList.remove('is-dragover');
-            uploadFiles(e.dataTransfer.files);
+        locales = await C.localesAsignados();
+        localSelect.innerHTML = optionList();
+        // Elegir o soltar el archivo (con sus bloqueos y estados) lo maneja VentasImportUI; acá solo se recibe lo elegido.
+        UI.onFiles(files => upload(files));
+        // Carga de varios archivos: usa los mismos criterios para reconocer locales que el resto de la pantalla.
+        Lote?.init({
+            locales: () => locales,
+            findLocal,
+            normName,
+            autoChips,
+            preLocal: () => idLocal,
+            enter: () => { resetSingle(); showPreLocal(false); },
+            leave: () => showPreLocal(true)
         });
-        document.getElementById('btnConfirmarImport').addEventListener('click', confirmar);
-
-        document.getElementById('vtPreviewHost').addEventListener('click', e => {
-            const card = e.target.closest('.vt-file-card');
-            if (!card) return;
-            const fi = Number(card.dataset.fi);
-            if (e.target.closest('.vt-remove-file')) {
-                previews.splice(fi, 1);
-                render();
+        const jumpFrom = target => {
+            const li = target.closest('li.is-jump');
+            if (!li) return false;
+            goToRow(li.dataset.rowKey);
+            return true;
+        };
+        previewHost.addEventListener('keydown', e => {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li.is-jump')) { e.preventDefault(); jumpFrom(e.target); }
+        });
+        previewHost.addEventListener('click', e => {
+            if (jumpFrom(e.target)) return;
+            if (e.target.closest('#vxRowsBack')) {
+                const issues = document.getElementById('vxIssuesCard');
+                issues?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
                 return;
             }
-            const tr = e.target.closest('tr');
-            if (tr && e.target.closest('.vt-del')) {
-                const li = Number(tr.dataset.li);
-                if (previews[fi]?.Lineas[li]) {
-                    previews[fi].Lineas[li].Incluir = false;
-                    render();
-                }
+            const add = e.target.closest('[data-add-local]');
+            if (add) { setChips([...chips, add.dataset.addLocal]); return; }
+            const bulk = e.target.closest('[data-chips]');
+            if (bulk) {
+                const inFile = origins.map(o => findLocal(o, locales)).filter(Boolean);
+                setChips(bulk.dataset.chips === 'all' ? (inFile.length ? inFile : locales).map(x => x.Id) : []);
+                return;
+            }
+            if (e.target.closest('#vxConfirm')) confirm();
+            else if (e.target.closest('#vxReset')) {
+                resetSingle();
+                drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         });
-
-        document.getElementById('vtPreviewHost').addEventListener('change', e => {
-            if (e.target.classList.contains('vt-chk')) {
-                const tr = e.target.closest('tr');
-                if (tr) {
-                    // Checked = incluir → sin tachado; unchecked = excluir → tachado
-                    tr.classList.toggle('excluir', !e.target.checked);
-                }
-            }
-            if (e.target.classList.contains('vt-chk') || e.target.classList.contains('vt-cant') ||
-                e.target.classList.contains('vt-precio') || e.target.classList.contains('vt-sub') ||
-                e.target.classList.contains('vt-desc') || e.target.classList.contains('vt-local') ||
-                e.target.classList.contains('vt-fecha')) {
-                syncFromDom();
-                refreshMetaTotals();
+        previewHost.addEventListener('change', e => {
+            if (e.target.id === 'vxOnlyIssues' && tbl) {
+                tbl.only = e.target.checked; tbl.target = null; rowsNote('');
+                setView();
+                const wrap = document.getElementById('vxRows'); if (wrap) wrap.scrollTop = 0;
+                paintRows(true);
             }
         });
+        const onSelect = select => {
+            select.classList.remove('is-invalid');
+            const msg = document.getElementById('vxLocalMsg'); if (msg) msg.hidden = true;
+            if (select.id === 'vxPreviewLocal' || select === localSelect) setLocal(select.value);
+            else if (select.id === 'vxMapLocales') setChips([...select.selectedOptions].map(o => o.value));
+            else if (select.classList.contains('vx-map-local')) setManual(select.dataset.origin, select.value);
+        };
+        // Con jQuery, un solo manejador recibe tanto el cambio nativo como el que avisa Select2.
+        if (jq) {
+            jq(previewHost).on('change.vxLocal', 'select', function () { onSelect(this); });
+            jq(localSelect).on('change.vxLocal', function () { onSelect(this); });
+        } else {
+            previewHost.addEventListener('change', e => { const s = e.target.closest('select'); if (s) onSelect(s); });
+            localSelect.addEventListener('change', () => onSelect(localSelect));
+        }
     });
 })();

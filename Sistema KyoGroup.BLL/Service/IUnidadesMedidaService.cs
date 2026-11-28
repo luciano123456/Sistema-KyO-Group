@@ -11,6 +11,7 @@ namespace SistemaKyoGroup.BLL.Service
         Task<UnidadesMedida> Obtener(int id);
 
         Task<IQueryable<UnidadesMedida>> ObtenerTodos();
+        Task<List<UnidadesMedida>> CrearSiNoExisten(IEnumerable<string> nombres);
     }
 
 }

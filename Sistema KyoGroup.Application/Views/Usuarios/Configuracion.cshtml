@@ -5,7 +5,7 @@
 
 @section Estilos {
     <link href="~/css/RpAvatar.css?v=1.0" rel="stylesheet" />
-    <link href="~/css/Usuarios.css?v=6.2" rel="stylesheet" />
+    <link href="~/css/Usuarios.css?v=6.4" rel="stylesheet" />
 }
 
 <div class="rp-perfil-page">
@@ -171,7 +171,7 @@
                     <span class="rp-perfil-block-icon purple"><i class="fa fa-th-large"></i></span>
                     <div>
                         <h2>Preferencias</h2>
-                        <p>Como se muestran los listados en este navegador.</p>
+                        <p>Como se muestran los listados, donde va el menu y donde se abren los modales en este navegador.</p>
                     </div>
                 </div>
                 <span class="rp-perfil-label rp-perfil-label--spaced">Vista de listados</span>
@@ -194,6 +194,64 @@
                         </button>
                     </div>
                 </div>
+                <div class="rp-perfil-pref">
+                    <div class="rp-perfil-pref-top">
+                        <label class="rp-perfil-label" id="rpNavPlaceLabel">Donde va el menu</label>
+                    </div>
+                    <div class="rp-perfil-pills-wrap">
+                        <div class="rp-perfil-pills" id="rpPerfilNavPills" role="group" aria-labelledby="rpNavPlaceLabel">
+                            <button type="button" class="rp-perfil-pill" data-nav-place="left">
+                                <span class="rp-nav-preview" data-pos="left" aria-hidden="true"><span></span></span>
+                                <span>A la izquierda</span>
+                                <small>Menu al costado</small>
+                            </button>
+                            <button type="button" class="rp-perfil-pill" data-nav-place="top">
+                                <span class="rp-nav-preview" data-pos="top" aria-hidden="true"><span></span></span>
+                                <span>Arriba</span>
+                                <small>Barra horizontal</small>
+                            </button>
+                            <button type="button" class="rp-perfil-pill" data-nav-place="right">
+                                <span class="rp-nav-preview" data-pos="right" aria-hidden="true"><span></span></span>
+                                <span>A la derecha</span>
+                                <small>Menu del otro lado</small>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="rp-perfil-pref">
+                    <div class="rp-perfil-pref-top">
+                        <label class="rp-perfil-label" id="rpModalPlaceLabel">Donde aparecen los modales</label>
+                        <button type="button" class="rp-perfil-try" id="rpModalPreviewBtn">Probar</button>
+                    </div>
+                    <div class="rp-perfil-pills-wrap">
+                        <div class="rp-perfil-pills" id="rpPerfilModalPills" role="group" aria-labelledby="rpModalPlaceLabel">
+                            <button type="button" class="rp-perfil-pill" data-modal-place="right">
+                                <span class="rp-modal-preview" data-pos="right" aria-hidden="true">
+                                    <span class="rp-modal-preview-menu"></span>
+                                    <span class="rp-modal-preview-sheet"></span>
+                                </span>
+                                <span>Desde la derecha</span>
+                                <small>Entran por la derecha</small>
+                            </button>
+                            <button type="button" class="rp-perfil-pill" data-modal-place="center">
+                                <span class="rp-modal-preview" data-pos="center" aria-hidden="true">
+                                    <span class="rp-modal-preview-menu"></span>
+                                    <span class="rp-modal-preview-sheet"></span>
+                                </span>
+                                <span>En el centro</span>
+                                <small>Sobre la pantalla</small>
+                            </button>
+                            <button type="button" class="rp-perfil-pill" data-modal-place="left">
+                                <span class="rp-modal-preview" data-pos="left" aria-hidden="true">
+                                    <span class="rp-modal-preview-menu"></span>
+                                    <span class="rp-modal-preview-sheet"></span>
+                                </span>
+                                <span>Desde la izquierda</span>
+                                <small>Entran por la izquierda</small>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <footer class="rp-perfil-footer">
@@ -205,7 +263,29 @@
     </div>
 </div>
 
+<div class="modal fade" id="rpModalPreview" tabindex="-1" aria-labelledby="rpModalPreviewTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title" id="rpModalPreviewTitle">Asi se abren los modales</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="rp-modal-preview-copy">Este es un ejemplo. Los formularios del sistema van a aparecer en este lugar.</p>
+                <div class="rp-modal-switch" role="group" aria-label="Probar posicion del modal">
+                    <button type="button" class="rp-modal-switch-btn" data-modal-place="right">Derecha</button>
+                    <button type="button" class="rp-modal-switch-btn" data-modal-place="center">Centro</button>
+                    <button type="button" class="rp-modal-switch-btn" data-modal-place="left">Izquierda</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script src="~/js/RpAvatar.js?v=1.0"></script>
-    <script src="~/js/UsuariosConfiguracion.js?v=6.2"></script>
+    <script src="~/js/UsuariosConfiguracion.js?v=6.4"></script>
 }

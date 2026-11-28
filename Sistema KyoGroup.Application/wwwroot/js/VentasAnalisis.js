@@ -1,519 +1,219 @@
-(function () {
+﻿(function () {
     'use strict';
-
+    const C = window.VentasCore;
+    const form = document.getElementById('vxAnalysisFilters');
+    if (!C || !form) return;
+    const local = document.getElementById('vxAnLocal');
+    const desde = document.getElementById('vxAnDesde');
+    const hasta = document.getElementById('vxAnHasta');
+    const state = document.getElementById('vxAnalysisState');
     const charts = {};
-    let periodoActivo = 'mes';
-    let matrizCache = {};
-    let matrizMesActivo = null;
+    // Azul / celeste / verde / ambar (sin violetas ni rosas).
+    const palette = ['#2f7dff', '#26c6da', '#43a047', '#f59e0b', '#7aa7d9', '#ef6c00', '#8bc34a', '#90a4ae'];
+    const FONT = { family: 'system-ui, -apple-system, "Segoe UI", sans-serif', size: 11 };
+    let booted = false;
+    let last = null; // últimos datos, para redibujar si cambia el tema
 
-    const MESES = [
-        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-    ];
-    const DOW = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
-
-    const GOLD = ['#c9a24a', '#b5d99c', '#e0c36a', '#8bc34a', '#d4b56a', '#9aaf5a', '#f0d9a0', '#6f9e4e'];
-    const CHART_FONT = { family: 'system-ui, -apple-system, "Segoe UI", sans-serif' };
-
-    function qs(id) { return document.getElementById(id); }
-    function authHeaders() {
-        return { Authorization: 'Bearer ' + (window.token || localStorage.getItem('JwtToken') || '') };
-    }
-    function money(n) {
-        return Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
-    }
-    function num(n) { return Number(n || 0).toLocaleString('es-AR'); }
-    function fmtDate(d) {
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-    function setText(id, val) { const el = qs(id); if (el) el.textContent = val ?? '—'; }
-    function showLoading(on) { qs('axLoading')?.classList.toggle('d-none', !on); }
-    function esc(s) {
-        return String(s ?? '').replace(/[&<>"']/g, c => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
-    }
-
-    function aplicarPeriodo(key) {
-        periodoActivo = key;
-        const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-        let desde = new Date(hoy);
-        let label = 'Personalizado';
-        switch (key) {
-            case 'mes': desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1); label = 'Este mes'; break;
-            case '3m': desde = new Date(hoy.getFullYear(), hoy.getMonth() - 2, 1); label = 'Últimos 3 meses'; break;
-            case '6m': desde = new Date(hoy.getFullYear(), hoy.getMonth() - 5, 1); label = 'Últimos 6 meses'; break;
-            case 'ytd': desde = new Date(hoy.getFullYear(), 0, 1); label = 'Este año'; break;
-            case 'custom': return;
-        }
-        qs('fltDesde').value = fmtDate(desde);
-        qs('fltHasta').value = fmtDate(hoy);
-        setText('axPeriodoLabel', label);
-        if (window.kyoVentasFiltros) window.kyoVentasFiltros.persistFromDom();
-    }
-
-    function filtrosQuery() {
-        const p = new URLSearchParams();
-        if (qs('fltDesde').value) p.set('fechaDesde', qs('fltDesde').value);
-        if (qs('fltHasta').value) p.set('fechaHasta', qs('fltHasta').value);
-        if (qs('fltLocal').value) p.set('idLocal', qs('fltLocal').value);
-        return p.toString();
-    }
-
-    function destroyChart(id) {
-        if (charts[id]) { charts[id].destroy(); delete charts[id]; }
-    }
-
-    const defaultScales = {
-        y: {
-            beginAtZero: true,
-            ticks: { color: '#7a7088', font: CHART_FONT },
-            grid: { color: 'rgba(201,162,74,0.12)' },
-            border: { display: false }
-        },
-        x: {
-            ticks: { color: '#7a7088', font: CHART_FONT, maxRotation: 45 },
-            grid: { display: false },
-            border: { display: false }
-        }
+    const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
     };
+    const filters = () => ({
+        idLocal: C.localId(local),
+        desde: desde?.value || '',
+        hasta: hasta?.value || ''
+    });
+    const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+    const theme = () => isDark()
+        ? { tick: '#b7cbe6', grid: 'rgba(110,186,255,0.14)', line: '#3b8cff', fill: 'rgba(59,140,255,0.16)', second: '#5fd48a', paper: '#101c30', tipBg: '#0b1426', tipText: '#e7f2ff' }
+        : { tick: '#475569', grid: 'rgba(15,23,42,0.08)', line: '#1565c0', fill: 'rgba(21,101,192,0.10)', second: '#2e9a4e', paper: '#ffffff', tipBg: '#0f172a', tipText: '#ffffff' };
 
-    function makeBar(canvasId, labels, values) {
-        destroyChart(canvasId);
-        const ctx = qs(canvasId);
-        if (!ctx) return;
-        charts[canvasId] = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels,
-                datasets: [{
-                    data: values,
-                    backgroundColor: GOLD,
-                    borderRadius: 8,
-                    borderSkipped: false
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: defaultScales
-            }
-        });
+    /** $ 1,2 M / $ 850 mil: legible en el eje sin ocupar mucho lugar. */
+    function shortMoney(v) {
+        const n = Number(v) || 0, a = Math.abs(n);
+        const f = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+        if (a >= 1e9) return '$ ' + f(n / 1e9) + ' mil M';
+        if (a >= 1e6) return '$ ' + f(n / 1e6) + ' M';
+        if (a >= 1e3) return '$ ' + f(n / 1e3) + ' mil';
+        return '$ ' + f(n);
     }
 
-    function makeLine(canvasId, labels, values) {
-        destroyChart(canvasId);
-        const ctx = qs(canvasId);
-        if (!ctx) return;
-        charts[canvasId] = new Chart(ctx, {
+    function destroy(id) {
+        charts[id]?.destroy();
+        delete charts[id];
+        const canvas = document.getElementById(id);
+        const stray = canvas && window.Chart && Chart.getChart ? Chart.getChart(canvas) : null;
+        stray?.destroy();
+    }
+
+    function chart(id, config, isEmpty) {
+        const canvas = document.getElementById(id);
+        if (!window.Chart || !canvas) return;
+        destroy(id);
+        canvas.closest('.vx-chart')?.classList.toggle('is-empty', !!isEmpty);
+        if (isEmpty) return;
+        charts[id] = new Chart(canvas, config);
+        watch(canvas.closest('.vx-chart'));
+    }
+
+    /** Repinta los gráficos al tamaño real de su caja (al mostrar la pestaña, cambiar el menú lateral, girar el celular…). */
+    function resizeAll() {
+        Object.values(charts).forEach(c => { try { c.resize(); } catch { /* gráfico ya destruido */ } });
+    }
+    let resizePending = false;
+    const scheduleResize = () => {
+        if (resizePending) return;
+        resizePending = true;
+        requestAnimationFrame(() => { resizePending = false; resizeAll(); });
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleResize) : null;
+    const watched = new WeakSet();
+    function watch(box) {
+        if (!observer || !box || watched.has(box)) return;
+        watched.add(box);
+        observer.observe(box);
+    }
+
+    function legendRows(hostId, items, payment, colors) {
+        const host = document.getElementById(hostId);
+        if (!host) return;
+        const total = items.reduce((s, x) => s + Number(x.Importe || 0), 0);
+        host.innerHTML = items.length
+            ? `<ul class="vx-legend">${items.slice(0, 8).map((x, i) => {
+                const pct = total > 0 ? (Number(x.Importe || 0) / total * 100) : 0;
+                const warn = payment && !x.Vinculado ? ' <em title="Este medio de pago del Excel no coincide con ninguno cargado en el sistema">medio no reconocido</em>' : '';
+                return `<li><i class="vx-legend-dot" style="background:${colors[i % colors.length]}"></i><span class="vx-legend-name" title="${C.esc(x.Nombre)}">${C.esc(x.Nombre)}${warn}</span><strong>${C.money(x.Importe)}</strong><small>${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</small></li>`;
+            }).join('')}</ul>`
+            : '<div class="vx-state-inline">No hay ventas en estas fechas.</div>';
+    }
+
+    function tooltipBase(t) {
+        return {
+            backgroundColor: t.tipBg, titleColor: t.tipText, bodyColor: t.tipText,
+            padding: 10, cornerRadius: 8, boxPadding: 4, titleFont: { ...FONT, weight: '700' }, bodyFont: FONT
+        };
+    }
+
+    function drawDaily(daily) {
+        const t = theme();
+        chart('chartDaily', {
             type: 'line',
             data: {
-                labels,
-                datasets: [{
-                    data: values,
-                    borderColor: '#c9a24a',
-                    backgroundColor: 'rgba(201,162,74,0.18)',
-                    fill: true,
-                    tension: 0.35,
-                    pointRadius: 3,
-                    pointHoverRadius: 5,
-                    pointBackgroundColor: '#8bc34a',
-                    pointBorderColor: '#fff',
-                    pointBorderWidth: 1.5
-                }]
+                labels: daily.map(x => C.date(x.Fecha)),
+                datasets: [
+                    { label: 'Venta neta', data: daily.map(x => x.VentaNeta), borderColor: t.line, backgroundColor: t.fill, fill: true, tension: 0.3, borderWidth: 2.5, pointRadius: daily.length > 45 ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: t.line, pointBorderColor: t.paper },
+                    { label: 'Cobrado', data: daily.map(x => x.TotalCobrado), borderColor: t.second, backgroundColor: 'transparent', fill: false, tension: 0.3, borderWidth: 2, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: t.second }
+                ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: defaultScales
-            }
-        });
-    }
-
-    async function loadLocales() {
-        const sel = qs('fltLocal');
-        if (!sel) return;
-        try {
-            const r = await fetch('/Locales/Lista', { headers: authHeaders() });
-            if (!r.ok) return;
-            const data = await r.json();
-            (data || []).forEach(l => {
-                const o = document.createElement('option');
-                o.value = l.Id; o.textContent = l.Nombre;
-                sel.appendChild(o);
-            });
-        } catch { /* ignore */ }
-    }
-
-    let matrizTimer = null;
-    let matrizSeq = 0;
-    let matrizAnioActivo = null;
-
-    function anioMatriz() {
-        const n = Number(qs('fltAnio')?.value);
-        return Number.isFinite(n) && n > 1900 ? n : new Date().getFullYear();
-    }
-
-    function programarMatriz(delayMs) {
-        clearTimeout(matrizTimer);
-        matrizTimer = setTimeout(() => { cargarMatriz(); }, delayMs ?? 280);
-    }
-
-    function cambiarAnio(delta) {
-        const actual = anioMatriz();
-        qs('fltAnio').value = String(actual + delta);
-        clearTimeout(matrizTimer);
-        cargarMatriz();
-    }
-
-    function setupMesChips() {
-        const wrap = qs('fltMeses');
-        if (!wrap) return;
-        wrap.innerHTML = '';
-        const hoy = new Date();
-        MESES.forEach((nombre, i) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'vt-ax-mes-chip';
-            btn.dataset.mes = String(i + 1);
-            btn.textContent = nombre.slice(0, 3);
-            btn.title = nombre;
-            if (i === hoy.getMonth()) btn.classList.add('active');
-            btn.addEventListener('click', () => {
-                btn.classList.toggle('active');
-                programarMatriz();
-            });
-            wrap.appendChild(btn);
-        });
-    }
-
-    function mesesSeleccionados() {
-        return Array.from(document.querySelectorAll('#fltMeses .vt-ax-mes-chip.active'))
-            .map(b => Number(b.dataset.mes))
-            .filter(n => n >= 1 && n <= 12)
-            .sort((a, b) => a - b);
-    }
-
-    function setMeses(list, autoLoad) {
-        const set = new Set(list);
-        document.querySelectorAll('#fltMeses .vt-ax-mes-chip').forEach(b => {
-            b.classList.toggle('active', set.has(Number(b.dataset.mes)));
-        });
-        if (autoLoad !== false) programarMatriz(120);
-    }
-
-    function heatClass(val, max) {
-        const v = Number(val || 0);
-        if (!v || !max) return '';
-        const r = v / max;
-        if (r >= 0.75) return 'vt-ax-cell vt-ax-cell--heat-4';
-        if (r >= 0.5) return 'vt-ax-cell vt-ax-cell--heat-3';
-        if (r >= 0.25) return 'vt-ax-cell vt-ax-cell--heat-2';
-        return 'vt-ax-cell vt-ax-cell--heat-1';
-    }
-
-    function renderMatrizTable(d) {
-        const dias = d.Dias || [];
-        const filas = d.Filas || [];
-        let max = 0;
-        filas.forEach(f => (f.CantidadesPorDia || []).forEach(c => { if (c > max) max = c; }));
-
-        const head = `<thead><tr>
-            <th>SKU</th><th>Producto</th>
-            ${dias.map(x => {
-                const dt = new Date(x);
-                return `<th>${String(dt.getDate()).padStart(2, '0')}</th>`;
-            }).join('')}
-            <th>Prom</th>
-            ${DOW.map(x => `<th>${x}</th>`).join('')}
-        </tr></thead>`;
-
-        const body = filas.length
-            ? `<tbody>${filas.map(f => `<tr>
-                <td>${esc(f.Codigo)}</td>
-                <td title="${esc(f.Rubro || '')}">${esc(f.Descripcion)}</td>
-                ${(f.CantidadesPorDia || []).map(c =>
-                    `<td class="${heatClass(c, max)}">${c ? num(c) : ''}</td>`
-                ).join('')}
-                <td class="vt-ax-prom">${num(f.Promedio)}</td>
-                ${(f.PromedioPorDiaSemana || []).map(c =>
-                    `<td class="vt-ax-dow">${c ? num(c) : ''}</td>`
-                ).join('')}
-            </tr>`).join('')}</tbody>`
-            : `<tbody><tr><td colspan="40"><div class="vt-ax-empty"><i class="fa fa-inbox"></i><p>Sin datos del mes</p></div></td></tr></tbody>`;
-
-        return `<div class="vt-ax-matriz-wrap"><table class="table table-sm vt-ax-matriz">${head}${body}</table></div>`;
-    }
-
-    function showMatrizMes(mes) {
-        matrizMesActivo = mes;
-        document.querySelectorAll('#matrizTabs .vt-ax-matriz-tab').forEach(t => {
-            t.classList.toggle('active', Number(t.dataset.mes) === mes);
-        });
-        document.querySelectorAll('#matrizPanels .vt-ax-matriz-panel').forEach(p => {
-            p.classList.toggle('active', Number(p.dataset.mes) === mes);
-        });
-        const d = matrizCache[`${matrizAnioActivo}-${mes}`] || matrizCache[mes];
-        const meta = qs('matrizMeta');
-        if (meta && d) {
-            const n = (d.Filas || []).length;
-            const anio = d.Anio || matrizAnioActivo || anioMatriz();
-            meta.textContent = `${MESES[mes - 1]} ${anio} · ${n} producto${n === 1 ? '' : 's'}`;
-        }
-    }
-
-    async function cargarMatriz() {
-        const anio = anioMatriz();
-        qs('fltAnio').value = String(anio);
-        const meses = mesesSeleccionados();
-        const tabs = qs('matrizTabs');
-        const panels = qs('matrizPanels');
-        const meta = qs('matrizMeta');
-        const seq = ++matrizSeq;
-
-        if (!meses.length) {
-            matrizCache = {};
-            matrizAnioActivo = anio;
-            tabs.classList.add('d-none');
-            tabs.innerHTML = '';
-            panels.innerHTML = `<div class="vt-ax-empty" id="matrizEmpty">
-                <i class="fa fa-calendar-o"></i>
-                <p>Seleccioná uno o más meses para ver la matriz</p>
-            </div>`;
-            if (meta) meta.textContent = '';
-            return;
-        }
-
-        // Limpiar datos del año anterior para no mezclar 2025 con 2026
-        matrizCache = {};
-        matrizAnioActivo = anio;
-        tabs.innerHTML = '';
-        tabs.classList.add('d-none');
-        panels.innerHTML = `<div class="vt-ax-empty" id="matrizEmpty">
-            <div class="vt-ax-loading-spinner" style="margin:0 auto 0.75rem"></div>
-            <p>Cargando matriz ${anio}…</p>
-        </div>`;
-        if (meta) meta.textContent = `Año ${anio} · cargando…`;
-
-        try {
-            const idLocal = qs('fltLocal').value || 0;
-            const results = await Promise.all(meses.map(async mes => {
-                const p = new URLSearchParams({
-                    anio: String(anio),
-                    mes: String(mes),
-                    idLocal: String(idLocal),
-                    _: String(Date.now())
-                });
-                const r = await fetch('/Ventas/MatrizMensual?' + p.toString(), {
-                    headers: authHeaders(),
-                    cache: 'no-store'
-                });
-                if (!r.ok) throw new Error('matriz ' + mes);
-                const d = await r.json();
-                return { mes, data: d };
-            }));
-
-            if (seq !== matrizSeq) return;
-
-            matrizCache = {};
-            tabs.innerHTML = '';
-            panels.innerHTML = '';
-            tabs.classList.toggle('d-none', results.length <= 1);
-
-            results.forEach(({ mes, data }) => {
-                const dataAnio = Number(data.Anio || anio);
-                matrizCache[`${dataAnio}-${mes}`] = data;
-                matrizCache[mes] = data;
-                const count = (data.Filas || []).length;
-
-                if (results.length > 1) {
-                    const tab = document.createElement('button');
-                    tab.type = 'button';
-                    tab.className = 'vt-ax-matriz-tab';
-                    tab.dataset.mes = String(mes);
-                    tab.innerHTML = `${MESES[mes - 1]} ${dataAnio} <span class="vt-ax-tab-count">${count}</span>`;
-                    tab.addEventListener('click', () => showMatrizMes(mes));
-                    tabs.appendChild(tab);
+                responsive: true, maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                layout: { padding: { top: 4, right: 8 } },
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: t.tick, font: FONT, usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 14 } },
+                    tooltip: { ...tooltipBase(t), callbacks: { label: ctx => ` ${ctx.dataset.label}: ${C.money(ctx.parsed.y)}` } }
+                },
+                scales: {
+                    x: { ticks: { color: t.tick, font: FONT, maxRotation: 0, autoSkip: true, autoSkipPadding: 18, callback(v) { return String(this.getLabelForValue(v)).split('/').slice(0, 2).join('/'); } }, grid: { display: false }, border: { display: false } },
+                    y: { beginAtZero: true, ticks: { color: t.tick, font: FONT, maxTicksLimit: 6, callback: v => shortMoney(v) }, grid: { color: t.grid }, border: { display: false } }
                 }
-
-                const panel = document.createElement('div');
-                panel.className = 'vt-ax-matriz-panel';
-                panel.dataset.mes = String(mes);
-                panel.innerHTML = renderMatrizTable(data);
-                panels.appendChild(panel);
-            });
-
-            const prefer = matrizMesActivo && (matrizCache[`${anio}-${matrizMesActivo}`] || matrizCache[matrizMesActivo])
-                ? matrizMesActivo
-                : results[0].mes;
-            showMatrizMes(prefer);
-        } catch {
-            if (seq !== matrizSeq) return;
-            panels.innerHTML = `<div class="vt-ax-empty" id="matrizEmpty">
-                <i class="fa fa-exclamation-triangle"></i>
-                <p>No se pudo cargar la matriz de ${anio}. Probá de nuevo.</p>
-            </div>`;
-            if (meta) meta.textContent = '';
-        }
+            }
+        }, daily.length === 0);
     }
 
-    async function cargar() {
-        showLoading(true);
+    function drawDoughnut(id, items, colors) {
+        const t = theme();
+        const total = items.reduce((s, x) => s + Number(x.Importe || 0), 0);
+        chart(id, {
+            type: 'doughnut',
+            data: { labels: items.map(x => x.Nombre), datasets: [{ data: items.map(x => x.Importe), backgroundColor: colors, borderColor: t.paper, borderWidth: 2, hoverOffset: 6 }] },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: '62%',
+                layout: { padding: 6 },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        ...tooltipBase(t),
+                        callbacks: {
+                            label: ctx => {
+                                const v = Number(ctx.parsed) || 0;
+                                const pct = total > 0 ? (v / total * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0';
+                                return ` ${ctx.label}: ${C.money(v)} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        }, items.length === 0 || total <= 0);
+    }
+
+    function draw() {
+        if (!last) return;
+        const payColors = ['#43a047', '#2f7dff', '#f59e0b', '#26c6da', '#ef6c00', '#7aa7d9', '#8bc34a', '#90a4ae'];
+        drawDaily(last.daily);
+        drawDoughnut('chartChannels', last.channels, palette);
+        drawDoughnut('chartPayments', last.payments, payColors);
+        legendRows('channelRows', last.channels, false, palette);
+        legendRows('paymentRows', last.payments, true, payColors);
+    }
+
+    async function load() {
+        C.saveFilters(filters());
+        C.state(state, 'loading', 'Armando los gráficos…');
         try {
-            const q = filtrosQuery();
-            const [resumen, serie, locales, rubros, top] = await Promise.all([
-                fetch('/Ventas/Resumen?' + q, { headers: authHeaders() }).then(r => r.json()),
-                fetch('/Ventas/SerieDiaria?' + q, { headers: authHeaders() }).then(r => r.json()),
-                fetch('/Ventas/ComparativaLocales?' + q, { headers: authHeaders() }).then(r => r.json()),
-                fetch('/Ventas/PorRubro?' + q, { headers: authHeaders() }).then(r => r.json()),
-                fetch('/Ventas/TopProductos?' + q, { headers: authHeaders() }).then(r => r.json())
+            const q = C.query(filters());
+            const [dashboard, daily, channels, payments] = await Promise.all([
+                C.get('/Ventas/Dashboard?' + q), C.get('/Ventas/SerieDiaria?' + q),
+                C.get('/Ventas/Canales?' + q), C.get('/Ventas/Medios?' + q)
             ]);
-
-            setText('kpiVenta', money(resumen.TotalVenta));
-            setText('kpiCosto', money(resumen.TotalCosto));
-            setText('kpiMargen', (resumen.MargenPct ?? 0) + '%');
-            setText('kpiDias', num(resumen.DiasCargados));
-            setText('kpiTicket', money(resumen.TicketPromedio));
-            setText('kpiCubiertos', num(resumen.Cubiertos));
-            setText('kpiMatch', (resumen.PorcentajeMatch ?? 0) + '%');
-            setText('kpiLocales', num(resumen.LocalesConDatos));
-
-            makeBar('chartLocales', (locales || []).map(x => x.LocalNombre || x.Label), (locales || []).map(x => x.TotalVenta));
-            makeBar('chartRubrosMini', (rubros || []).slice(0, 8).map(x => x.Rubro), (rubros || []).slice(0, 8).map(x => x.TotalVenta));
-            makeBar('chartRubros', (rubros || []).map(x => x.Rubro), (rubros || []).map(x => x.TotalVenta));
-
-            const byDate = {};
-            (serie || []).forEach(p => {
-                const k = p.Label || (p.Fecha ? new Date(p.Fecha).toLocaleDateString('es-AR') : '');
-                byDate[k] = (byDate[k] || 0) + Number(p.TotalVenta || 0);
-            });
-            makeLine('chartSerie', Object.keys(byDate), Object.values(byDate));
-
-            const emptyTop = '<tr><td colspan="6" class="text-muted text-center py-4">Sin datos para mostrar</td></tr>';
-            const tb = qs('tblTop').querySelector('tbody');
-            tb.innerHTML = (top || []).map((t, i) => {
-                const rankClass = i === 0 ? 'vt-ax-rank--1' : i === 1 ? 'vt-ax-rank--2' : i === 2 ? 'vt-ax-rank--3' : '';
-                return `<tr>
-                    <td><span class="vt-ax-rank ${rankClass}">${i + 1}</span></td>
-                    <td>${esc(t.Codigo)}</td>
-                    <td>${esc(t.Descripcion)}</td>
-                    <td>${esc(t.Rubro)}</td>
-                    <td>${num(t.Cantidad)}</td>
-                    <td>${money(t.TotalVenta)}</td>
-                </tr>`;
-            }).join('') || emptyTop;
-        } finally {
-            showLoading(false);
+            if (state) { state.hidden = true; state.innerHTML = ''; }
+            set('aVenta', C.money(dashboard.VentaNeta)); set('aGross', `Venta bruta ${C.money(dashboard.VentaBruta)}`);
+            set('aTicket', C.money(dashboard.TicketPromedio)); set('aOps', `${Number(dashboard.Operaciones || 0).toLocaleString('es-AR')} ventas`);
+            set('aSalon', C.money(dashboard.VentaSalon)); set('aOutside', `Fuera del salón ${C.money(dashboard.VentaFueraSalon)}`);
+            set('aCollected', C.money(dashboard.TotalCobrado)); set('aAdjustments', `Diferencias de cobro ${C.money(dashboard.Ajustes)}`);
+            last = { daily: daily || [], channels: channels || [], payments: payments || [] };
+            draw();
+            // La pestaña recién se mostró: asegura el tamaño correcto una vez pintado el layout.
+            scheduleResize();
+        } catch (e) {
+            if (state) state.hidden = false;
+            if (C.isSchemaError(e)) {
+                C.state(state, 'empty', 'Todavía no hay datos para mostrar.', C.NOT_INSTALLED);
+            } else {
+                C.errorState(state, e, () => load(), 'No se pudieron armar los gráficos.');
+            }
         }
     }
 
-    function setupStickyNav() {
-        const links = Array.from(document.querySelectorAll('#axNav .vt-ax-nav-link'));
-        if (!links.length) return;
-
-        const sections = links
-            .map(a => document.querySelector(a.getAttribute('href')))
-            .filter(Boolean);
-
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (!entry.isIntersecting) return;
-                const id = '#' + entry.target.id;
-                links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === id));
-            });
-        }, { rootMargin: '-20% 0px -65% 0px', threshold: 0 });
-
-        sections.forEach(s => observer.observe(s));
-
-        links.forEach(a => {
-            a.addEventListener('click', (e) => {
-                e.preventDefault();
-                const target = document.querySelector(a.getAttribute('href'));
-                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                links.forEach(l => l.classList.remove('active'));
-                a.classList.add('active');
-            });
-        });
+    async function boot() {
+        if (booted) { load(); return; }
+        booted = true;
+        const saved = C.filters();
+        await C.locales(local, saved.idLocal);
+        const today = new Date(), prior = new Date(today);
+        prior.setDate(today.getDate() - 30);
+        if (desde) desde.value = saved.desde || C.isoDate(prior);
+        if (hasta) hasta.value = saved.hasta || C.isoDate(today);
+        form.addEventListener('submit', e => { e.preventDefault(); load(); });
+        load();
     }
 
-    function markCustom() {
-        document.querySelectorAll('#axPeriodos .vt-ax-chip').forEach(b => b.classList.remove('active'));
-        const custom = document.querySelector('#axPeriodos .vt-ax-chip[data-periodo="custom"]');
-        if (custom) custom.classList.add('active');
-        setText('axPeriodoLabel', 'Personalizado');
-        periodoActivo = 'custom';
-    }
-
-    document.addEventListener('DOMContentLoaded', async () => {
-        const hoy = new Date();
-        qs('fltAnio').value = hoy.getFullYear();
-        setupMesChips();
-        setupStickyNav();
-
-        qs('btnAnioPrev')?.addEventListener('click', () => cambiarAnio(-1));
-        qs('btnAnioNext')?.addEventListener('click', () => cambiarAnio(1));
-        qs('fltAnio')?.addEventListener('change', () => {
-            clearTimeout(matrizTimer);
-            cargarMatriz();
-        });
-        qs('fltAnio')?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                clearTimeout(matrizTimer);
-                cargarMatriz();
+    document.addEventListener('DOMContentLoaded', () => {
+        const panel = document.querySelector('[data-ventas-panel="analisis"]');
+        if (panel && (panel.classList.contains('is-active') || !panel.hidden)) boot();
+        window.addEventListener('vx:section', ev => {
+            if (ev.detail?.name === 'analisis') {
+                boot();
+                scheduleResize();
+                setTimeout(scheduleResize, 120);
             }
         });
-        qs('btnMesesTodos')?.addEventListener('click', () => setMeses([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
-        qs('btnMesesNinguno')?.addEventListener('click', () => setMeses([]));
-        qs('btnMesesTrimestre')?.addEventListener('click', () => {
-            const q = Math.floor(hoy.getMonth() / 3);
-            setMeses([q * 3 + 1, q * 3 + 2, q * 3 + 3]);
-        });
-
-        await loadLocales();
-
-        const vf = window.kyoVentasFiltros;
-        const saved = vf ? vf.load() : null;
-        if (saved && (saved.fechaDesde || saved.fechaHasta || saved.idLocal !== '0')) {
-            vf.applyToDom(saved);
-            markCustom();
-        } else {
-            aplicarPeriodo('mes');
-        }
-
-        if (vf) {
-            [qs('fltDesde'), qs('fltHasta'), qs('fltLocal')].forEach(el => {
-                if (!el) return;
-                el.addEventListener('change', () => {
-                    vf.persistFromDom();
-                    markCustom();
-                    if (el.id === 'fltLocal') programarMatriz(120);
-                });
-            });
-        }
-
-        document.querySelectorAll('#axPeriodos .vt-ax-chip').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('#axPeriodos .vt-ax-chip').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                aplicarPeriodo(btn.dataset.periodo);
-                if (btn.dataset.periodo !== 'custom') cargar();
-            });
-        });
-
-        qs('btnAplicar').addEventListener('click', async () => {
-            if (vf) vf.persistFromDom();
-            await cargar();
-            await cargarMatriz();
-        });
-        qs('btnMatriz').addEventListener('click', () => {
-            if (vf) vf.persistFromDom();
-            cargarMatriz();
-        });
-
-        await cargar();
-        await cargarMatriz();
+        window.addEventListener('resize', scheduleResize);
+        // Menú lateral que se abre/cierra o cambio de tema claro/oscuro.
+        new MutationObserver(muts => {
+            if (muts.some(m => m.target === document.documentElement && m.attributeName === 'data-theme')) draw();
+            scheduleResize();
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'data-nav'] });
+        new MutationObserver(scheduleResize).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-nav'] });
     });
 })();

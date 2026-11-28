@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SistemaKyoGroup.DAL.DataContext;
+using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Analisis;
 
 namespace SistemaKyoGroup.DAL.Repository;
@@ -349,6 +350,116 @@ public class AnalisisDatosRepository : IAnalisisDatosRepository
             Cantidad = movProv.Count,
             Serie = serie,
             Ranking = ranking
+        };
+    }
+
+    public async Task<AnalisisDesperdiciosDto> ObtenerDesperdicios(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0)
+    {
+        var (desde, hasta) = ResolverPeriodo(fechaDesde, fechaHasta);
+
+        // Solo aprovechamiento/merma (no conversion de unidad).
+        var configurados = await _db.Insumos.AsNoTracking()
+            .Where(i => i.Activo
+                && i.TipoRendimiento == (byte)TipoRendimientoInsumo.Aprovechamiento
+                && i.Rendimiento > 0 && i.Rendimiento < 1)
+            .Select(i => new
+            {
+                i.Id,
+                i.Sku,
+                i.Descripcion,
+                i.Rendimiento,
+                i.TipoRendimiento,
+                Categoria = i.IdCategoriaNavigation != null ? i.IdCategoriaNavigation.Nombre : "",
+                Unidad = i.IdUnidadMedidaNavigation != null ? i.IdUnidadMedidaNavigation.Nombre : "",
+                Costo = i.InsumosProveedores
+                    .Where(p => p.IdListaProveedorNavigation != null)
+                    .OrderBy(p => p.IdListaProveedorNavigation!.CostoUnitario)
+                    .Select(p => (decimal?)p.IdListaProveedorNavigation!.CostoUnitario)
+                    .FirstOrDefault() ?? 0m
+            })
+            .ToListAsync();
+
+        var ids = configurados.Select(c => c.Id).ToList();
+        var consumoQ =
+            from ii in _db.ImportacionesInsumos.AsNoTracking()
+            join ir in _db.ImportacionesRecetas.AsNoTracking() on ii.IdVentaReceta equals ir.Id
+            join imp in _db.Importaciones.AsNoTracking() on ir.IdImportacion equals imp.Id
+            where ids.Contains(ii.IdInsumo)
+                  && imp.Fecha >= desde && imp.Fecha <= hasta
+            select new { ii.IdInsumo, ii.Cantidad, imp.IdLocal };
+
+        if (idLocal > 0)
+            consumoQ = consumoQ.Where(x => x.IdLocal == idLocal);
+
+        var consumoRaw = ids.Count == 0
+            ? new List<(int IdInsumo, decimal Cantidad)>()
+            : (await consumoQ
+                .GroupBy(x => x.IdInsumo)
+                .Select(g => new { IdInsumo = g.Key, Cantidad = g.Sum(x => x.Cantidad) })
+                .ToListAsync())
+                .Select(x => (x.IdInsumo, x.Cantidad))
+                .ToList();
+
+        var consumo = consumoRaw.ToDictionary(x => x.IdInsumo, x => x.Cantidad);
+
+        var detalle = new List<AnalisisDesperdicioItemDto>();
+        foreach (var c in configurados)
+        {
+            consumo.TryGetValue(c.Id, out var neto);
+            var ideal = InsumoRendimiento.ACompra(neto, c.Rendimiento);
+            var mermaCant = ideal - neto;
+            var mermaPct = InsumoRendimiento.PorcentajeMerma(c.TipoRendimiento, c.Rendimiento);
+            detalle.Add(new AnalisisDesperdicioItemDto
+            {
+                Insumo = c.Descripcion,
+                Categoria = c.Categoria,
+                Sku = c.Sku ?? "",
+                Rendimiento = c.Rendimiento,
+                MermaPct = mermaPct,
+                ConsumoNeto = Math.Round(neto, 4),
+                ConsumoIdeal = Math.Round(ideal, 4),
+                MermaCantidad = Math.Round(mermaCant, 4),
+                MermaValor = Math.Round(mermaCant * c.Costo, 2),
+                Unidad = c.Unidad
+            });
+        }
+
+        var conConsumo = detalle.Where(d => d.ConsumoNeto > 0).ToList();
+        var rankingBase = (conConsumo.Count > 0 ? conConsumo : detalle)
+            .OrderByDescending(d => d.MermaValor)
+            .ThenByDescending(d => d.MermaPct)
+            .Take(12)
+            .ToList();
+
+        var serie = detalle
+            .GroupBy(d => string.IsNullOrWhiteSpace(d.Categoria) ? "Sin categoría" : d.Categoria)
+            .Select(g => new AnalisisChartPoint
+            {
+                Label = g.Key,
+                Valor = g.Sum(x => x.MermaValor),
+                Cantidad = g.Count()
+            })
+            .OrderByDescending(x => x.Valor)
+            .ThenByDescending(x => x.Cantidad)
+            .ToList();
+
+        return new AnalisisDesperdiciosDto
+        {
+            TotalMermaValor = detalle.Sum(d => d.MermaValor),
+            TotalMermaCantidad = detalle.Sum(d => d.MermaCantidad),
+            InsumosConMerma = detalle.Count(d => d.MermaCantidad > 0 || d.MermaPct > 0),
+            InsumosConfigurados = configurados.Count,
+            MermaPctPromedio = configurados.Count == 0
+                ? 0
+                : Math.Round(configurados.Average(c => InsumoRendimiento.PorcentajeMerma(c.TipoRendimiento, c.Rendimiento)), 1),
+            Serie = serie,
+            Ranking = rankingBase.Select(d => new AnalisisChartPoint
+            {
+                Label = d.Insumo,
+                Valor = d.MermaValor > 0 ? d.MermaValor : d.MermaPct,
+                Cantidad = (int)Math.Round(d.MermaPct)
+            }).ToList(),
+            Detalle = rankingBase
         };
     }
 }

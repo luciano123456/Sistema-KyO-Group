@@ -1,0 +1,175 @@
+<div class="modal fade" id="gaModalInsumo" tabindex="-1" aria-labelledby="gaModalInsumoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="gaModalInsumoLabel">Nuevo insumo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="gaFormInsumo" class="row g-3" autocomplete="off">
+                    <div class="col-md-8">
+                        <label class="form-label" for="gaInsDescripcion">Descripcion</label>
+                        <input type="text" class="form-control" id="gaInsDescripcion" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsSku">SKU</label>
+                        <input type="text" class="form-control" id="gaInsSku" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsUm">Unidad de medida</label>
+                        <select id="gaInsUm" class="form-select"
+                                data-s2-config-nombre="Unidades de Medida"
+                                data-s2-config-controller="UnidadesMedida"
+                                data-s2-config-reload="/UnidadesMedida/Lista"
+                                data-s2-config-title="Nueva unidad de medida">
+                            <option value="" selected disabled>Seleccionar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 position-relative">
+                        <label class="form-label">U. de negocio asociadas</label>
+                        <button type="button" id="gaInsUnBtn" class="form-select text-start text-truncate">Seleccionar unidades</button>
+                        <div id="gaInsUnList" class="ga-un-list d-none"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsCat">Categoria</label>
+                        <select id="gaInsCat" class="form-select"
+                                data-s2-config-nombre="Insumos Categorias"
+                                data-s2-config-controller="InsumosCategoria"
+                                data-s2-config-reload="/InsumosCategoria/Lista"
+                                data-s2-config-title="Nueva categoria">
+                            <option value="" selected disabled>Seleccionar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" for="gaInsPresentacion">Presentacion</label>
+                        <input type="text" class="form-control" id="gaInsPresentacion">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsTipo">Tipo</label>
+                        <select id="gaInsTipo" class="form-select" data-s2-allow-clear
+                                data-s2-config-nombre="Tipos de insumo"
+                                data-s2-config-controller="InsumosTipo"
+                                data-s2-config-reload="/InsumosTipo/Lista"
+                                data-s2-config-title="Nuevo tipo">
+                            <option value="" selected disabled>Seleccionar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsOrden">Orden</label>
+                        <input type="number" class="form-control" id="gaInsOrden" step="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsCodRubro">Cod. rubro</label>
+                        <input type="text" class="form-control" id="gaInsCodRubro" maxlength="20">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsCodProducto">Cod. producto</label>
+                        <input type="text" class="form-control" id="gaInsCodProducto" maxlength="40">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaInsIva">IVA %</label>
+                        <input type="number" class="form-control" id="gaInsIva" step="0.01" min="0" max="100">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="gaInsActivo" checked>
+                            <label class="form-check-label" for="gaInsActivo">Activo</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="gaInsDely">
+                            <label class="form-check-label" for="gaInsDely">Stock dely</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="gaInsSalon">
+                            <label class="form-check-label" for="gaInsSalon">Stock salon</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Volver</button>
+                <button type="button" class="btn btn-new" id="gaInsGuardar">Registrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gaModalUsuario" tabindex="-1" aria-labelledby="gaModalUsuarioLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0" id="gaModalUsuarioLabel">Nuevo usuario</h5>
+                    <small class="text-muted">El detalle de locales se puede ajustar después en Usuarios</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="gaFormUsuario" class="row g-3" autocomplete="off">
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrUsuario">Usuario</label>
+                        <input type="text" class="form-control" id="gaUsrUsuario" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrNombre">Nombre</label>
+                        <input type="text" class="form-control" id="gaUsrNombre" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrApellido">Apellido</label>
+                        <input type="text" class="form-control" id="gaUsrApellido">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrDni">DNI</label>
+                        <input type="text" class="form-control" id="gaUsrDni">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrTelefono">Telefono</label>
+                        <input type="text" class="form-control" id="gaUsrTelefono">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrDireccion">Direccion</label>
+                        <input type="text" class="form-control" id="gaUsrDireccion">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrRol">Rol</label>
+                        <select id="gaUsrRol" class="form-select"
+                                data-s2-config-nombre="Roles"
+                                data-s2-config-controller="Roles"
+                                data-s2-config-reload="/Roles/Lista"
+                                data-s2-config-title="Nuevo rol">
+                            <option value="" selected disabled>Seleccionar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrEstado">Estado</label>
+                        <select id="gaUsrEstado" class="form-select"
+                                data-s2-config-nombre="Estado de Usuario"
+                                data-s2-config-controller="EstadosUsuarios"
+                                data-s2-config-reload="/EstadosUsuarios/Lista"
+                                data-s2-config-title="Nuevo estado">
+                            <option value="" selected disabled>Seleccionar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="gaUsrClave">Contrasena</label>
+                        <input type="password" class="form-control" id="gaUsrClave" autocomplete="new-password" required>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="gaUsrTodas" checked>
+                            <label class="form-check-label" for="gaUsrTodas">Acceso a todas las unidades y locales</label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Volver</button>
+                <button type="button" class="btn btn-new" id="gaUsrGuardar">Registrar</button>
+            </div>
+        </div>
+    </div>
+</div>

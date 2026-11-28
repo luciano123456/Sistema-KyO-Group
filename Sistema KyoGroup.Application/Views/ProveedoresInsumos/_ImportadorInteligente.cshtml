@@ -1,0 +1,158 @@
+﻿<!-- ===================== Importador inteligente de listas ===================== -->
+<div class="modal fade pi-modal" id="modalImpInt" tabindex="-1" aria-labelledby="modalImpIntLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable pi-dialog">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <div class="d-flex flex-column">
+                    <h5 class="modal-title fw-bold" id="modalImpIntLabel"><i class="fa fa-magic me-2"></i>Importación inteligente de listas</h5>
+                    <small class="pi-sub">Excel, CSV o PDF · uno o muchos archivos a la vez · cada uno a su proveedor</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="pi-steps" id="piSteps">
+                <div class="pi-step is-active" data-step="1"><span>1</span> Archivos</div>
+                <div class="pi-step" data-step="2"><span>2</span> Proveedor y columnas</div>
+                <div class="pi-step" data-step="3"><span>3</span> Revisar cambios</div>
+                <div class="pi-step" data-step="4"><span>4</span> Resultado</div>
+            </div>
+
+            <div class="modal-body pi-body" id="piBody">
+                <!-- Paso 1 -->
+                <section class="pi-pane" id="piPane1">
+                    <div class="pi-drop" id="piDrop" tabindex="0">
+                        <i class="fa fa-cloud-upload pi-drop-ico"></i>
+                        <div class="pi-drop-t">Arrastrá acá las listas de precios</div>
+                        <div class="pi-drop-s">o hacé clic para elegirlas · .xlsx · .xls · .csv · .pdf · podés soltar todas juntas</div>
+                        <input type="file" id="piFile" class="d-none" multiple accept=".xlsx,.xls,.csv,.pdf" />
+                    </div>
+                    <div id="piFileList" class="pi-filelist"></div>
+                    <div class="pi-tips">
+                        <div><i class="fa fa-bolt"></i> Detecta solo columnas de código, descripción, precio, cantidad y descuento (incluso listas en PDF y bloques lado a lado).</div>
+                        <div><i class="fa fa-truck"></i> Sugiere el proveedor por el nombre del archivo o por el texto de la lista.</div>
+                        <div><i class="fa fa-link"></i> Después te ayuda a vincular cada ítem con tus insumos.</div>
+                    </div>
+                </section>
+
+                <!-- Paso 2 -->
+                <section class="pi-pane d-none" id="piPane2">
+                    <div class="pi-toolbar">
+                        <div class="pi-toolbar-l">
+                            <label class="form-label mb-0 me-2 fw-semibold">Mismo proveedor para todos:</label>
+                            <select id="piProvTodos" class="form-select form-select-sm pi-prov-all" data-s2-fantasia></select>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="piBtnProvTodos"><i class="fa fa-check"></i> Aplicar</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="piBtnProvSug" title="Usar el proveedor sugerido en cada archivo que no tenga uno">
+                                <i class="fa fa-lightbulb-o"></i> Usar sugeridos
+                            </button>
+                        </div>
+                        <div class="pi-toolbar-r">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="piBtnMasArchivos"><i class="fa fa-plus"></i> Agregar archivos</button>
+                        </div>
+                    </div>
+                    <div id="piCards" class="pi-cards"></div>
+                </section>
+
+                <!-- Paso 3 -->
+                <section class="pi-pane d-none" id="piPane3">
+                    <div id="piRevision"></div>
+                </section>
+
+                <!-- Paso 4 -->
+                <section class="pi-pane d-none" id="piPane4">
+                    <div id="piResultado"></div>
+                </section>
+
+                <div class="pi-loading d-none" id="piLoading">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <div id="piLoadingTxt" class="mt-2 fw-semibold">Procesando…</div>
+                </div>
+            </div>
+
+            <div class="modal-footer pi-footer">
+                <div class="pi-footer-info me-auto" id="piFooterInfo"></div>
+                <button type="button" class="btn btn-secondary" id="piBtnAtras"><i class="fa fa-arrow-left"></i> Atrás</button>
+                <button type="button" class="btn btn-outline-secondary" id="piBtnCerrar" data-bs-dismiss="modal">Cerrar</button>
+                <button type="button" class="btn btn-new" id="piBtnSiguiente">Continuar <i class="fa fa-arrow-right"></i></button>
+                <button type="button" class="btn btn-new d-none" id="piBtnImportarTodo"><i class="fa fa-check"></i> Importar todo</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== Vinculación inteligente con insumos ===================== -->
+<div class="modal fade pi-modal" id="modalVinc" tabindex="-1" aria-labelledby="modalVincLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable pi-dialog">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <div class="d-flex flex-column">
+                    <h5 class="modal-title fw-bold" id="modalVincLabel"><i class="fa fa-link me-2"></i>Vincular con insumos</h5>
+                    <small class="pi-sub">Sugerencias automáticas por parecido de nombre, medida y código</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="pi-vinc-top">
+                <div class="pi-vinc-filters">
+                    <div>
+                        <label class="form-label mb-1">Proveedor</label>
+                        <select id="vincProv" class="form-select form-select-sm"></select>
+                    </div>
+                    <div>
+                        <label class="form-label mb-1">Mostrar</label>
+                        <select id="vincNivel" class="form-select form-select-sm" data-s2-skip>
+                            <option value="todas">Todas las sugerencias</option>
+                            <option value="alta">Coincidencia alta (≥ 85%)</option>
+                            <option value="media">Coincidencia media (65–84%)</option>
+                            <option value="baja">Coincidencia baja (&lt; 65%)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label mb-1">Ordenar por</label>
+                        <select id="vincOrden" class="form-select form-select-sm" data-s2-skip>
+                            <option value="score">Mejor coincidencia</option>
+                            <option value="prov">Proveedor</option>
+                            <option value="desc">Descripción</option>
+                        </select>
+                    </div>
+                    <div class="flex-grow-1">
+                        <label class="form-label mb-1">Buscar</label>
+                        <input type="search" id="vincBuscar" class="form-control form-control-sm" placeholder="Filtrar por código o descripción…" />
+                    </div>
+                    <div class="pi-vinc-min">
+                        <label class="form-label mb-1">Sensibilidad mínima: <b id="vincMinLbl">45</b>%</label>
+                        <input type="range" id="vincMin" min="30" max="90" step="5" value="45" class="form-range" />
+                    </div>
+                </div>
+
+                <div class="pi-vinc-stats" id="vincStats"></div>
+
+                <div class="pi-vinc-actions">
+                    <label class="pi-chk"><input type="checkbox" id="vincSelTodo" /> <span>Seleccionar todas las filtradas</span></label>
+                    <button type="button" class="btn btn-new btn-sm" id="vincBtnSel" disabled><i class="fa fa-link"></i> Vincular seleccionados (<span id="vincSelN">0</span>)</button>
+                    <div class="pi-vinc-auto">
+                        <span title="No incluye las dudosas (otra opción casi igual o insumo ya vinculado a otro ítem del proveedor)">Aceptar sugerencias seguras ≥</span>
+                        <input type="number" id="vincUmbral" class="form-control form-control-sm" min="40" max="100" step="5" value="85" />
+                        <span>%</span>
+                        <button type="button" class="btn btn-outline-success btn-sm" id="vincBtnAuto"><i class="fa fa-magic"></i> Aceptar (<span id="vincAutoN">0</span>)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-body pi-body" id="vincBody">
+                <div id="vincLista" class="pi-vinc-list"></div>
+                <div class="text-center my-3 d-none" id="vincMasWrap">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="vincMas">Mostrar más</button>
+                </div>
+                <div class="pi-loading d-none" id="vincLoading">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <div class="mt-2 fw-semibold" id="vincLoadingTxt">Buscando coincidencias…</div>
+                </div>
+            </div>
+
+            <div class="modal-footer pi-footer">
+                <div class="pi-footer-info me-auto" id="vincFooterInfo"></div>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>

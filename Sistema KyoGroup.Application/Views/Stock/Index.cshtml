@@ -1,0 +1,530 @@
+@{
+    Layout = "_LayoutModulo";
+    ViewData["Title"] = "Stock";
+}
+
+@section Estilos {
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
+    <link rel="stylesheet" href="~/css/Tesoreria.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/Stock.css" asp-append-version="true" />
+}
+
+<div class="container-fluid page-99 ts-page stk-page" id="stkHub">
+
+    <div class="ts-hero">
+        <span class="ts-hero-glow ts-hero-glow--gold"></span>
+        <span class="ts-hero-glow ts-hero-glow--sage"></span>
+        <span class="ts-hero-pattern"></span>
+        <div class="ts-hero-inner">
+            <div class="ts-hero-left">
+                <span class="ts-hero-mark"><i class="fa fa-archive"></i></span>
+                <div>
+                    <p class="ts-eyebrow"><span class="ts-dot"></span>Stock</p>
+                    <h1 class="ts-title" id="stkTitulo">Resumen</h1>
+                    <p class="ts-sub" id="stkSub">Insumos, recetas y subrecetas por local: compras suman, ventas restan, y podés transferir entre locales.</p>
+                </div>
+            </div>
+            <div class="ts-hero-right">
+                <span class="ts-pill" id="stkPillMes"><i class="fa fa-calendar"></i>Este mes</span>
+                <button type="button" class="ts-btn ts-btn--ghost" id="stkBtnTransferir">
+                    <i class="fa fa-exchange"></i>Transferir
+                </button>
+                <button type="button" class="ts-btn ts-btn--primary" id="stkBtnAjuste">
+                    <i class="fa fa-plus"></i>Ajuste de stock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="fg-tabs" id="stkTabs" role="tablist">
+        <button type="button" class="fg-tab active" data-stk-tab="resumen"><i class="fa fa-dashboard"></i>Resumen</button>
+        <button type="button" class="fg-tab" data-stk-tab="inventario"><i class="fa fa-cubes"></i>Inventario</button>
+        <button type="button" class="fg-tab" data-stk-tab="movimientos"><i class="fa fa-history"></i>Movimientos</button>
+        <button type="button" class="fg-tab" data-stk-tab="alertas"><i class="fa fa-exclamation-triangle"></i>Alertas</button>
+        <button type="button" class="fg-tab" data-stk-tab="analisis"><i class="fa fa-line-chart"></i>Análisis</button>
+    </nav>
+
+    <section class="fg-section active" id="stkSectionResumen">
+        <div class="ts-kpi-grid">
+            <div class="ts-kpi ts-kpi--gold">
+                <span class="ts-kpi-icon"><i class="fa fa-check-circle"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Con stock</span>
+                    <span class="ts-kpi-value" id="stkKpiCon">—</span>
+                    <span class="ts-kpi-hint">ítems con saldo &gt; 0</span>
+                </div>
+            </div>
+            <div class="ts-kpi ts-kpi--rose">
+                <span class="ts-kpi-icon"><i class="fa fa-times-circle"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Sin stock</span>
+                    <span class="ts-kpi-value" id="stkKpiSin">—</span>
+                    <span class="ts-kpi-hint">agotados</span>
+                </div>
+            </div>
+            <div class="ts-kpi ts-kpi--amber">
+                <span class="ts-kpi-icon"><i class="fa fa-exclamation-triangle"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Bajo mínimo</span>
+                    <span class="ts-kpi-value" id="stkKpiBajo">—</span>
+                    <span class="ts-kpi-hint">hay que reponer</span>
+                </div>
+            </div>
+            <div class="ts-kpi ts-kpi--sage">
+                <span class="ts-kpi-icon"><i class="fa fa-arrow-down"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Ingresos del mes</span>
+                    <span class="ts-kpi-value" id="stkKpiIn">—</span>
+                    <span class="ts-kpi-hint">compras + ajustes IN</span>
+                </div>
+            </div>
+            <div class="ts-kpi ts-kpi--sky">
+                <span class="ts-kpi-icon"><i class="fa fa-arrow-up"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Egresos del mes</span>
+                    <span class="ts-kpi-value" id="stkKpiOut">—</span>
+                    <span class="ts-kpi-hint">ventas + ajustes OUT</span>
+                </div>
+            </div>
+            <div class="ts-kpi ts-kpi--violet">
+                <span class="ts-kpi-icon"><i class="fa fa-exchange"></i></span>
+                <div class="ts-kpi-body">
+                    <span class="ts-kpi-label">Movimientos</span>
+                    <span class="ts-kpi-value" id="stkKpiMov">—</span>
+                    <span class="ts-kpi-hint">este mes</span>
+                </div>
+            </div>
+        </div>
+        <div class="row g-3 mt-1">
+            <div class="col-lg-8">
+                <div class="ts-panel">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-area-chart"></i> Flujo del año</h3>
+                        <p>Ingresos vs egresos por mes</p>
+                    </div>
+                    <div class="ts-panel-body">
+                        <div class="stk-chart-wrap"><canvas id="stkChartResumen"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="ts-panel h-100">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-bell"></i> Alertas rápidas</h3>
+                        <p>Sin stock o bajo mínimo</p>
+                    </div>
+                    <div class="ts-panel-body" id="stkResumenAlertas">
+                        <p class="text-muted mb-0">Sin alertas por ahora.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="fg-section" id="stkSectionInventario" hidden>
+        <div class="ts-toolbar">
+            <div class="ts-filters">
+                <div class="ts-field">
+                    <label for="invTipo">Tipo</label>
+                    <select id="invTipo" class="form-select">
+                        <option value="TODOS">Todos</option>
+                        <option value="INSUMO">Insumos</option>
+                        <option value="RECETA">Recetas</option>
+                        <option value="SUBRECETA">Subrecetas</option>
+                    </select>
+                </div>
+                <div class="ts-field">
+                    <label for="invAlerta">Alerta</label>
+                    <select id="invAlerta" class="form-select">
+                        <option value="todos">Todas</option>
+                        <option value="sin">Sin stock</option>
+                        <option value="bajo">Bajo mínimo</option>
+                        <option value="ok">OK</option>
+                    </select>
+                </div>
+                <div class="ts-field">
+                    <label for="invLocal">Local</label>
+                    <select id="invLocal" class="form-select"></select>
+                </div>
+                <div class="ts-field">
+                    <label for="invTexto">Buscar</label>
+                    <input type="text" id="invTexto" class="form-control" placeholder="Nombre o SKU" />
+                </div>
+                <div class="ts-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="ts-btn ts-btn--primary" id="invBtnBuscar"><i class="fa fa-search"></i>Filtrar</button>
+                </div>
+            </div>
+        </div>
+        <div class="ts-panel">
+            <div class="ts-panel-body ts-panel-body--flush">
+                <div class="dt-dark-wrap">
+                    <table id="grdStockInv" class="dt-dark display nowrap compact" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th>Tipo</th>
+                                <th>Ítem</th>
+                                <th>SKU</th>
+                                <th>Unidad</th>
+                                <th>Categoría</th>
+                                <th>Local</th>
+                                <th>Stock</th>
+                                <th>Mínimo</th>
+                                <th>Último mov.</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="fg-section" id="stkSectionMovimientos" hidden>
+        <div class="ts-toolbar">
+            <div class="ts-filters">
+                <div class="ts-field">
+                    <label for="movTipo">Tipo</label>
+                    <select id="movTipo" class="form-select">
+                        <option value="TODOS">Todos</option>
+                        <option value="INSUMO">Insumos</option>
+                        <option value="RECETA">Recetas</option>
+                        <option value="SUBRECETA">Subrecetas</option>
+                    </select>
+                </div>
+                <div class="ts-field">
+                    <label for="movOrigen">Origen</label>
+                    <select id="movOrigen" class="form-select">
+                        <option value="TODOS">Todos</option>
+                        <option value="COMPRA">Compra</option>
+                        <option value="VENTA">Venta</option>
+                        <option value="MANUAL">Manual</option>
+                        <option value="TRANSFERENCIA">Transferencia</option>
+                    </select>
+                </div>
+                <div class="ts-field">
+                    <label for="movLocal">Local</label>
+                    <select id="movLocal" class="form-select"></select>
+                </div>
+                <div class="ts-field">
+                    <label for="movDesde">Desde</label>
+                    <input type="date" id="movDesde" class="form-control" />
+                </div>
+                <div class="ts-field">
+                    <label for="movHasta">Hasta</label>
+                    <input type="date" id="movHasta" class="form-control" />
+                </div>
+                <div class="ts-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="ts-btn ts-btn--primary" id="movBtnBuscar"><i class="fa fa-refresh"></i>Actualizar</button>
+                </div>
+            </div>
+        </div>
+        <div class="ts-panel">
+            <div class="ts-panel-body ts-panel-body--flush">
+                <div class="dt-dark-wrap">
+                    <table id="grdStockMov" class="dt-dark display nowrap compact" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Tipo</th>
+                                <th>Ítem</th>
+                                <th>Cantidad</th>
+                                <th>Saldo</th>
+                                <th>Origen</th>
+                                <th>Concepto</th>
+                                <th>Local</th>
+                                <th>Usuario</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="fg-section" id="stkSectionAlertas" hidden>
+        <div class="ts-panel">
+            <div class="ts-panel-head">
+                <h3><i class="fa fa-exclamation-triangle"></i> Reposición</h3>
+                <p>Ítems sin stock o por debajo del mínimo configurado</p>
+            </div>
+            <div class="ts-panel-body ts-panel-body--flush">
+                <div class="dt-dark-wrap">
+                    <table id="grdStockAlertas" class="dt-dark display nowrap compact" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>Tipo</th>
+                                <th>Ítem</th>
+                                <th>SKU</th>
+                                <th>Local</th>
+                                <th>Stock</th>
+                                <th>Mínimo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="fg-section" id="stkSectionAnalisis" hidden>
+        <div class="ts-toolbar">
+            <div class="ts-chips" id="axChipsRango">
+                <button type="button" class="ts-chip" data-valor="hoy">Hoy</button>
+                <button type="button" class="ts-chip" data-valor="semana">7 días</button>
+                <button type="button" class="ts-chip active" data-valor="mes">Este mes</button>
+                <button type="button" class="ts-chip" data-valor="mesAnterior">Mes anterior</button>
+                <button type="button" class="ts-chip" data-valor="anio">Año</button>
+            </div>
+            <div class="ts-filters">
+                <div class="ts-field">
+                    <label for="axDesde">Desde</label>
+                    <input type="date" id="axDesde" class="form-control" />
+                </div>
+                <div class="ts-field">
+                    <label for="axHasta">Hasta</label>
+                    <input type="date" id="axHasta" class="form-control" />
+                </div>
+                <div class="ts-field">
+                    <label for="axLocal">Local</label>
+                    <select id="axLocal" class="form-select"></select>
+                </div>
+                <div class="ts-field">
+                    <label>&nbsp;</label>
+                    <button type="button" class="ts-btn ts-btn--primary" id="axBtn"><i class="fa fa-refresh"></i>Actualizar</button>
+                </div>
+            </div>
+        </div>
+        <div class="ts-panel">
+            <div class="ts-panel-head">
+                <div>
+                    <h2><i class="fa fa-calendar"></i>Control mensual</h2>
+                    <p>Grilla de los 12 meses del año; KPIs, gráficos y tops siguen el período elegido. Sin transferencias entre locales.</p>
+                </div>
+            </div>
+            <div class="ts-panel-body">
+                <div class="ts-kpi-grid" style="margin-top:0">
+                    <div class="ts-kpi ts-kpi--sage">
+                        <span class="ts-kpi-icon"><i class="fa fa-arrow-down"></i></span>
+                        <div class="ts-kpi-body">
+                            <span class="ts-kpi-label">Ingresos</span>
+                            <span class="ts-kpi-value" id="stkAxKpiIn">—</span>
+                            <span class="ts-kpi-hint">compras + ajustes IN</span>
+                        </div>
+                    </div>
+                    <div class="ts-kpi ts-kpi--rose">
+                        <span class="ts-kpi-icon"><i class="fa fa-arrow-up"></i></span>
+                        <div class="ts-kpi-body">
+                            <span class="ts-kpi-label">Egresos</span>
+                            <span class="ts-kpi-value" id="stkAxKpiOut">—</span>
+                            <span class="ts-kpi-hint">ventas + ajustes OUT</span>
+                        </div>
+                    </div>
+                    <div class="ts-kpi ts-kpi--gold">
+                        <span class="ts-kpi-icon"><i class="fa fa-balance-scale"></i></span>
+                        <div class="ts-kpi-body">
+                            <span class="ts-kpi-label">Neto del período</span>
+                            <span class="ts-kpi-value" id="stkAxKpiNeto">—</span>
+                            <span class="ts-kpi-hint">ingresos − egresos</span>
+                        </div>
+                    </div>
+                    <div class="ts-kpi ts-kpi--violet">
+                        <span class="ts-kpi-icon"><i class="fa fa-calendar"></i></span>
+                        <div class="ts-kpi-body">
+                            <span class="ts-kpi-label">Meses con movimiento</span>
+                            <span class="ts-kpi-value" id="stkAxKpiMeses">—</span>
+                            <span class="ts-kpi-hint" id="stkAxKpiAnioHint">período seleccionado</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="fg-cm-callouts" id="stkAxCallouts"></div>
+                <div class="fg-cm-heat" id="stkAxHeat"></div>
+                <div class="fg-cm-table-wrap">
+                    <table class="fg-cm-table">
+                        <thead>
+                            <tr>
+                                <th>Período</th>
+                                <th>Ingresos</th>
+                                <th>Egresos</th>
+                                <th>Neto</th>
+                                <th>Volumen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stkAxBody"></tbody>
+                    </table>
+                </div>
+                <p class="ts-hint mb-0 mt-2" id="stkAxMesHint">Click en un mes para marcarlo · doble click para abrir Movimientos de ese período</p>
+            </div>
+        </div>
+
+        <div class="row g-3 mt-1">
+            <div class="col-lg-8">
+                <div class="ts-panel">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-bar-chart"></i> Ingresos y egresos por mes</h3>
+                    </div>
+                    <div class="ts-panel-body">
+                        <div class="stk-chart-wrap"><canvas id="stkChartMensual"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="ts-panel">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-pie-chart"></i> Mix por tipo</h3>
+                    </div>
+                    <div class="ts-panel-body">
+                        <div class="stk-chart-wrap"><canvas id="stkChartMix"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="ts-panel">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-arrow-down"></i> Top ingresos</h3>
+                        <p>Lo que más entra (compras y ajustes)</p>
+                    </div>
+                    <div class="ts-panel-body" id="stkTopIn"></div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="ts-panel">
+                    <div class="ts-panel-head">
+                        <h3><i class="fa fa-arrow-up"></i> Top egresos</h3>
+                        <p>Lo que más sale (ventas y ajustes)</p>
+                    </div>
+                    <div class="ts-panel-body" id="stkTopOut"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div class="modal fade ts-modal" id="mdlStockAjuste" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold">Ajuste de stock</h5>
+                    <small class="text-muted-cc">Carga o resta a mano. Las compras y ventas se aplican solas.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ts-switch mb-3" id="stkSwitchSentido">
+                    <button type="button" data-sentido="IN" class="active"><i class="fa fa-arrow-down me-1"></i>Ingreso</button>
+                    <button type="button" data-sentido="OUT"><i class="fa fa-arrow-up me-1"></i>Egreso</button>
+                </div>
+                <div class="ts-form-grid">
+                    <div>
+                        <label class="form-label" for="ajTipo">Tipo <span class="ts-req">*</span></label>
+                        <select id="ajTipo" class="form-select">
+                            <option value="INSUMO">Insumo</option>
+                            <option value="RECETA">Receta</option>
+                            <option value="SUBRECETA">Subreceta</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ajItem">Ítem <span class="ts-req">*</span></label>
+                        <select id="ajItem" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ajCantidad">Cantidad <span class="ts-req">*</span></label>
+                        <input type="number" id="ajCantidad" class="form-control" step="0.01" min="0" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="ajMinimo">Stock mínimo</label>
+                        <input type="number" id="ajMinimo" class="form-control" step="0.01" min="0" placeholder="Opcional" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="ajLocal">Local</label>
+                        <select id="ajLocal" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ajFecha">Fecha</label>
+                        <input type="date" id="ajFecha" class="form-control" />
+                    </div>
+                    <div class="ts-col-full">
+                        <label class="form-label" for="ajConcepto">Concepto</label>
+                        <input type="text" id="ajConcepto" class="form-control" maxlength="250" placeholder="Ajuste de inventario, merma, conteo…" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="ajBtnGuardar"><i class="fa fa-check"></i> Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade ts-modal" id="mdlStockTransfer" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header colorEncabezado">
+                <div>
+                    <h5 class="modal-title fw-bold">Transferir stock</h5>
+                    <small class="text-muted-cc">Sale de un local y entra en el otro. Queda en el histórico.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="ts-form-grid">
+                    <div>
+                        <label class="form-label" for="trTipo">Tipo <span class="ts-req">*</span></label>
+                        <select id="trTipo" class="form-select">
+                            <option value="INSUMO">Insumo</option>
+                            <option value="RECETA">Receta</option>
+                            <option value="SUBRECETA">Subreceta</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="trItem">Ítem <span class="ts-req">*</span></label>
+                        <select id="trItem" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="trOrigen">Sale de <span class="ts-req">*</span></label>
+                        <select id="trOrigen" class="form-select"></select>
+                        <div class="ts-hint" id="trSaldoOrigen"></div>
+                    </div>
+                    <div>
+                        <label class="form-label" for="trDestino">Entra en <span class="ts-req">*</span></label>
+                        <select id="trDestino" class="form-select"></select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="trCantidad">Cantidad <span class="ts-req">*</span></label>
+                        <input type="number" id="trCantidad" class="form-control" step="0.01" min="0" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="trFecha">Fecha</label>
+                        <input type="date" id="trFecha" class="form-control" />
+                    </div>
+                    <div class="ts-col-full">
+                        <label class="form-label" for="trConcepto">Concepto</label>
+                        <input type="text" id="trConcepto" class="form-control" maxlength="250" placeholder="Traslado, reposición entre locales…" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fa fa-arrow-left"></i> Volver</button>
+                <button type="button" class="btn btn-new" id="trBtnGuardar"><i class="fa fa-check"></i> Transferir</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<partial name="~/Views/Utils/Modals.cshtml" />
+
+@section Scripts {
+    <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="~/js/tesoreria-core.js" asp-append-version="true"></script>
+    <script src="~/js/stock-core.js" asp-append-version="true"></script>
+    <script src="~/js/Stock.js" asp-append-version="true"></script>
+}

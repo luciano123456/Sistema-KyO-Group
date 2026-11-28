@@ -168,6 +168,25 @@
     --plus-radius: var(--rm-radius-sm, 10px);
 }
 
+/* Lista del [+]: más ancha que el control y con texto legible en una línea */
+.select2-dropdown.s2-plus-dropdown {
+    min-width: 320px !important;
+    max-width: min(480px, calc(100vw - 32px)) !important;
+}
+
+.select2-dropdown.s2-plus-dropdown .select2-search--dropdown .select2-search__field {
+    min-height: 40px !important;
+    padding: 8px 12px !important;
+    font-size: 1rem !important;
+}
+
+.select2-dropdown.s2-plus-dropdown .select2-results__option {
+    padding: 12px 16px !important;
+    font-size: 1rem !important;
+    line-height: 1.35 !important;
+    white-space: nowrap !important;
+}
+
 /* Select2 en filtros de tabla — misma altura que inputs */
 thead.filters .select2-container,
 tr.filters .select2-container {

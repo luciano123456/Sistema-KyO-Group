@@ -34,7 +34,14 @@
 
     function getDropdownParent(el) {
         const modal = el.closest('.modal');
-        if (modal) return $(modal);
+        if (modal) {
+            // En modales con overflow (pi-modal / body scrolleable) el dropdown se recorta
+            // si cuelga del .modal-body. Usamos document.body + z-index alto en CSS.
+            if (modal.classList.contains('pi-modal') || modal.id === 'modalImpInt' || modal.id === 'modalVinc')
+                return $(document.body);
+            const body = modal.querySelector('.modal-body');
+            return $(body || modal);
+        }
         const offcanvas = el.closest('.offcanvas');
         if (offcanvas) return $(offcanvas);
         return $(document.body);
@@ -47,22 +54,51 @@
         return 'Seleccionar';
     }
 
+    /* ---- Búsqueda por nombre y, si no hay coincidencia, por fantasía (data-s2-fantasia) ----
+     * Las opciones deben traer data-fantasia="...". Los que coinciden por nombre van primero. */
+    // Sin acentos, minúsculas y con puntuación/guiones convertidos en espacio:
+    // "Delico-Pernod", "delico pernod" y "DELICO PERNOD" se consideran iguales.
+    const normBusqueda = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+    function matcherNombreFantasia(params, data) {
+        data.kyoRank = 0;
+        if (!String(params.term ?? '').trim()) return data;
+        const term = normBusqueda(params.term);
+        if (!term) return null;
+        if (normBusqueda(data.text).includes(term)) return data;
+        const fantasia = data.element ? normBusqueda(data.element.getAttribute('data-fantasia')) : '';
+        if (fantasia && fantasia.includes(term)) { data.kyoRank = 1; return data; }
+        return null;
+    }
+
+    function sorterNombrePrimero(results) {
+        return results.slice().sort((a, b) => (a.kyoRank || 0) - (b.kyoRank || 0));
+    }
+
     function buildOptions(el) {
         const filter = isFilterSelect(el);
         const placeholder = getPlaceholder(el);
         const inPlusGroup = !!el.closest('.input-plus');
 
-        return {
+        const opts = {
             width: inPlusGroup ? 'resolve' : '100%',
             placeholder: placeholder,
-            allowClear: filter,
+            allowClear: filter || el.hasAttribute('data-s2-allow-clear'),
             minimumResultsForSearch: filter ? 8 : 6,
             dropdownParent: getDropdownParent(el),
             language: {
                 noResults: () => 'Sin resultados',
                 searching: () => 'Buscando…'
-            }
+            },
+            kyoPlusDropdown: inPlusGroup
         };
+
+        if (el.hasAttribute('data-s2-fantasia')) {
+            opts.matcher = matcherNombreFantasia;
+            opts.sorter = sorterNombrePrimero;
+        }
+        return opts;
     }
 
     function fixInputPlusLayout(el) {
@@ -86,7 +122,18 @@
         }
 
         const opts = Object.assign(buildOptions(el), extraOpts || {});
+        const plusDropdown = !!opts.kyoPlusDropdown;
+        delete opts.kyoPlusDropdown;
+        // select2.min.js no incluye compat/dropdownCss: si se pasa dropdownCssClass
+        // (aunque sea ""), tira la excepción no controlada "dropdownCss".
+        delete opts.dropdownCssClass;
         $el.select2(opts);
+        if (plusDropdown) {
+            $el.off('select2:open.kyoPlus').on('select2:open.kyoPlus', function () {
+                const dropdown = document.querySelector('.select2-container--open .select2-dropdown');
+                if (dropdown) dropdown.classList.add('s2-plus-dropdown');
+            });
+        }
         fixInputPlusLayout(el);
 
         if (isFilterSelect(el)) {

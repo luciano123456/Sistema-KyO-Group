@@ -240,15 +240,11 @@ async function configurarDataTableOC(data) {
 
         gridOrdenes = $('#grd_OrdenesCompra').DataTable({
             data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarOrdenCompra', duplicar: 'duplicarOrdenCompra', historial: 'verHistorialOrdenCompra', eliminar: 'eliminarOrdenCompra' }),
+                (window.KyoRowDetail ? KyoRowDetail.columnaAcciones : columnaGridAcciones)({ editar: 'editarOrdenCompra', duplicar: 'duplicarOrdenCompra', historial: 'verHistorialOrdenCompra', eliminar: 'eliminarOrdenCompra' }),
                 columnaGridId(),
 
                 // N° OC con «pill»
@@ -412,6 +408,8 @@ async function configurarDataTableOC(data) {
                 configurarOpcionesColumnasOC();
 
                 setTimeout(() => gridOrdenes.columns.adjust(), 10);
+
+                if (window.OrdenCompraDetalle) OrdenCompraDetalle.enlazar('#grd_OrdenesCompra', () => gridOrdenes);
 
                 $('#grd_OrdenesCompra tbody').on('dblclick', 'tr', function () {
                     const id = gridOrdenes.row(this).data()?.Id;

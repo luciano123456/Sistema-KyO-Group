@@ -1,0 +1,70 @@
+@{
+    Layout = "_LayoutModulo";
+    ViewData["Title"] = "Calidad de ventas";
+}
+@section Estilos {
+    <link rel="stylesheet" href="~/css/VentasTransaccional.css" asp-append-version="true" />
+}
+<div class="container page-99 vx-page" data-ventas-screen="calidad">
+    <header class="vx-hero">
+        <div class="vx-hero-inner">
+            <div class="vx-hero-left">
+                <span class="vx-hero-icon"><i class="fa fa-shield"></i></span>
+                <div>
+                    <div class="vx-eyebrow">Gobierno de datos</div>
+                    <h1 class="vx-hero-title">Calidad e incidencias</h1>
+                    <p class="vx-hero-sub">Validaciones del origen, importación y conciliación.</p>
+                </div>
+            </div>
+            <div class="vx-hero-actions">
+                <a class="btn btn-outline-secondary" href="@Url.Action("Index", "Ventas")">Dashboard</a>
+                <a class="btn btn-new" href="@Url.Action("Importar", "Ventas")">Nueva importación</a>
+            </div>
+        </div>
+    </header>
+    <section class="vx-card">
+        <form class="vx-filters" id="vxFilters">
+            <div>
+                <label for="vxEstado">Estado</label>
+                <select class="form-select" id="vxEstado">
+                    <option value="">Todos</option>
+                    <option>Abierta</option>
+                    <option>Resuelta</option>
+                </select>
+            </div>
+            <div>
+                <label for="vxSeveridad">Severidad</label>
+                <select class="form-select" id="vxSeveridad">
+                    <option value="">Todas</option>
+                    <option>Alta</option>
+                    <option>Media</option>
+                    <option>Baja</option>
+                    <option>Error</option>
+                    <option>Warning</option>
+                </select>
+            </div>
+            <div></div>
+            <div></div>
+            <button class="btn btn-new" type="submit">Aplicar</button>
+        </form>
+    </section>
+    <section class="vx-card">
+        <div id="vxState"></div>
+        <div class="vx-table-wrap">
+            <table class="vx-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th><th>Tipo</th><th>Severidad</th><th>Código</th>
+                        <th>Descripción</th><th>Estado</th><th></th>
+                    </tr>
+                </thead>
+                <tbody id="vxRows"></tbody>
+            </table>
+        </div>
+        <div class="vx-pager" id="vxPager"></div>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/VentasCore.js" asp-append-version="true"></script>
+    <script src="~/js/VentasOperativas.js" asp-append-version="true"></script>
+}

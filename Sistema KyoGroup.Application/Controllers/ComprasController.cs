@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SistemaKyoGroup.Application.ComprasFactura;
 using SistemaKyoGroup.Application.Extensions;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.BLL.Common;
@@ -8,6 +10,7 @@ using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Common;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -19,12 +22,21 @@ namespace SistemaKyoGroup.Application.Controllers
         private readonly ICompraService _svc;
         private readonly IOrdenCompraService _oc;
         private readonly ICostoPropagacionService _costoPropagacion;
+        private readonly IProveedoresCuentaCorrienteService _cuentaCorriente;
+        private readonly ComprasAdjuntosService _adjuntos;
 
-        public ComprasController(ICompraService svc, IOrdenCompraService oc, ICostoPropagacionService costoPropagacion)
+        public ComprasController(
+            ICompraService svc,
+            IOrdenCompraService oc,
+            ICostoPropagacionService costoPropagacion,
+            IProveedoresCuentaCorrienteService cuentaCorriente,
+            ComprasAdjuntosService adjuntos)
         {
             _svc = svc;
             _oc = oc;
             _costoPropagacion = costoPropagacion;
+            _cuentaCorriente = cuentaCorriente;
+            _adjuntos = adjuntos;
         }
 
         [AllowAnonymous]
@@ -44,16 +56,27 @@ namespace SistemaKyoGroup.Application.Controllers
                 IdUnidadNegocio, IdLocal, IdProveedor,
                 FechaDesde, FechaHasta, userId);
 
-            var list = data.Select(c => new
+            var saldos = await _cuentaCorriente.SaldosPorCompra();
+
+            var list = data.Select(c =>
             {
-                c.Id,
-                c.Fecha,
-                UnidadNegocio = c.IdUnidadNegocioNavigation.Nombre,
-                Local = c.IdLocalNavigation.Nombre,
-                Proveedor = c.IdProveedorNavigation.Nombre,
-                OrdenCompra = c.IdOrdenCompra,
-                c.SubtotalFinal,
-                c.NotaInterna
+                saldos.TryGetValue(c.Id, out var saldo);
+                return new
+                {
+                    c.Id,
+                    c.Fecha,
+                    c.TipoFactura,
+                    c.NroFactura,
+                    UnidadNegocio = c.IdUnidadNegocioNavigation.Nombre,
+                    Local = c.IdLocalNavigation.Nombre,
+                    Proveedor = c.IdProveedorNavigation.Nombre,
+                    OrdenCompra = c.IdOrdenCompra,
+                    c.SubtotalFinal,
+                    c.NotaInterna,
+                    Pagado = saldo?.Pagado ?? 0m,
+                    Pendiente = saldo?.Pendiente ?? 0m,
+                    EstadoPago = saldo?.Estado ?? "Sin cargo"
+                };
             });
 
             return Ok(list);
@@ -78,6 +101,8 @@ namespace SistemaKyoGroup.Application.Controllers
                 IdProveedor = c.IdProveedor,
                 IdOrdenCompra = c.IdOrdenCompra,
                 Fecha = c.Fecha,
+                TipoFactura = c.TipoFactura,
+                NroFactura = c.NroFactura,
                 Subtotal = c.Subtotal,
                 Descuentos = c.Descuentos,
                 SubtotalFinal = c.SubtotalFinal,
@@ -169,6 +194,8 @@ namespace SistemaKyoGroup.Application.Controllers
                     IdProveedor = model.IdProveedor,
                     IdOrdenCompra = model.IdOrdenCompra,
                     Fecha = model.Fecha,
+                    TipoFactura = string.IsNullOrWhiteSpace(model.TipoFactura) ? null : model.TipoFactura.Trim(),
+                    NroFactura = string.IsNullOrWhiteSpace(model.NroFactura) ? null : model.NroFactura.Trim(),
                     NotaInterna = model.NotaInterna,
                     Subtotal = model.Subtotal,
                     Descuentos = model.Descuentos,
@@ -202,7 +229,7 @@ namespace SistemaKyoGroup.Application.Controllers
                 if (ok && model.IdOrdenCompra > 0 && estadosDetalle.Any())
                     await _oc.ActualizarEstadosDetalle(model.IdOrdenCompra, estadosDetalle);
 
-                return Ok(new { valor = ok });
+                return Ok(new { valor = ok, id = ok ? entity.Id : 0 });
             }
             catch
             {
@@ -228,6 +255,8 @@ namespace SistemaKyoGroup.Application.Controllers
                     IdProveedor = model.IdProveedor,
                     IdOrdenCompra = model.IdOrdenCompra,
                     Fecha = model.Fecha,
+                    TipoFactura = string.IsNullOrWhiteSpace(model.TipoFactura) ? null : model.TipoFactura.Trim(),
+                    NroFactura = string.IsNullOrWhiteSpace(model.NroFactura) ? null : model.NroFactura.Trim(),
                     NotaInterna = model.NotaInterna,
                     Subtotal = model.Subtotal,
                     Descuentos = model.Descuentos,
@@ -276,6 +305,7 @@ namespace SistemaKyoGroup.Application.Controllers
             var sr = await DeleteOperationHelper.ExecuteDeleteAsync(
                 async _ =>
                 {
+                    await _adjuntos.EliminarTodosDeCompraAsync(id);
                     var (ok, msg) = await _svc.Eliminar(id);
                     if (!ok)
                         return DeleteResult.Error(string.IsNullOrWhiteSpace(msg)
@@ -289,6 +319,73 @@ namespace SistemaKyoGroup.Application.Controllers
                 cascade,
                 id);
             return Ok(sr.ToEliminarJson());
+        }
+
+        // =============================================================
+        // ADJUNTOS (PDF / imágenes de factura)
+        // =============================================================
+        [HttpGet]
+        public async Task<IActionResult> ListarAdjuntos(int idCompra = 0, string? tempKey = null)
+        {
+            if (idCompra > 0)
+                return Ok(new { valor = "OK", items = await _adjuntos.ListarAsync(idCompra) });
+
+            return Ok(new { valor = "OK", items = await _adjuntos.ListarTempAsync(tempKey ?? "") });
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(15_000_000)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 15_000_000)]
+        public async Task<IActionResult> SubirAdjunto(int idCompra = 0, string? tempKey = null, IFormFile? archivo = null)
+        {
+            if (archivo == null || archivo.Length == 0)
+                return Ok(new { valor = "Validacion", mensaje = "Selecciona un archivo." });
+
+            var userId = User.GetUserId() ?? 0;
+            var (ok, mensaje, item) = await _adjuntos.SubirAsync(idCompra, tempKey, archivo, userId);
+            if (!ok)
+                return Ok(new { valor = "Validacion", mensaje });
+            return Ok(new { valor = "OK", item });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ConfirmarAdjuntosTemp(int idCompra, string tempKey)
+        {
+            var userId = User.GetUserId() ?? 0;
+            var (ok, mensaje, count) = await _adjuntos.ConfirmarTempAsync(idCompra, tempKey, userId);
+            return Ok(new { valor = ok ? "OK" : "Error", mensaje, count });
+        }
+
+        [HttpDelete]
+        public async Task<IActionResult> EliminarAdjunto(int id = 0, string? tempKey = null, string? fileName = null)
+        {
+            var (ok, mensaje) = await _adjuntos.EliminarAsync(id, tempKey, fileName);
+            return Ok(new { valor = ok ? "OK" : "Error", mensaje });
+        }
+
+        [HttpGet]
+        public IActionResult AdjuntoTemp(string tempKey, string file)
+        {
+            if (string.IsNullOrWhiteSpace(tempKey) || string.IsNullOrWhiteSpace(file))
+                return NotFound();
+            var safeKey = Path.GetFileName(tempKey);
+            var safeFile = Path.GetFileName(file);
+            var path = Path.Combine(Path.GetTempPath(), "KyoGroup", "compras-adjuntos", safeKey, safeFile);
+            if (!System.IO.File.Exists(path))
+                return NotFound();
+            var ct = "application/octet-stream";
+            var ext = Path.GetExtension(safeFile).ToLowerInvariant();
+            ct = ext switch
+            {
+                ".pdf" => "application/pdf",
+                ".jpg" or ".jpeg" => "image/jpeg",
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                ".gif" => "image/gif",
+                ".bmp" => "image/bmp",
+                _ => ct
+            };
+            return PhysicalFile(path, ct, safeFile);
         }
 
         /// <summary>

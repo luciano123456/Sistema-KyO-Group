@@ -30,11 +30,19 @@ public class CajasService : ICajasService
 {
     private readonly ICajasRepository _repo;
     private readonly ICuentasRepository _cuentas;
+    private readonly IProveedoresCuentaCorrienteRepository _cuentaCorriente;
+    private readonly IGastosRepository _gastos;
 
-    public CajasService(ICajasRepository repo, ICuentasRepository cuentas)
+    public CajasService(
+        ICajasRepository repo,
+        ICuentasRepository cuentas,
+        IProveedoresCuentaCorrienteRepository cuentaCorriente,
+        IGastosRepository gastos)
     {
         _repo = repo;
         _cuentas = cuentas;
+        _cuentaCorriente = cuentaCorriente;
+        _gastos = gastos;
     }
 
     public Task<List<Caja>> Movimientos(CajaFiltro filtro) => _repo.Movimientos(filtro);
@@ -133,12 +141,31 @@ public class CajasService : ICajasService
         if (actual.Anulado)
             return ServiceResult.Error("El movimiento ya estaba anulado.", "validacion");
 
-        if (!CajaTipoMov.EsManual(actual.TipoMov))
+        var tipo = actual.TipoMov ?? "";
+
+        if (tipo.Equals(CajaTipoMov.PagoProveedor, StringComparison.OrdinalIgnoreCase)
+            && actual.IdMov is > 0)
         {
-            return ServiceResult.Error(
-                $"Este movimiento es el reflejo de un {CajaTipoMov.Etiqueta(actual.TipoMov).ToLowerInvariant()}. " +
-                "Anúlelo desde su módulo de origen para que ambos libros queden consistentes.",
-                "validacion");
+            var okPago = await _cuentaCorriente.AnularPago(actual.IdMov.Value, idUsuario, motivo);
+            if (okPago)
+                return ServiceResult.Success(
+                    "Pago a proveedor anulado. Se revirtió el egreso de caja y el haber de la cuenta corriente.");
+        }
+
+        if (tipo.Equals(CajaTipoMov.Gasto, StringComparison.OrdinalIgnoreCase)
+            && actual.IdMov is > 0)
+        {
+            var okGasto = await _gastos.AnularPago(actual.IdMov.Value, idUsuario, motivo);
+            if (okGasto)
+                return ServiceResult.Success(
+                    "Pago de gasto anulado. Se revirtió el egreso de caja y el saldo del gasto.");
+        }
+
+        if ((tipo.Equals(CajaTipoMov.TransferenciaSalida, StringComparison.OrdinalIgnoreCase)
+             || tipo.Equals(CajaTipoMov.TransferenciaEntrada, StringComparison.OrdinalIgnoreCase))
+            && actual.IdMov is > 0)
+        {
+            return await AnularTransferencia(actual.IdMov.Value, motivo, idUsuario);
         }
 
         var ok = await _repo.AnularPorId(id, idUsuario, motivo);

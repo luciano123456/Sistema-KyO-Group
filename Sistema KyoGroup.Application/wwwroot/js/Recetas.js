@@ -25,11 +25,12 @@ const columnConfig = [
     { index: 4, filterType: 'select', fetchDataFunc: listaUnidadesNegocioFilter }, // Unidad Negocio
     { index: 5, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },  // Unidad Medida
     { index: 6, filterType: 'select', fetchDataFunc: listaRecetasCategoriaFilter },// CategorÍa
-    { index: 7, filterType: 'text' },                                       // Costo SubRecetas
-    { index: 8, filterType: 'text' },                                       // Costo Insumos
-    { index: 9, filterType: 'text' },                                       // Rendimiento
-    { index: 10, filterType: 'text' },                                       // Costo Unitario
-    { index: 11, filterType: 'text' },                                      // Costo Porción
+    { index: 7, filterType: 'text' },                                       // Stock
+    { index: 8, filterType: 'text' },                                       // Costo SubRecetas
+    { index: 9, filterType: 'text' },                                       // Costo Insumos
+    { index: 10, filterType: 'text' },                                      // Rendimiento
+    { index: 11, filterType: 'text' },                                      // Costo Unitario
+    { index: 12, filterType: 'text' },                                      // Costo Porción
 ];
 
 /* ================== FORMATOS / KPIs ================== */
@@ -39,17 +40,13 @@ const fmtDec = v => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })
 function formatNumber(v) { return fmtDec(v); }
 
 // KPIs (Cantidad, Costo SubRecetas total, Costo Insumos total)
-function renderKpis(rows) {
+function renderKpisServer(kpis) {
     try {
-        const data = Array.isArray(rows) ? rows : [];
-        const cant = data.length;
-        const totSub = data.reduce((a, r) => a + _num(r.CostoSubRecetas), 0);
-        const totIns = data.reduce((a, r) => a + _num(r.CostoInsumos), 0);
+        const k = kpis || {};
         const $ = id => document.getElementById(id);
-
-        if ($('kpiCantidad')) $('kpiCantidad').textContent = fmtDec(cant);
-        if ($('kpiCostoSubRecetas')) $('kpiCostoSubRecetas').textContent = fmtARS(totSub);
-        if ($('kpiCostoInsumos')) $('kpiCostoInsumos').textContent = fmtARS(totIns);
+        if ($('kpiCantidad')) $('kpiCantidad').textContent = fmtDec(k.Cantidad ?? 0);
+        if ($('kpiCostoSubRecetas')) $('kpiCostoSubRecetas').textContent = fmtARS(k.CostoSubRecetas ?? 0);
+        if ($('kpiCostoInsumos')) $('kpiCostoInsumos').textContent = fmtARS(k.CostoInsumos ?? 0);
     } catch { /* no romper si no están los elementos */ }
 }
 
@@ -81,7 +78,7 @@ function initToggleFiltrosRec() {
 /* ================== INIT ================== */
 $(document).ready(() => {
     listaUnidadesNegocioFiltro();
-    listaRecetas(-1);
+    initRecetasGrid();
 
     $('#txtDescripcion, #txtCostoUnitario, #txtSku').on('input', function () { validarCampos(); });
 
@@ -102,7 +99,7 @@ function guardarCambios() {
             "IdUnidadNegocio": $("#UnidadesNegocio").val(),
             "IdCategoria": $("#Categorias").val(),
             "Sku": $("#txtSku").val(),
-            "CostoUnitario": $("#txtCostoUnitario").val(),
+            "CostoUnitario": formatearSinMiles($("#txtCostoUnitario").val()),
         };
 
         const url = idReceta === "" ? "Recetas/Insertar" : "Recetas/Actualizar";
@@ -172,16 +169,12 @@ function limpiarModal() {
 
 /* ================== FILTRO SUPERIOR ================== */
 async function aplicarFiltros() {
-    const und = document.getElementById("UnidadNegocioFiltro")?.value ?? -1;
-    listaRecetas(und);
+    if (gridRecetas) kyoGridReload(gridRecetas);
+    else await initRecetasGrid();
 }
 
-/* ================== LISTADO (carga + DT) ================== */
-async function listaRecetas(IdUnidadNegocio) {
-    const url = `/Recetas/Lista?IdUnidadNegocio=${IdUnidadNegocio}`;
-    const data = await fetchJson(url, { headers: authHeaders() });
-    renderKpis(data || []);
-    await configurarDataTable(data || []);
+async function listaRecetas() {
+    await aplicarFiltros();
 }
 
 function editarReceta(id) { window.location.href = '/Recetas/NuevoModif/' + id; }
@@ -210,29 +203,66 @@ async function eliminarReceta(id) {
     });
 }
 
-async function configurarDataTable(data) {
-    if (window.ensureKyoExportLibs) await window.ensureKyoExportLibs();
-    if (!gridRecetas) {
-        // Clonar fila de filtros por columna
-        $('#grd_Recetas thead tr').clone(true).addClass('filters').appendTo('#grd_Recetas thead');
+function agregarBotonesExportRecetas() {
+    if (!gridRecetas || !$.fn.dataTable.Buttons) return;
+    const st = gridRecetas.settings()[0];
+    if (st._kyoExport) return;
+    st._kyoExport = true;
+    const defs = [
+        { extend: 'excelHtml5', text: 'Exportar Excel', filename: 'Reporte Recetas', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-excel' },
+        { extend: 'pdfHtml5', text: 'Exportar PDF', filename: 'Reporte Recetas', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-pdf' },
+        { extend: 'print', text: 'Imprimir', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-print' }
+    ];
+    defs.forEach((d, i) => {
+        try { gridRecetas.button().add(i, d); } catch { /* la página ya está usable */ }
+    });
+}
 
-        gridRecetas = $('#grd_Recetas').DataTable({
-            data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
+async function initRecetasGrid() {
+    if (gridRecetas) {
+        kyoGridReload(gridRecetas);
+        return;
+    }
+
+    const libs = window.ensureKyoExportLibs ? window.ensureKyoExportLibs() : Promise.resolve();
+    $('#grd_Recetas thead tr').clone(true).addClass('filters').appendTo('#grd_Recetas thead');
+
+    const baseAjax = kyoServerGridAjax('/Recetas/ListaPaginada', () => ({
+        IdUnidadNegocio: document.getElementById('UnidadNegocioFiltro')?.value ?? -1
+    }));
+
+    gridRecetas = $('#grd_Recetas').DataTable({
+            serverSide: true,
+            processing: true,
+            pageLength: 25,
+            order: [[2, 'asc']],
+            ajax: function (data, callback) {
+                baseAjax(data, function (json) {
+                    renderKpisServer(json && json.kpis);
+                    callback(json);
+                });
             },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' }),
+                columnaGridAcciones(
+                    { editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' },
+                    null,
+                    // flecha que despliega el detalle de la receta + los botones de siempre
+                    (id, type) => {
+                        const botones = renderAccionesGrid(id, { editar: 'editarReceta', duplicar: 'duplicarReceta', historial: 'verHistorialReceta', eliminar: 'eliminarReceta' });
+                        return window.RecetaDetalle
+                            ? botones.replace('<div class="rp-row-actions" data-id="' + id + '">', '<div class="rp-row-actions" data-id="' + id + '">' + RecetaDetalle.boton())
+                            : botones;
+                    }),
                 columnaGridId(),
                 { data: 'Descripcion', title: 'Descripción' },
                 { data: 'Sku', title: 'SKU' },
                 { data: 'UnidadNegocio', title: 'Unidad Negocio' },
                 { data: 'UnidadMedida', title: 'Unidad Medida' },
                 { data: 'Categoria', title: 'Categoría' },
+                { data: 'Stock', title: 'Stock', render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'CostoSubRecetas', title: 'Costo SubRecetas' },
                 { data: 'CostoInsumos', title: 'Costo Insumos' },
                 { data: 'Rendimiento', title: 'Rendimiento' },
@@ -253,17 +283,12 @@ async function configurarDataTable(data) {
             ],
 
             dom: 'Bfrtip',
-            buttons: [
-                { extend: 'excelHtml5', text: 'Exportar Excel', filename: 'Reporte Recetas', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-excel' },
-                { extend: 'pdfHtml5', text: 'Exportar PDF', filename: 'Reporte Recetas', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-pdf' },
-                { extend: 'print', text: 'Imprimir', title: '', exportOptions: { columns: ':visible' }, className: 'btn-exportar-print' },
-                'pageLength'
-            ],
+            buttons: ['pageLength'],
             orderCellsTop: true,
             fixedHeader: false,
             columnDefs: [
-                { targets: [7, 8, 10, 11], render: function (d, t) { return (t === 'display') ? fmtARS(d) : d; } },
-                { targets: [9], render: function (d, t) { return (t === 'display') ? fmtDec(d) : d; } }, // Rendimiento
+                { targets: [8, 9, 11, 12], render: function (d, t) { return (t === 'display') ? fmtARS(d) : d; } },
+                { targets: [10], render: function (d, t) { return (t === 'display') ? fmtDec(d) : d; } }, // Rendimiento
             ],
 
             initComplete: async function () {
@@ -276,6 +301,9 @@ async function configurarDataTable(data) {
 
                 configurarOpcionesColumnas();
 
+                // Flecha de cada fila: despliega insumos y subrecetas de la receta
+                if (window.RecetaDetalle) RecetaDetalle.enlazar('#grd_Recetas', () => gridRecetas);
+
                 setTimeout(() => gridRecetas.columns.adjust(), 10);
 
                 $('#grd_Recetas tbody').on('dblclick', 'tr', function () {
@@ -286,16 +314,13 @@ async function configurarDataTable(data) {
                 // Reaplicar toggle ahora que existe thead.filters
                 const visible = (localStorage.getItem(LS_FILTROS_VISIBLE_REC) ?? '1') === '1';
                 setFiltrosStateRec(visible);
+                libs.then(() => agregarBotonesExportRecetas()).catch(() => { });
             },
         });
+}
 
-    } else {
-        gridRecetas.clear().rows.add(data).draw();
-        renderKpis(data || []);
-        // asegurar visibilidad de filtros también en refresh
-        const visible = (localStorage.getItem(LS_FILTROS_VISIBLE_REC) ?? '1') === '1';
-        setFiltrosStateRec(visible);
-    }
+async function configurarDataTable() {
+    await initRecetasGrid();
 }
 
 /* ================== CONFIGURAR OPCIONES COLUMNAS ================== */

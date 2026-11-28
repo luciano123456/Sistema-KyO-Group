@@ -14,6 +14,7 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<T> Obtener(int id);
         Task<IQueryable<T>> ObtenerTodos();
         Task<T?> BuscarDuplicado(string nombre, string? cuit, int idExcluir);
+        Task<string?> GuardarImportacion(IReadOnlyList<Proveedor> altas, IReadOnlyList<Proveedor> actualizaciones, int? userId);
         Task<GridResult<Proveedor>> ListarPaginado(GridQuery query);
     }
 }

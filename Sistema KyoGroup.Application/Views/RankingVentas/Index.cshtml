@@ -1,0 +1,105 @@
+@{
+    Layout = "_LayoutModulo";
+    ViewData["Title"] = "Ranking de ventas";
+}
+
+@section Estilos {
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
+    <link rel="stylesheet" href="~/css/AnalisisDatos.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/RankingVentas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/RankingVentasAnalisis.css" asp-append-version="true" />
+}
+
+<div class="container page-99 vt-page vt-shell">
+    <header class="vt-hero">
+        <div class="vt-hero-glow vt-hero-glow--rose"></div>
+        <div class="vt-hero-glow vt-hero-glow--sage"></div>
+        <div class="vt-hero-inner">
+            <div class="vt-hero-left">
+                <span class="vt-hero-icon"><i class="fa fa-trophy"></i></span>
+                <div>
+                    <h1 class="vt-hero-title">Ranking de ventas</h1>
+                    <p class="vt-hero-sub">Historial, importación y análisis de mix por producto en un solo módulo.</p>
+                </div>
+            </div>
+            <div class="vt-hero-actions">
+                <div class="vt-kpi-row">
+                    <div class="vt-kpi"><div class="label">Registros</div><div class="value" id="rkKpiImportaciones">0</div></div>
+                    <div class="vt-kpi"><div class="label">Venta período</div><div class="value" id="rkKpiVenta">$0</div></div>
+                    <div class="vt-kpi vt-kpi--sage"><div class="label">Locales</div><div class="value" id="rkKpiLocales">0</div></div>
+                    <div class="vt-kpi vt-kpi--warn" title="El código del producto en el Excel coincide con el código de una receta o insumo del sistema">
+                        <div class="label">Sin vínculo</div><div class="value" id="rkKpiSinMatch">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="vt-tabs" id="rkTabs" role="tablist" aria-label="Secciones de ranking">
+        <button type="button" class="vt-tab is-active" role="tab" data-rk-tab="historial" aria-selected="true"><i class="fa fa-list"></i><span>Historial</span></button>
+        <button type="button" class="vt-tab" role="tab" data-rk-tab="importar" aria-selected="false"><i class="fa fa-upload"></i><span>Importar</span></button>
+        <button type="button" class="vt-tab" role="tab" data-rk-tab="analisis" aria-selected="false"><i class="fa fa-bar-chart"></i><span>Análisis</span></button>
+    </nav>
+
+    <section class="vt-panel is-active" data-rk-panel="historial" role="tabpanel">
+        <div class="card-glass vt-toolbar">
+            <div class="vt-filters">
+                <div class="vt-filter-field">
+                    <label for="rkFltDesde">Desde</label>
+                    <input type="date" class="form-control vt-toolbar-control" id="rkFltDesde" />
+                </div>
+                <div class="vt-filter-field">
+                    <label for="rkFltHasta">Hasta</label>
+                    <input type="date" class="form-control vt-toolbar-control" id="rkFltHasta" />
+                </div>
+                <div class="vt-filter-field vt-filter-field--grow">
+                    <label for="rkFltLocal">Local</label>
+                    <select class="form-select vt-toolbar-control" id="rkFltLocal"><option value="0">Todos los locales</option></select>
+                </div>
+                <div class="vt-filter-field vt-filter-field--action">
+                    <label class="vt-label-spacer" aria-hidden="true">&nbsp;</label>
+                    <button type="button" class="btn btn-outline-secondary vt-toolbar-btn" id="btnFiltrar">
+                        <i class="fa fa-filter"></i> Filtrar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-glass vt-table-card">
+            <div class="dt-dark-wrap">
+                <table class="dt-dark display nowrap compact" id="grd_RankingVentas" data-dt-row-select="multi" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Id</th>
+                            <th>Fecha</th>
+                            <th>Local</th>
+                            <th>UN</th>
+                            <th>Venta</th>
+                            <th>Costo</th>
+                            <th>Usuario</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="vt-panel" data-rk-panel="importar" role="tabpanel" hidden>
+        <partial name="_PanelImportar" />
+    </section>
+
+    <section class="vt-panel" data-rk-panel="analisis" role="tabpanel" hidden>
+        <partial name="_PanelAnalisis" />
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="~/js/RankingVentasShell.js" asp-append-version="true"></script>
+    <script src="~/js/RankingVentasFiltros.js" asp-append-version="true"></script>
+    <script src="~/js/RankingVentas.js" asp-append-version="true"></script>
+    <script src="~/js/RankingVentasImportar.js" asp-append-version="true"></script>
+    <script src="~/js/RankingVentasAnalisis.js" asp-append-version="true"></script>
+}

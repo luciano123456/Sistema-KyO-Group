@@ -1337,10 +1337,10 @@ table.dataTable tbody tr.dt-row-selected > *:first-child {
             width: 100% !important;
             box-sizing: border-box;
             min-height: 40px;
-            background: #fff !important;
+            background-color: #fff !important;
             color: #3d3548 !important;
             border: 1.5px solid rgba(90, 70, 90, 0.16) !important;
-            border-radius: 10px !important;
+            border-radius: 999px !important;
         }
         /* selector ?Mostrar N entradas? m?s t?ctil */
         .page-99 .dataTables_wrapper .dataTables_length select {

@@ -1,5 +1,5 @@
 .modal-edicion {
-    max-width: 60%;
+    max-width: 78%;
 }
 
 @media (max-width: 1300px) {
@@ -262,10 +262,393 @@
     background-color: #eef8ea !important;
 }
 
+/* Unidad de Medida, unidades de negocio y categoría comparten la fila */
+@media (min-width: 768px) {
+    #formInsumo > div:has(#UnidadesMedida),
+    #formInsumo > div:has(#btnUnidadesNegocio),
+    #formInsumo > div:has(#Categorias) {
+        flex: 0 0 33.333333% !important;
+        max-width: 33.333333% !important;
+        width: 33.333333% !important;
+    }
+}
+
 /* El grupo select + [+] se estiliza en RpSelect2.css (.input-plus) */
 
 .form-select.is-invalid,
 .was-validated .form-select:invalid {
     border-color: #e57373 !important;
     box-shadow: none !important;
+}
+
+.ins-grid-wrap { overflow-x: auto; }
+
+#modalImportarInsumos .modal-dialog.modal-xl {
+    width: min(1360px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+    max-width: min(1360px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+#modalImportarInsumos .ins-import-body {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    overflow: hidden !important;
+    padding: .95rem 1.1rem !important;
+}
+#modalImportarInsumos .ins-import-toolbar,
+#modalImportarInsumos .ins-import-stats,
+#modalImportarInsumos .ins-import-filters,
+#modalImportarInsumos .ins-import-aviso,
+#modalImportarInsumos .ins-import-rubros,
+#modalImportarInsumos .ins-import-loader { flex-shrink: 0; }
+#modalImportarInsumos .ins-import-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+#modalImportarInsumos .ins-import-file { flex: 1 1 auto; min-width: 0; margin: 0; }
+#modalImportarInsumos #archivoInsumos { height: 42px; padding: .28rem .55rem; }
+#modalImportarInsumos #archivoInsumos::file-selector-button,
+#modalImportarInsumos #archivoInsumos::-webkit-file-upload-button {
+    margin-right: .7rem;
+    border: 0;
+    border-radius: 8px;
+    padding: .38rem .8rem;
+    font-weight: 700;
+    font-size: .84rem;
+    background: #e8879f;
+    color: #fff;
+    cursor: pointer;
+}
+#modalImportarInsumos .ins-import-maqueta {
+    flex: 0 0 auto;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    white-space: nowrap;
+    border-radius: 10px;
+    padding: 0 .95rem;
+}
+#modalImportarInsumos .ins-import-loader {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin: 0;
+    font-size: .86rem;
+    font-weight: 600;
+}
+#modalImportarInsumos .ins-import-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .45rem;
+}
+#modalImportarInsumos .ins-import-stat {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .05rem;
+    width: 100%;
+    margin: 0;
+    padding: .42rem .7rem;
+    border-radius: 10px;
+    border: 1px solid rgba(80, 40, 70, .12);
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+}
+#modalImportarInsumos .ins-import-stat .k {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: #8a8098;
+}
+#modalImportarInsumos .ins-import-stat .v {
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+#modalImportarInsumos .ins-import-stat.is-alta .v { color: #027a48; }
+#modalImportarInsumos .ins-import-stat.is-act .v { color: #b54708; }
+#modalImportarInsumos .ins-import-stat.is-err .v { color: #b42318; }
+#modalImportarInsumos .ins-import-stat.is-total .v { color: #1565c0; }
+#modalImportarInsumos .ins-import-stat.is-on {
+    border-color: #e8879f;
+    box-shadow: 0 0 0 2px rgba(232, 135, 159, .25);
+}
+#modalImportarInsumos .ins-import-aviso,
+#modalImportarInsumos .ins-import-rubros {
+    border-radius: 10px;
+    padding: .55rem .75rem;
+    font-size: .86rem;
+    font-weight: 600;
+}
+#modalImportarInsumos .ins-import-aviso {
+    background: #fff4e5;
+    color: #9a3412;
+    border: 1px solid rgba(181, 71, 8, .25);
+    white-space: pre-line;
+    line-height: 1.4;
+    max-height: 9.5rem;
+    overflow: auto;
+}
+#modalImportarInsumos .ins-import-rubros {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    background: #f4f8ff;
+    color: #1d4e89;
+    border: 1px solid rgba(21, 101, 192, .2);
+}
+#modalImportarInsumos .ins-import-filters {
+    display: flex;
+    gap: .5rem;
+}
+#modalImportarInsumos .ins-import-filters .form-control,
+#modalImportarInsumos .ins-import-filters .form-select { max-width: 280px; }
+#modalImportarInsumos .ins-import-table {
+    overflow: auto;
+    max-height: min(52vh, 560px);
+    border-radius: 12px;
+    border: 1px solid rgba(80, 40, 70, .1);
+}
+#tablaImportIns { width: max-content; min-width: 100%; border-collapse: collapse; }
+#tablaImportIns th, #tablaImportIns td {
+    padding: .35rem .55rem;
+    font-size: .78rem;
+    white-space: nowrap;
+    border-bottom: 1px solid rgba(80, 40, 70, .08);
+}
+#tablaImportIns .ins-detalle { white-space: normal; min-width: 180px; }
+#tablaImportIns .ins-vacio { color: #a89bb0; }
+#tablaImportIns .ins-falta { color: #9a3412; font-weight: 700; }
+#tablaImportIns .ins-error-txt { color: #9f1239; font-weight: 700; }
+#modalImportarInsumos .ins-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: .12rem .5rem;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 800;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+#modalImportarInsumos .ins-pill--alta { background: #e8f5e9; color: #1b7a32; }
+#modalImportarInsumos .ins-pill--act { background: #fff4e5; color: #b54708; }
+#modalImportarInsumos .ins-pill--err { background: #fde8ec; color: #b42318; }
+#modalImportarInsumos .ins-pill--muted { background: #f3eef2; color: #5c5366; }
+#modalImportarInsumos #btnConfirmarImportIns { white-space: nowrap; }
+#modalImportarInsumos #btnConfirmarImportIns:disabled { opacity: .5; }
+
+#modalInsumosCatalogos .ins-modal-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #ffe0e8, #fff3e0);
+    color: #c2185b;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+#modalInsumosCatalogos .ins-catalogo-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    max-height: 240px;
+    overflow: auto;
+    padding: .85rem;
+    border-radius: 14px;
+    background: #fff9fb;
+    border: 1px solid rgba(244, 164, 184, .35);
+}
+#modalInsumosCatalogos .ins-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .4rem .75rem;
+    border-radius: 999px;
+    font-size: .85rem;
+    font-weight: 700;
+    background: #fff;
+    border: 1px solid rgba(244, 164, 184, .45);
+}
+
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat {
+    background: #12243f;
+    color: #e8f2ff;
+    border-color: rgba(90, 170, 255, 0.24);
+}
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat .k { color: #8eb0d4; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat .v { color: #e8f2ff; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat.is-alta .v { color: #9cf0c8; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat.is-act .v { color: #ffe0a3; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat.is-err .v { color: #ffb4be; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-stat.is-total .v { color: #7ad7ff; }
+html[data-theme="dark"] #modalImportarInsumos .ins-import-aviso {
+    background: #2a2410;
+    color: #ffe0a3;
+    border-color: rgba(255, 196, 120, 0.35);
+}
+html[data-theme="dark"] #modalImportarInsumos .ins-import-rubros {
+    background: #12243f;
+    color: #d7e9ff;
+    border-color: rgba(62, 197, 255, 0.35);
+}
+html[data-theme="dark"] #tablaImportIns th,
+html[data-theme="dark"] #tablaImportIns td { color: #e8f2ff; border-bottom-color: rgba(110, 186, 255, 0.14); }
+html[data-theme="dark"] #tablaImportIns tbody tr:nth-child(odd) td { background: #0e1c36; }
+html[data-theme="dark"] #tablaImportIns tbody tr:nth-child(even) td { background: #12243f; }
+html[data-theme="dark"] #modalInsumosCatalogos .ins-catalogo-list {
+    background: #12243f;
+    border-color: rgba(62, 197, 255, 0.35);
+}
+html[data-theme="dark"] #modalInsumosCatalogos .ins-chip {
+    background: #0e1c36;
+    color: #e8f2ff;
+    border-color: rgba(62, 197, 255, 0.35);
+}
+
+#tablaImportIns .ins-col-edit {
+    width: 1%;
+    white-space: nowrap;
+    text-align: center;
+    vertical-align: middle;
+    padding-left: .35rem;
+    padding-right: .35rem;
+}
+#tablaImportIns .ins-col-edit .rp-act:disabled {
+    opacity: .35;
+    cursor: default;
+}
+#modalEditarFilaIns { z-index: 1075; }
+.modal-backdrop.imp-edit-backdrop { z-index: 1065; }
+#modalEditarFilaIns .ins-edit-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .55rem .75rem;
+}
+#modalEditarFilaIns .ins-edit-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: .22rem;
+    margin: 0;
+    font-size: .78rem;
+    font-weight: 700;
+    color: #3d3548;
+}
+#modalEditarFilaIns .ins-edit-req::after {
+    content: " *";
+    color: #b42318;
+}
+html[data-theme="dark"] #modalEditarFilaIns .ins-edit-grid label { color: #d5e4f7; }
+html[data-theme="dark"] #modalEditarFilaIns .ins-edit-req::after { color: #ffb4be; }
+@media (max-width: 640px) {
+    #modalEditarFilaIns .ins-edit-grid { grid-template-columns: 1fr; }
+}
+
+/* Filtro Asociado (Todos / Si / No) en cabecera de la grilla */
+.ins-asoc-filter {
+    display: inline-flex;
+    gap: .25rem;
+    justify-content: center;
+    align-items: center;
+}
+.ins-asoc-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid rgba(120, 140, 170, .45);
+    background: transparent;
+    color: #6b7a90;
+    font-size: .8rem;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+}
+.ins-asoc-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+.ins-asoc-btn.is-yes { color: #1f9d55; }
+.ins-asoc-btn.is-no { color: #e5484d; }
+.ins-asoc-btn.active { color: #fff; border-color: transparent; background: #38bdf8; }
+.ins-asoc-btn.is-yes.active { background: #1f9d55; }
+.ins-asoc-btn.is-no.active { background: #e5484d; }
+
+/* ===== Modal Proveedores Asignados: modo oscuro ===== */
+html[data-theme="dark"] #modalProveedoresAsignados .pa-modal__body {
+    background: radial-gradient(900px 220px at 10% -20%, rgba(62, 197, 255, 0.08), transparent 60%), #0b1930;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input {
+    background: #0a1426;
+    border-color: rgba(90, 170, 255, 0.28);
+    color: #e8f2ff;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input::placeholder { color: #7f9bbd; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search input:focus {
+    border-color: #3ec5ff;
+    box-shadow: 0 0 0 3px rgba(62, 197, 255, 0.2);
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-search i { color: #7f9bbd; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-stat {
+    background: #12243f;
+    border-color: rgba(90, 170, 255, 0.3);
+    color: #d5e4f7;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-stat--ok {
+    background: rgba(34, 197, 94, 0.14);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #8ef0b4;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table-wrap {
+    background: #0e1c36;
+    border-color: rgba(90, 170, 255, 0.25);
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table thead th {
+    background: #12243f !important;
+    color: #b7cbe6 !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody td {
+    background: transparent;
+    color: #e8f2ff !important;
+    border-bottom-color: rgba(90, 170, 255, 0.12) !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr:hover td {
+    background: #163056 !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada td {
+    background: rgba(34, 197, 94, 0.13) !important;
+    color: #e8f2ff !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada td:first-child {
+    box-shadow: inset 3px 0 0 #22c55e;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada:hover td {
+    background: rgba(34, 197, 94, 0.2) !important;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-prov,
+html[data-theme="dark"] #modalProveedoresAsignados .pa-desc { color: #e8f2ff !important; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-meta { color: #8eb0d4; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-code {
+    background: #12243f;
+    color: #b7cbe6;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-check-all { color: #b7cbe6; }
+html[data-theme="dark"] #modalProveedoresAsignados .pa-empty {
+    background: rgba(11, 25, 48, 0.92);
+    color: #8eb0d4;
+}
+html[data-theme="dark"] #modalProveedoresAsignados .pa-modal__footer {
+    background: #0e1c36;
+    border-top-color: rgba(90, 170, 255, 0.2);
+}
+
+/* La regla global .fila-asignada pinta el <tr> de verde claro: en oscuro se anula */
+html[data-theme="dark"] .fila-asignada,
+html[data-theme="dark"] #modalProveedoresAsignados .pa-table tbody tr.fila-asignada {
+    background-color: transparent !important;
 }

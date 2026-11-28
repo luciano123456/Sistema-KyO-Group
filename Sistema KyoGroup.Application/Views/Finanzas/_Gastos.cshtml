@@ -59,7 +59,11 @@
         <div class="ts-chips">
             <label class="ts-check"><input type="checkbox" id="gsSoloPendientes" /> Sólo con saldo pendiente</label>
             <label class="ts-check"><input type="checkbox" id="gsSoloVencidos" /> Sólo vencidos</label>
-            <label class="ts-check"><input type="checkbox" id="gsIncluirAnulados" /> Ver anulados</label>
+            <label class="ts-chip-toggle" for="gsIncluirAnulados">
+                <input type="checkbox" id="gsIncluirAnulados" />
+                <span class="ts-chip-toggle__switch" aria-hidden="true"></span>
+                <span>Ver anulados</span>
+            </label>
         </div>
         <button type="button" class="ts-btn ts-btn--primary" id="gsBtnBuscar"><i class="fa fa-search"></i>Aplicar filtros</button>
     </div>

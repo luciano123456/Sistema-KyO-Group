@@ -1,0 +1,61 @@
+@{
+    Layout = "_LayoutModulo";
+    ViewData["Title"] = "Control de ajustes";
+}
+@section Estilos {
+    <link rel="stylesheet" href="~/css/VentasTransaccional.css" asp-append-version="true" />
+}
+<div class="container page-99 vx-page" data-ventas-screen="ajustes">
+    <header class="vx-hero">
+        <div class="vx-hero-inner">
+            <div class="vx-hero-left">
+                <span class="vx-hero-icon"><i class="fa fa-sliders"></i></span>
+                <div>
+                    <div class="vx-eyebrow">Ventas transaccionales</div>
+                    <h1 class="vx-hero-title">Control de ajustes</h1>
+                    <p class="vx-hero-sub">Diferencias detectadas en CONTROL $1 y su estado operativo.</p>
+                </div>
+            </div>
+            <div class="vx-hero-actions">
+                <a class="btn btn-outline-secondary" href="@Url.Action("Index", "Ventas")">Dashboard</a>
+                <a class="btn btn-outline-secondary" href="@Url.Action("Conciliacion", "Ventas")">Conciliación</a>
+            </div>
+        </div>
+    </header>
+    <section class="vx-card">
+        <form class="vx-filters" id="vxFilters">
+            <div><label for="vxLocal">Local</label><select class="form-select" id="vxLocal"></select></div>
+            <div><label for="vxDesde">Desde</label><input class="form-control" type="date" id="vxDesde" /></div>
+            <div><label for="vxHasta">Hasta</label><input class="form-control" type="date" id="vxHasta" /></div>
+            <div>
+                <label for="vxEstado">Estado</label>
+                <select class="form-select" id="vxEstado">
+                    <option value="">Todos</option>
+                    <option>REVISAR</option>
+                    <option>CLASIFICADO</option>
+                </select>
+            </div>
+            <button class="btn btn-new" type="submit">Aplicar</button>
+        </form>
+    </section>
+    <section class="vx-card">
+        <div id="vxState"></div>
+        <div class="vx-table-wrap">
+            <table class="vx-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th><th>Local</th><th>ID venta</th><th>Categoría / regla</th>
+                        <th class="text-end">Original</th><th class="text-end">Cobrado</th>
+                        <th class="text-end">Diferencia</th><th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="vxRows"></tbody>
+            </table>
+        </div>
+        <div class="vx-pager" id="vxPager"></div>
+    </section>
+</div>
+@section Scripts {
+    <script src="~/js/VentasCore.js" asp-append-version="true"></script>
+    <script src="~/js/VentasOperativas.js" asp-append-version="true"></script>
+}

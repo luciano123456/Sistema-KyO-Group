@@ -27,6 +27,9 @@ namespace SistemaKyoGroup.BLL.Service
             return await _repo.BuscarDuplicado(nombre, cuit, idExcluir);
         }
 
+        public Task<string?> GuardarImportacion(IReadOnlyList<Proveedor> altas, IReadOnlyList<Proveedor> actualizaciones, int? userId)
+            => _repo.GuardarImportacion(altas, actualizaciones, userId);
+
         public async Task<GridResult<Proveedor>> ListarPaginado(GridQuery query)
         {
             return await _repo.ListarPaginado(query);

@@ -9,11 +9,21 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("rp_theme");
+                if (t !== "dark") t = "light";
+                document.documentElement.dataset.theme = t;
+            } catch (e) { }
+        })();
+    </script>
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link href="~/css/Login.css?v=3.2" rel="stylesheet" />
     <link href="~/css/kyo-theme.css" rel="stylesheet" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/kyo-theme-dark.css" asp-append-version="true" />
 </head>
 
 <body>

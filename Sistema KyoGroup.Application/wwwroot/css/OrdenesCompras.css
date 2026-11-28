@@ -123,3 +123,30 @@
     box-shadow: none !important;
     border-radius: 12px !important;
 }
+
+/* =========================================================
+   Tema oscuro: sin violetas, textos blancos como el resto del listado
+   ========================================================= */
+html[data-theme="dark"] .oc-fecha-emi,
+html[data-theme="dark"] .oc-monto { color: #e7f2ff !important; }
+
+html[data-theme="dark"] .oc-pill-id {
+    background: rgba(62, 197, 255, 0.12);
+    border-color: rgba(110, 186, 255, 0.35);
+    color: #e7f2ff;
+}
+
+html[data-theme="dark"] .oc-fecha-entrega {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(110, 186, 255, 0.25);
+    color: #e7f2ff;
+}
+html[data-theme="dark"] .oc-fecha-atrasada { background: rgba(229, 83, 83, 0.18); border-color: rgba(255, 120, 120, 0.5); color: #ffd6d6; }
+html[data-theme="dark"] .oc-fecha-hoy      { background: rgba(240, 180, 41, 0.18); border-color: rgba(240, 180, 41, 0.5); color: #ffe9b0; }
+html[data-theme="dark"] .oc-fecha-futura   { background: rgba(61, 214, 140, 0.16); border-color: rgba(61, 214, 140, 0.45); color: #c9f7df; }
+
+html[data-theme="dark"] .oc-estado-default   { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.25); color: #e7f2ff; }
+html[data-theme="dark"] .oc-estado-pendiente { background: rgba(62, 197, 255, 0.14);  border-color: rgba(62, 197, 255, 0.5);   color: #e7f2ff; }
+html[data-theme="dark"] .oc-estado-parcial   { background: rgba(240, 180, 41, 0.16);  border-color: rgba(240, 180, 41, 0.5);   color: #ffe9b0; }
+html[data-theme="dark"] .oc-estado-completa  { background: rgba(61, 214, 140, 0.16);  border-color: rgba(61, 214, 140, 0.45);  color: #c9f7df; }
+html[data-theme="dark"] .oc-estado-cancelada { background: rgba(229, 83, 83, 0.18);   border-color: rgba(255, 120, 120, 0.5);  color: #ffd6d6; }
