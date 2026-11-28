@@ -3,5 +3,8 @@
 /.vs
 
 # Salidas temporales de dotnet publish / verificacion de build
-/_build_verify*/
+/_build_*/
 /publish/
+
+# Build outputs custom (ej. .build-output-sales-review)
+**/.build-output*/
