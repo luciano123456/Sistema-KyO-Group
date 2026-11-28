@@ -722,3 +722,94 @@ html[data-theme="dark"] .compras-cola-actions .btn-outline-secondary:disabled { 
         display: none;
     }
 }
+
+/* ---------- Adjuntos + comparar factura ---------- */
+
+.compras-adjuntos-section .cc-titlebar {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.compras-adjuntos-actions {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.compras-adjuntos-ayuda {
+    font-size: 0.85rem;
+    color: #6a6070;
+}
+
+.compras-adjuntos-lista {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.compras-adjunto-card {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid rgba(90, 70, 90, 0.14);
+    border-radius: 10px;
+    background: #fff9fb;
+    max-width: 280px;
+}
+
+.compras-adjunto-thumb {
+    width: 42px;
+    height: 42px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #eee;
+    flex-shrink: 0;
+}
+
+.compras-adjunto-icon {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: #fce4ec;
+    color: #c2185b;
+    flex-shrink: 0;
+}
+
+.compras-adjunto-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.compras-adjunto-nombre {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #3d3548;
+    text-decoration: none;
+}
+
+.compras-adjunto-nombre:hover {
+    text-decoration: underline;
+}
+
+.compras-adjunto-meta {
+    font-size: 0.7rem;
+    color: #8a8090;
+}
+
+.compras-adjunto-del {
+    border: 0;
+    background: transparent;
+    color: #b71c1c;
+    cursor: pointer;
+    padding: 0.2rem;
+}

@@ -94,15 +94,154 @@ public class PedidosRepository : IPedidosRepository
                         UnidadMedida = l.UnidadMedida,
                         PrecioUnitario = l.PrecioUnitario,
                         Cantidad = l.Cantidad,
+                        CantidadPedidoLocal = l.CantidadPedidoLocal,
                         DiaEntrega = l.DiaEntrega,
                         EstadoLinea = l.EstadoLinea,
                         Stock = l.Stock,
                         ConsumoTeorico = l.ConsumoTeorico,
                         Observaciones = l.Observaciones,
+                        MotivoAjuste = l.MotivoAjuste,
                         Orden = l.Orden
                     }).ToList()
             })
             .FirstOrDefaultAsync();
+    }
+
+    public async Task<PedidoDetalleDto?> ObtenerAbiertoLocal(int idLocal)
+    {
+        if (idLocal <= 0) return null;
+        var abiertos = new[]
+        {
+            PedidoEstado.Borrador,
+            PedidoEstado.SolicitudLocal,
+            PedidoEstado.RevisionCompras,
+            PedidoEstado.Confirmado
+        };
+        var id = await _db.Pedidos.AsNoTracking()
+            .Where(p => p.IdLocal == idLocal && abiertos.Contains(p.Estado))
+            .OrderByDescending(p => p.Fecha)
+            .ThenByDescending(p => p.Id)
+            .Select(p => p.Id)
+            .FirstOrDefaultAsync();
+        return id > 0 ? await Obtener(id) : null;
+    }
+
+    public async Task<List<PedidoComparativaLineaDto>> Comparativa(int idLocal, bool soloAbiertos)
+    {
+        var q = _db.Pedidos.AsNoTracking().AsQueryable();
+        if (idLocal > 0) q = q.Where(p => p.IdLocal == idLocal);
+        if (soloAbiertos)
+        {
+            var abiertos = new[]
+            {
+                PedidoEstado.Borrador,
+                PedidoEstado.SolicitudLocal,
+                PedidoEstado.RevisionCompras,
+                PedidoEstado.Confirmado
+            };
+            q = q.Where(p => abiertos.Contains(p.Estado));
+        }
+        else
+        {
+            q = q.Where(p => p.Estado != PedidoEstado.Anulado);
+        }
+
+        var lineas = await q
+            .SelectMany(p => p.Lineas.Select(l => new PedidoComparativaLineaDto
+            {
+                IdPedido = p.Id,
+                IdLinea = l.Id,
+                IdLocal = p.IdLocal,
+                Local = p.IdLocalNavigation != null ? (p.IdLocalNavigation.Nombre ?? "") : "",
+                EstadoPedido = p.Estado,
+                Fecha = p.Fecha,
+                Tipo = l.TipoItem,
+                IdInsumo = l.IdInsumo ?? 0,
+                IdReceta = l.IdReceta,
+                IdSubReceta = l.IdSubReceta,
+                Sku = l.Insumo != null ? l.Insumo.Sku
+                    : l.Receta != null ? l.Receta.Sku
+                    : l.SubReceta != null ? (l.SubReceta.Sku ?? "")
+                    : "",
+                Insumo = l.Insumo != null ? l.Insumo.Descripcion
+                    : l.Receta != null ? l.Receta.Descripcion
+                    : l.SubReceta != null ? l.SubReceta.Descripcion
+                    : "",
+                Proveedor = l.Proveedor != null ? l.Proveedor.Nombre : "",
+                Presentacion = l.Presentacion,
+                UnidadMedida = l.UnidadMedida,
+                Stock = l.Stock,
+                ConsumoTeorico = l.ConsumoTeorico,
+                CantidadPedidoLocal = l.CantidadPedidoLocal,
+                Cantidad = l.Cantidad,
+                MotivoAjuste = l.MotivoAjuste
+            }))
+            .ToListAsync();
+
+        foreach (var l in lineas)
+        {
+            if (l.ConsumoTeorico.HasValue && l.Stock.HasValue)
+            {
+                var sug = l.ConsumoTeorico.Value - l.Stock.Value;
+                l.CantidadSugerida = sug < 0 ? 0 : sug;
+            }
+        }
+
+        return lineas
+            .OrderBy(l => l.Insumo)
+            .ThenBy(l => l.Local)
+            .ThenByDescending(l => l.Fecha)
+            .ToList();
+    }
+
+    public async Task<PedidoResult> GuardarAjustes(PedidoAjustesDto dto, int idUsuario)
+    {
+        dto.Lineas ??= new List<PedidoAjusteLineaDto>();
+        if (dto.Lineas.Count == 0) return PedidoResult.Fail("No hay ajustes para guardar.");
+
+        var idsLineas = dto.Lineas.Select(x => x.IdLinea).Where(x => x > 0).Distinct().ToList();
+        var lineas = await _db.PedidosLineas
+            .Include(l => l.Pedido)
+            .Where(l => idsLineas.Contains(l.Id))
+            .ToListAsync();
+        if (lineas.Count == 0) return PedidoResult.Fail("No se encontraron las líneas a ajustar.");
+
+        var pedidosTocados = new HashSet<Pedido>();
+        foreach (var ajuste in dto.Lineas)
+        {
+            var linea = lineas.FirstOrDefault(l => l.Id == ajuste.IdLinea && l.IdPedido == ajuste.IdPedido);
+            if (linea?.Pedido == null) continue;
+            if (linea.Pedido.Estado is PedidoEstado.Emitido or PedidoEstado.Anulado)
+                return PedidoResult.Fail($"El pedido #{linea.IdPedido} ya no se puede editar.");
+
+            var cant = ajuste.Cantidad < 0 ? 0 : ajuste.Cantidad;
+            linea.Cantidad = cant;
+            linea.MotivoAjuste = Recortar(ajuste.MotivoAjuste, 300);
+            pedidosTocados.Add(linea.Pedido);
+        }
+
+        foreach (var pedido in pedidosTocados)
+        {
+            if (dto.MarcarRevisionCompras
+                && pedido.Estado is not (PedidoEstado.Emitido or PedidoEstado.Anulado or PedidoEstado.Confirmado))
+                pedido.Estado = PedidoEstado.RevisionCompras;
+            pedido.IdUsuarioModifica = idUsuario;
+            pedido.FechaModifica = DateTime.Now;
+        }
+
+        await _db.SaveChangesAsync();
+
+        foreach (var pedido in pedidosTocados)
+        {
+            var totalDb = await _db.PedidosLineas.AsNoTracking()
+                .Where(l => l.IdPedido == pedido.Id)
+                .Select(l => new { l.Cantidad, l.PrecioUnitario })
+                .ToListAsync();
+            pedido.Total = totalDb.Sum(x => Math.Round(x.Cantidad * x.PrecioUnitario, 2, MidpointRounding.AwayFromZero));
+        }
+        await _db.SaveChangesAsync();
+
+        return PedidoResult.Success($"Se guardaron ajustes en {pedidosTocados.Count} pedido(s).", pedidosTocados.FirstOrDefault()?.Id ?? 0);
     }
 
     public async Task<PedidoResult> Guardar(PedidoGuardarDto dto, int idUsuario)
@@ -119,6 +258,7 @@ public class PedidosRepository : IPedidosRepository
         dto.Lineas ??= new List<PedidoLineaDto>();
         await using var tx = await _db.Database.BeginTransactionAsync();
         Pedido pedido;
+        var estadoPrevio = "";
         if (dto.Id > 0)
         {
             var existente = await _db.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == dto.Id);
@@ -126,6 +266,7 @@ public class PedidosRepository : IPedidosRepository
             pedido = existente;
             if (pedido.Estado is PedidoEstado.Emitido or PedidoEstado.Anulado)
                 return PedidoResult.Fail("Este pedido ya no se puede editar.");
+            estadoPrevio = pedido.Estado;
             _db.PedidosLineas.RemoveRange(pedido.Lineas);
         }
         else
@@ -144,9 +285,20 @@ public class PedidosRepository : IPedidosRepository
         pedido.DiasCubiertos = dto.DiasCubiertos is < 1 or > 31 ? 7 : dto.DiasCubiertos;
         pedido.Nota = string.IsNullOrWhiteSpace(dto.Nota) ? null : dto.Nota.Trim();
         pedido.IvaPorcentaje = dto.IvaPorcentaje < 0 ? 21 : dto.IvaPorcentaje;
-        pedido.Estado = await ResolverEstado(dto.Estado);
+        var estado = await ResolverEstado(dto.Estado);
+        if (dto.ModoCargaLocal && string.IsNullOrWhiteSpace(dto.Estado))
+            estado = PedidoEstado.SolicitudLocal;
+        // El local no pisa RevisionCompras/Confirmado si ya estaba en revisión.
+        if (dto.ModoCargaLocal
+            && estadoPrevio is PedidoEstado.RevisionCompras or PedidoEstado.Confirmado
+            && estado is PedidoEstado.SolicitudLocal or PedidoEstado.Borrador)
+            estado = estadoPrevio;
+        pedido.Estado = estado;
         pedido.IdUsuarioModifica = idUsuario;
         pedido.FechaModifica = DateTime.Now;
+
+        var comprasYaReviso = estadoPrevio is PedidoEstado.RevisionCompras or PedidoEstado.Confirmado
+            || pedido.Estado is PedidoEstado.RevisionCompras or PedidoEstado.Confirmado;
 
         decimal total = 0;
         var orden = 1;
@@ -158,7 +310,19 @@ public class PedidosRepository : IPedidosRepository
             int? idSub = tipo == "SubReceta" && l.IdSubReceta is > 0 ? l.IdSubReceta : null;
             if (idInsumo == null && idReceta == null && idSub == null) continue;
 
+            var cantLocal = l.CantidadPedidoLocal is < 0 ? 0 : l.CantidadPedidoLocal;
             var cant = l.Cantidad < 0 ? 0 : l.Cantidad;
+            if (dto.ModoCargaLocal)
+            {
+                cantLocal ??= cant;
+                // Si Compras todavía no revisó, la cantidad a pedir sigue al pedido del local.
+                if (!comprasYaReviso) cant = cantLocal ?? 0;
+            }
+            else if (cantLocal == null && cant > 0 && dto.Id == 0)
+            {
+                // Alta desde Compras sin pedido local explícito: no fuerza CantidadPedidoLocal.
+            }
+
             var precio = l.PrecioUnitario < 0 ? 0 : l.PrecioUnitario;
             total += Math.Round(cant * precio, 2, MidpointRounding.AwayFromZero);
             pedido.Lineas.Add(new PedidoLinea
@@ -174,11 +338,13 @@ public class PedidosRepository : IPedidosRepository
                 UnidadMedida = Recortar(l.UnidadMedida, 30),
                 PrecioUnitario = precio,
                 Cantidad = cant,
+                CantidadPedidoLocal = cantLocal,
                 DiaEntrega = Recortar(l.DiaEntrega, 40),
                 EstadoLinea = string.IsNullOrWhiteSpace(l.EstadoLinea) ? "Pendiente" : l.EstadoLinea.Trim(),
                 Stock = l.Stock,
                 ConsumoTeorico = l.ConsumoTeorico,
                 Observaciones = Recortar(l.Observaciones, 300),
+                MotivoAjuste = Recortar(l.MotivoAjuste, 300),
                 Orden = orden++
             });
         }
@@ -222,10 +388,25 @@ public class PedidosRepository : IPedidosRepository
 
             foreach (var compra in compras)
             {
+                var pagosAplicados = await _db.ProveedoresPagosCompras
+                    .CountAsync(a => a.IdCompra == compra.Id && !a.IdPagoNavigation.Anulado);
+                if (pagosAplicados > 0)
+                    return PedidoResult.Fail(
+                        $"La compra #{compra.Id} tiene {pagosAplicados} pago(s) aplicado(s). Eliminá o anulá esos pagos antes de borrar el pedido.");
+
+                var aplicaciones = await _db.ProveedoresPagosCompras
+                    .Where(a => a.IdCompra == compra.Id)
+                    .ToListAsync();
+                if (aplicaciones.Count > 0)
+                    _db.ProveedoresPagosCompras.RemoveRange(aplicaciones);
+
                 var uid = idUsuario > 0 ? idUsuario : (compra.IdUsuarioModifica ?? compra.IdUsuarioRegistra);
                 await _costoPropagacion.RevertirDesdeCompra(compra.Id, uid);
                 await _cuentaCorriente.EliminarMovimientosCompra(compra.Id);
                 await _stock.RevertirCompraAsync(compra.Id, uid);
+
+                var adjuntos = await _db.ComprasAdjuntos.Where(x => x.IdCompra == compra.Id).ToListAsync();
+                if (adjuntos.Count > 0) _db.ComprasAdjuntos.RemoveRange(adjuntos);
 
                 var detalle = await _db.ComprasInsumos.Where(x => x.IdCompra == compra.Id).ToListAsync();
                 if (detalle.Count > 0) _db.ComprasInsumos.RemoveRange(detalle);
@@ -575,15 +756,6 @@ public class PedidosRepository : IPedidosRepository
             return r;
         }
 
-        var ventas = await (
-            from linea in _db.ImportacionesRecetas.AsNoTracking()
-            join imp in _db.Importaciones.AsNoTracking() on linea.IdImportacion equals imp.Id
-            where imp.IdTipo == idTipoRanking && imp.IdLocal == idLocal
-                && imp.Fecha >= d0 && imp.Fecha < d1 && linea.IdReceta != null
-            group linea by linea.IdReceta into g
-            select new { IdReceta = g.Key!.Value, Cantidad = g.Sum(x => x.Cantidad) }
-        ).ToListAsync();
-
         r.DiasConVenta = await _db.Importaciones.AsNoTracking()
             .Where(i => i.IdTipo == idTipoRanking && i.IdLocal == idLocal && i.Fecha >= d0 && i.Fecha < d1)
             .Select(i => i.Fecha.Date)
@@ -597,11 +769,156 @@ public class PedidosRepository : IPedidosRepository
             select linea.Subtotal
         ).SumAsync();
 
-        if (ventas.Count == 0 || r.DiasConVenta == 0)
+        if (r.DiasConVenta == 0)
         {
             r.Avisos.Add("No hay RankingVentas importado para ese local y período.");
             return r;
         }
+
+        // Fuente principal: insumos ya explotados en el ranking (recetas + insumos vendidos matcheados).
+        var consumoRanking = await (
+            from ii in _db.ImportacionesInsumos.AsNoTracking()
+            join ir in _db.ImportacionesRecetas.AsNoTracking() on ii.IdVentaReceta equals ir.Id
+            join imp in _db.Importaciones.AsNoTracking() on ir.IdImportacion equals imp.Id
+            where imp.IdTipo == idTipoRanking && imp.IdLocal == idLocal
+                && imp.Fecha >= d0 && imp.Fecha < d1
+            group ii by ii.IdInsumo into g
+            select new { IdInsumo = g.Key, Cantidad = g.Sum(x => x.Cantidad) }
+        ).ToListAsync();
+
+        var consumo = consumoRanking.ToDictionary(x => x.IdInsumo, x => x.Cantidad);
+        var fuente = "ranking";
+
+        r.RecetasVendidas = await (
+            from linea in _db.ImportacionesRecetas.AsNoTracking()
+            join imp in _db.Importaciones.AsNoTracking() on linea.IdImportacion equals imp.Id
+            where imp.IdTipo == idTipoRanking && imp.IdLocal == idLocal
+                && imp.Fecha >= d0 && imp.Fecha < d1 && linea.Matched
+            select linea.Id
+        ).CountAsync();
+
+        var sinMatch = await (
+            from linea in _db.ImportacionesRecetas.AsNoTracking()
+            join imp in _db.Importaciones.AsNoTracking() on linea.IdImportacion equals imp.Id
+            where imp.IdTipo == idTipoRanking && imp.IdLocal == idLocal
+                && imp.Fecha >= d0 && imp.Fecha < d1 && !linea.Matched
+            select linea.Id
+        ).CountAsync();
+        if (sinMatch > 0)
+            r.Avisos.Add($"{sinMatch} ítems del ranking sin match a receta/insumo: no entran al pedido hasta vincularlos en Ranking de ventas.");
+
+        // Fallback: si el ranking no trae insumos explotados, se arma por fórmula de recetas (lógica previa).
+        if (consumo.Count == 0)
+        {
+            fuente = "recetas";
+            await CompletarConsumoDesdeRecetas(r, idTipoRanking, idLocal, d0, d1, consumo);
+            if (consumo.Count == 0)
+            {
+                if (r.Avisos.Count == 0)
+                    r.Avisos.Add("Hay RankingVentas en el período, pero sin insumos explotados ni fórmulas utilizables.");
+                return r;
+            }
+        }
+
+        var diario = r.DiasConVenta;
+        var idsIns = consumo.Keys.ToList();
+        var insumos = await _db.Insumos.AsNoTracking()
+            .Where(i => idsIns.Contains(i.Id))
+            .Select(i => new { i.Id, i.Sku, i.Descripcion, i.Rendimiento, i.TipoRendimiento, Unidad = i.IdUnidadMedidaNavigation.Nombre })
+            .ToDictionaryAsync(i => i.Id);
+
+        // Neto de receta → cantidad a comprar (ideal) segun factor del insumo.
+        var conMerma = 0;
+        var conConv = 0;
+        foreach (var id in idsIns)
+        {
+            if (!insumos.TryGetValue(id, out var insMeta)) continue;
+            if (insMeta.TipoRendimiento == (byte)TipoRendimientoInsumo.Ninguno) continue;
+            var factor = InsumoRendimiento.Factor(insMeta.Rendimiento);
+            if (factor == 1m && insMeta.TipoRendimiento != (byte)TipoRendimientoInsumo.Conversion) continue;
+            consumo[id] = InsumoRendimiento.ACompra(consumo[id], factor);
+            if (InsumoRendimiento.EsAprovechamiento(insMeta.TipoRendimiento, factor)) conMerma++;
+            else if (insMeta.TipoRendimiento == (byte)TipoRendimientoInsumo.Conversion) conConv++;
+        }
+        if (conMerma > 0)
+            r.Avisos.Add($"Se aplicó aprovechamiento/merma en {conMerma} insumos (neto ÷ factor).");
+        if (conConv > 0)
+            r.Avisos.Add($"Se aplicó factor de conversión en {conConv} insumos.");
+        var fichas = await Fichas(idsIns);
+        var precios = await Precios(idsIns);
+        var stockRows = await _db.StockSaldos.AsNoTracking()
+            .Where(s => s.IdLocal == idLocal && s.TipoItem == StockTipoItem.Insumo && idsIns.Contains(s.IdItem))
+            .Select(s => new { s.IdItem, s.StockActual })
+            .ToListAsync();
+        var stock = stockRows.GroupBy(s => s.IdItem).ToDictionary(g => g.Key, g => g.Sum(x => x.StockActual));
+
+        var orden = 1;
+        foreach (var kv in consumo.Where(x => x.Value > 0).OrderByDescending(x => x.Value))
+        {
+            if (!insumos.TryGetValue(kv.Key, out var ins)) continue;
+            var porDia = kv.Value / diario;
+            var teorico = porDia * diasCubiertos;
+            stock.TryGetValue(kv.Key, out var stk);
+            var pedir = teorico - stk;
+            if (pedir < 0) pedir = 0;
+            fichas.TryGetValue(kv.Key, out var f);
+            precios.TryGetValue(kv.Key, out var p);
+            var cantSugerida = Math.Round(pedir, 4, MidpointRounding.AwayFromZero);
+
+            r.Lineas.Add(new PedidoLineaDto
+            {
+                Tipo = "Insumo",
+                IdInsumo = ins.Id,
+                Sku = ins.Sku,
+                Insumo = ins.Descripcion,
+                IdProveedor = p?.IdProveedor,
+                Proveedor = p?.Proveedor ?? "",
+                IdListaProveedor = p?.IdLista,
+                Marca = f?.Marca,
+                Presentacion = f?.Presentacion,
+                UnidadMedida = f?.UnidadCompra ?? ins.Unidad,
+                PrecioUnitario = p?.Precio ?? 0,
+                Cantidad = cantSugerida,
+                CantidadSugerida = cantSugerida,
+                DiaEntrega = f?.DiaEntrega,
+                EstadoLinea = "Pendiente",
+                Stock = stk,
+                ConsumoTeorico = Math.Round(teorico, 6, MidpointRounding.AwayFromZero),
+                Orden = orden++
+            });
+        }
+
+        r.Lineas = r.Lineas
+            .OrderBy(l => l.Proveedor)
+            .ThenBy(l => l.Insumo)
+            .ToList();
+
+        var origenTxt = fuente == "ranking"
+            ? "insumos del Ranking de ventas (productos vendidos matcheados)"
+            : "fórmulas de recetas a partir del Ranking de ventas";
+        r.Avisos.Insert(0,
+            $"Sugerido desde {origenTxt}: consumo de {r.DiasConVenta} días con venta, proyectado a {diasCubiertos} días, menos el stock del local.");
+        return r;
+    }
+
+    /// <summary>
+    /// Fallback cuando ImportacionesInsumos está vacío: explode recetas/subrecetas
+    /// desde las líneas RankingVentas matcheadas a receta.
+    /// </summary>
+    private async Task CompletarConsumoDesdeRecetas(
+        PedidoSugeridoDto r, int idTipoRanking, int idLocal, DateTime d0, DateTime d1,
+        Dictionary<int, decimal> consumo)
+    {
+        var ventas = await (
+            from linea in _db.ImportacionesRecetas.AsNoTracking()
+            join imp in _db.Importaciones.AsNoTracking() on linea.IdImportacion equals imp.Id
+            where imp.IdTipo == idTipoRanking && imp.IdLocal == idLocal
+                && imp.Fecha >= d0 && imp.Fecha < d1 && linea.IdReceta != null
+            group linea by linea.IdReceta into g
+            select new { IdReceta = g.Key!.Value, Cantidad = g.Sum(x => x.Cantidad) }
+        ).ToListAsync();
+
+        if (ventas.Count == 0) return;
 
         r.RecetasVendidas = ventas.Count;
         var idsReceta = ventas.Select(v => v.IdReceta).ToList();
@@ -640,7 +957,6 @@ public class PedidosRepository : IPedidosRepository
                 .Select(x => new SubInsRow { IdSub = x.IdSubReceta, IdInsumo = x.IdInsumo, Cantidad = x.Cantidad })
                 .ToListAsync();
 
-        var consumo = new Dictionary<int, decimal>();
         void Sumar(int idInsumo, decimal cant)
         {
             if (cant == 0) return;
@@ -666,67 +982,6 @@ public class PedidosRepository : IPedidosRepository
             foreach (var ins in insumosSub)
                 Sumar(ins.IdInsumo, factorSub * ins.Cantidad);
         }
-
-        if (consumo.Count == 0)
-        {
-            r.Avisos.Add("Las ventas matchean recetas, pero ninguna tiene insumos cargados.");
-            return r;
-        }
-
-        var diario = r.DiasConVenta;
-        var idsIns = consumo.Keys.ToList();
-        var insumos = await _db.Insumos.AsNoTracking()
-            .Where(i => idsIns.Contains(i.Id))
-            .Select(i => new { i.Id, i.Sku, i.Descripcion, Unidad = i.IdUnidadMedidaNavigation.Nombre })
-            .ToDictionaryAsync(i => i.Id);
-        var fichas = await Fichas(idsIns);
-        var precios = await Precios(idsIns);
-        var stockRows = await _db.StockSaldos.AsNoTracking()
-            .Where(s => s.IdLocal == idLocal && s.TipoItem == StockTipoItem.Insumo && idsIns.Contains(s.IdItem))
-            .Select(s => new { s.IdItem, s.StockActual })
-            .ToListAsync();
-        var stock = stockRows.GroupBy(s => s.IdItem).ToDictionary(g => g.Key, g => g.Sum(x => x.StockActual));
-
-        var orden = 1;
-        foreach (var kv in consumo.Where(x => x.Value > 0).OrderByDescending(x => x.Value))
-        {
-            if (!insumos.TryGetValue(kv.Key, out var ins)) continue;
-            var porDia = kv.Value / diario;
-            var teorico = porDia * diasCubiertos;
-            stock.TryGetValue(kv.Key, out var stk);
-            var pedir = teorico - stk;
-            if (pedir < 0) pedir = 0;
-            fichas.TryGetValue(kv.Key, out var f);
-            precios.TryGetValue(kv.Key, out var p);
-
-            r.Lineas.Add(new PedidoLineaDto
-            {
-                Tipo = "Insumo",
-                IdInsumo = ins.Id,
-                Sku = ins.Sku,
-                Insumo = ins.Descripcion,
-                IdProveedor = p?.IdProveedor,
-                Proveedor = p?.Proveedor ?? "",
-                IdListaProveedor = p?.IdLista,
-                Marca = f?.Marca,
-                Presentacion = f?.Presentacion,
-                UnidadMedida = f?.UnidadCompra ?? ins.Unidad,
-                PrecioUnitario = p?.Precio ?? 0,
-                Cantidad = Math.Round(pedir, 4, MidpointRounding.AwayFromZero),
-                DiaEntrega = f?.DiaEntrega,
-                EstadoLinea = "Pendiente",
-                Stock = stk,
-                ConsumoTeorico = Math.Round(teorico, 6, MidpointRounding.AwayFromZero),
-                Orden = orden++
-            });
-        }
-
-        r.Lineas = r.Lineas
-            .OrderBy(l => l.Proveedor)
-            .ThenBy(l => l.Insumo)
-            .ToList();
-        r.Avisos.Insert(0, $"Consumo de {r.DiasConVenta} días con venta, proyectado a {diasCubiertos} días, menos el stock del local.");
-        return r;
     }
 
     private async Task<List<PedidoItemBusquedaDto>> BuscarRecetas(string texto)

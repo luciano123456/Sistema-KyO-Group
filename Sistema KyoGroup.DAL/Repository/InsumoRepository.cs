@@ -164,6 +164,8 @@ namespace SistemaKyoGroup.DAL.Repository
                     ("Orden", insumoExistente.Orden?.ToString()),
                     ("Tipo", tipoAntes),
                     ("Activo", insumoExistente.Activo ? "Sí" : "No"),
+                    ("Tipo rendimiento", InsumoRendimiento.Etiqueta((TipoRendimientoInsumo)insumoExistente.TipoRendimiento)),
+                    ("Rendimiento", insumoExistente.Rendimiento.ToString("0.####")),
                     ("Presentación", presAntes),
                     ("Proveedores", insumoExistente.InsumosProveedores.Count),
                     ("UN", unAntes));
@@ -210,6 +212,8 @@ namespace SistemaKyoGroup.DAL.Repository
                     ("Orden", insumoExistente.Orden?.ToString()),
                     ("Tipo", tipoDespues),
                     ("Activo", insumoExistente.Activo ? "Sí" : "No"),
+                    ("Tipo rendimiento", InsumoRendimiento.Etiqueta((TipoRendimientoInsumo)insumoExistente.TipoRendimiento)),
+                    ("Rendimiento", insumoExistente.Rendimiento.ToString("0.####")),
                     ("Presentación", model.ActualizarPresentacion ? model.Presentacion : presAntes),
                     ("Proveedores", setLp.Count),
                     ("UN", unDespues));
@@ -468,6 +472,8 @@ namespace SistemaKyoGroup.DAL.Repository
                     StockDely = x.StockDely,
                     StockSalon = x.StockSalon,
                     IvaPorc = x.IvaPorc,
+                    Rendimiento = x.Rendimiento,
+                    TipoRendimiento = x.TipoRendimiento,
                     Presentacion = x.Ficha != null ? x.Ficha.Presentacion : null,
                     UnidadesNegocio = x.InsumosUnidadesNegocios
                         .Select(u => u.IdUnidadNegocioNavigation != null ? u.IdUnidadNegocioNavigation.Nombre ?? "" : "")
@@ -574,13 +580,18 @@ namespace SistemaKyoGroup.DAL.Repository
                     case 13:
                         query = FiltrarSiNoSalon(query, vl);
                         break;
-                    case 17:
+                    case 15:
+                        if (decimal.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+                                System.Globalization.CultureInfo.InvariantCulture, out var rendFiltro))
+                            query = query.Where(i => i.Rendimiento == rendFiltro);
+                        break;
+                    case 18:
                         query = query.Where(i => i.InsumosProveedores.Any(p =>
                             p.IdListaProveedorNavigation != null &&
                             p.IdListaProveedorNavigation.IdProveedorNavigation != null &&
                             p.IdListaProveedorNavigation.IdProveedorNavigation.Nombre.ToLower().Contains(vl)));
                         break;
-                    case 19:
+                    case 20:
                         // Asociado: "1" = con proveedores, "0" = sin proveedores
                         if (vl is "1" or "si" or "sí" or "s" or "true")
                             query = query.Where(i => i.InsumosProveedores.Any());
@@ -642,7 +653,8 @@ namespace SistemaKyoGroup.DAL.Repository
                 12 => desc ? query.OrderByDescending(i => i.StockDely) : query.OrderBy(i => i.StockDely),
                 13 => desc ? query.OrderByDescending(i => i.StockSalon) : query.OrderBy(i => i.StockSalon),
                 14 => desc ? query.OrderByDescending(i => i.IvaPorc) : query.OrderBy(i => i.IvaPorc),
-                16 => desc ? query.OrderByDescending(i => i.FechaActualizacion) : query.OrderBy(i => i.FechaActualizacion),
+                15 => desc ? query.OrderByDescending(i => i.Rendimiento) : query.OrderBy(i => i.Rendimiento),
+                17 => desc ? query.OrderByDescending(i => i.FechaActualizacion) : query.OrderBy(i => i.FechaActualizacion),
                 _ => OrdenNullsLast(query, false)
             };
         }
@@ -759,6 +771,9 @@ namespace SistemaKyoGroup.DAL.Repository
             destino.StockDely = origen.StockDely;
             destino.StockSalon = origen.StockSalon;
             destino.IvaPorc = origen.IvaPorc;
+            if (origen.Rendimiento > 0)
+                destino.Rendimiento = origen.Rendimiento;
+            destino.TipoRendimiento = origen.TipoRendimiento;
         }
 
         private async Task UpsertPresentacion(int idInsumo, string? presentacion)

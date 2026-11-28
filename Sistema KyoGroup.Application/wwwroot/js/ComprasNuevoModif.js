@@ -126,6 +126,7 @@ $(document).ready(async () => {
         }
 
         wireDetalleEvents();
+        initAdjuntos();
     } catch (e) {
         console.error(e);
     }
@@ -434,6 +435,8 @@ async function cargarCompraExistente(id) {
         if (compra.Fecha) $("#FechaCompra").val(String(compra.Fecha).substring(0, 10));
 
         $("#NotaInterna").val(compra.NotaInterna ?? "");
+        $("#TipoFactura").val(compra.TipoFactura ?? "");
+        $("#NroFactura").val(compra.NroFactura ?? "");
         $("#Subtotal").val(fmtMoney(compra.Subtotal));
         $("#Descuentos").val("$" + formatearMiles(Math.round(compra.Descuentos ?? 0)));
         $("#SubtotalFinal").val(fmtMoney(compra.SubtotalFinal));
@@ -502,6 +505,7 @@ function aplicarModoDuplicarCompra() {
     compraIdInicial = 0;
     $("#IdCompra").val("");
     $("#tituloCompra").text("Duplicar Compra");
+    $("#NroFactura").val("");
     const btn = document.getElementById("btnNuevoModificarCompra");
     if (btn) btn.innerHTML = `<i class="fa fa-save"></i> Registrar`;
 
@@ -672,7 +676,10 @@ function startInlineEditPrecio(tr, idx) {
 
     const finish = apply => {
         if (apply) {
-            linea.PrecioFactura = formatearSinMiles(input.value);
+            const raw = typeof redondearDinero === "function"
+                ? redondearDinero(input.value)
+                : Math.round(formatearSinMiles(input.value) * 100) / 100;
+            linea.PrecioFactura = raw;
             recalcularLinea(linea);
         }
         renderDetalleCompra();
@@ -719,19 +726,21 @@ function recalcularLinea(linea) {
 
     const cant = _num(linea.CantRecibida);
     const ped = _num(linea.CantPedida);
-    const pLista = _num(linea.PrecioListaOC);
-    const pFact = _num(linea.PrecioFactura);
+    const rnd = typeof redondearDinero === "function" ? redondearDinero : (x => Math.round(_num(x) * 100) / 100);
+    const pLista = rnd(linea.PrecioListaOC);
+    const pFact = rnd(linea.PrecioFactura);
+    linea.PrecioFactura = pFact;
 
     linea.DifCant = cant - ped;
 
-    // DifPrecio: positivo si factura > lista (pagás más)
-    linea.DifPrecio = pFact - pLista;
+    // DifPrecio: positivo si factura > lista (pagás más); siempre a 2 decimales
+    linea.DifPrecio = rnd(pFact - pLista);
 
     const subtotalOC = ped * pLista;
     const subtotalFact = cant * pFact;
 
-    linea.Subtotal = subtotalFact;
-    linea.DifSubtotal = subtotalFact - subtotalOC;
+    linea.Subtotal = rnd(subtotalFact);
+    linea.DifSubtotal = rnd(subtotalFact - subtotalOC);
 
     if (esCasiCero(linea.DifPrecio)) linea.DifPrecio = 0;
     if (esCasiCero(linea.DifSubtotal)) linea.DifSubtotal = 0;
@@ -927,6 +936,8 @@ async function guardarCompra() {
                 IdProveedor: _num($("#IdProveedor").val()),
                 IdOrdenCompra: _num($("#OrdenCompraSelect").val()),
                 Fecha: $("#FechaCompra").val(),
+                TipoFactura: ($("#TipoFactura").val() || "").trim(),
+                NroFactura: ($("#NroFactura").val() || "").trim(),
                 NotaInterna: $("#NotaInterna").val(),
 
                 Subtotal: formatearSinMiles($("#Subtotal").val()),
@@ -972,6 +983,10 @@ async function guardarCompra() {
             const resp = await r.json();
 
             if (resp.valor) {
+                const nuevoId = Number(resp.id || resp.Id || id || 0);
+                if (nuevoId > 0 && id === 0) {
+                    await confirmarAdjuntosTrasGuardar(nuevoId);
+                }
                 window.location.href = "/Compras";
             } else {
                 advertenciaModal?.(resp.mensaje ?? "No se pudo guardar.");
@@ -1042,6 +1057,8 @@ function cargarDraftOC(item) {
                     },
                     fecha: oc.FechaEmision ? String(oc.FechaEmision).substring(0, 10) : hoyISO(),
                     nota: oc.NotaInterna || "",
+                    tipoFactura: "",
+                    nroFactura: "",
                     descuentos: "0",
                     detalles: lineasDesdeOC(resp.OrdenesComprasInsumos, true)
                 };
@@ -1059,6 +1076,8 @@ function guardarBorradorActual() {
     if (!it || it.registrada || !it.draft) return;
     it.draft.fecha = $("#FechaCompra").val() || it.draft.fecha;
     it.draft.nota = $("#NotaInterna").val() ?? "";
+    it.draft.tipoFactura = $("#TipoFactura").val() ?? "";
+    it.draft.nroFactura = ($("#NroFactura").val() || "").trim();
     it.draft.descuentos = $("#Descuentos").val() || "0";
     it.draft.detalles = JSON.parse(JSON.stringify(detallesCompra));
 }
@@ -1084,6 +1103,8 @@ function aplicarDraft(item) {
     $("#ProveedorNombre").val(d.cab.Proveedor);
     $("#FechaCompra").val(d.fecha);
     $("#NotaInterna").val(d.nota);
+    $("#TipoFactura").val(d.tipoFactura || "");
+    $("#NroFactura").val(d.nroFactura || "");
     $("#Descuentos").val(d.descuentos);
 
     const sel = $("#OrdenCompraSelect");
@@ -1349,6 +1370,7 @@ async function mostrarOrdenCola(index) {
 function errorDraft(d) {
     if (!d.fecha) return "No tiene fecha de compra.";
     if (!_num(d.cab.IdProveedor) || !_num(d.cab.IdLocal) || !_num(d.cab.IdUnidadNegocio)) return "Falta proveedor, local o unidad de negocio.";
+    if (!(d.nroFactura || "").trim()) return "Falta el nro. de factura.";
     if (!(d.detalles || []).some(l => _num(l.CantRecibida) > 0)) return "No tiene cantidades recibidas.";
     return "";
 }
@@ -1365,6 +1387,8 @@ function payloadDesdeDraft(item) {
         IdProveedor: _num(d.cab.IdProveedor),
         IdOrdenCompra: item.id,
         Fecha: d.fecha,
+        TipoFactura: (d.tipoFactura || "").trim(),
+        NroFactura: (d.nroFactura || "").trim(),
         NotaInterna: d.nota,
         Subtotal: subtotal,
         Descuentos: descuentos,
@@ -1489,6 +1513,170 @@ async function registrarSeleccionadas() {
     });
 
     actualizarBarraCola();
+}
+
+/* ===========================================================
+   ADJUNTOS (fotos / PDF)
+   =========================================================== */
+let adjuntosTempKey = (typeof crypto !== "undefined" && crypto.randomUUID)
+    ? crypto.randomUUID().replace(/-/g, "")
+    : ("t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+
+function idCompraActualAdj() {
+    return _num(document.getElementById("IdCompra")?.value || compraIdInicial || 0);
+}
+
+function fmtBytes(n) {
+    n = _num(n);
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function urlAdjunto(item) {
+    const ruta = item.rutaRelativa || item.RutaRelativa || "";
+    if (ruta.startsWith("/temp/")) {
+        const parts = ruta.split("/").filter(Boolean);
+        // temp / key / file
+        if (parts.length >= 3)
+            return `/Compras/AdjuntoTemp?tempKey=${encodeURIComponent(parts[1])}&file=${encodeURIComponent(parts[2])}`;
+    }
+    return ruta;
+}
+
+function mostrarAlertAdjuntos(msg, esError) {
+    const el = document.getElementById("alertAdjuntosCompra");
+    if (!el) return;
+    if (!msg) { el.classList.add("d-none"); el.textContent = ""; return; }
+    el.classList.remove("d-none");
+    el.innerHTML = `<i class="fa fa-exclamation-triangle"></i> ${escCola(msg)}`;
+    el.style.borderColor = esError ? "" : "";
+}
+
+async function cargarListaAdjuntos() {
+    const id = idCompraActualAdj();
+    const qs = id > 0
+        ? `idCompra=${id}`
+        : `tempKey=${encodeURIComponent(adjuntosTempKey)}`;
+    try {
+        const resp = await fetchJson(`/Compras/ListarAdjuntos?${qs}`, { headers: authHeaders() });
+        renderListaAdjuntos(resp.items || resp.Items || []);
+    } catch (e) {
+        console.warn(e);
+    }
+}
+
+function renderListaAdjuntos(items) {
+    const box = document.getElementById("listaAdjuntosCompra");
+    if (!box) return;
+    if (!items.length) {
+        box.innerHTML = `<span class="text-muted" style="font-size:0.85rem">Sin archivos adjuntos.</span>`;
+        return;
+    }
+    box.innerHTML = items.map(it => {
+        const id = it.id ?? it.Id ?? 0;
+        const nombre = it.nombreOriginal || it.NombreOriginal || "archivo";
+        const esImg = !!(it.esImagen ?? it.EsImagen);
+        const url = urlAdjunto(it);
+        const size = fmtBytes(it.tamanoBytes ?? it.TamanoBytes);
+        const thumb = esImg
+            ? `<img class="compras-adjunto-thumb" src="${escCola(url)}" alt="" />`
+            : `<div class="compras-adjunto-icon"><i class="fa fa-file-pdf-o"></i></div>`;
+        const delAttrs = id > 0
+            ? `data-id="${id}"`
+            : `data-temp-file="${escCola((it.rutaRelativa || it.RutaRelativa || "").split("/").pop())}"`;
+        return `<div class="compras-adjunto-card">
+            ${thumb}
+            <div class="compras-adjunto-info">
+                <a class="compras-adjunto-nombre" href="${escCola(url)}" target="_blank" rel="noopener">${escCola(nombre)}</a>
+                <span class="compras-adjunto-meta">${size}</span>
+            </div>
+            <button type="button" class="compras-adjunto-del" title="Quitar" ${delAttrs}><i class="fa fa-times"></i></button>
+        </div>`;
+    }).join("");
+}
+
+async function subirAdjuntosFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    mostrarAlertAdjuntos("");
+    const id = idCompraActualAdj();
+    for (const file of files) {
+        const fd = new FormData();
+        fd.append("archivo", file);
+        if (id > 0) fd.append("idCompra", String(id));
+        else fd.append("tempKey", adjuntosTempKey);
+        try {
+            const r = await fetch("/Compras/SubirAdjunto", {
+                method: "POST",
+                headers: authHeaders(),
+                body: fd
+            });
+            const resp = await r.json();
+            if (resp.valor !== "OK") {
+                mostrarAlertAdjuntos(resp.mensaje || "No se pudo subir el archivo.", true);
+                break;
+            }
+        } catch (e) {
+            console.error(e);
+            mostrarAlertAdjuntos("Error al subir el archivo.", true);
+            break;
+        }
+    }
+    await cargarListaAdjuntos();
+}
+
+async function eliminarAdjuntoClick(btn) {
+    const id = _num(btn.getAttribute("data-id"));
+    const tempFile = btn.getAttribute("data-temp-file");
+    let url = `/Compras/EliminarAdjunto?id=${id}`;
+    if (!id && tempFile) {
+        url = `/Compras/EliminarAdjunto?id=0&tempKey=${encodeURIComponent(adjuntosTempKey)}&fileName=${encodeURIComponent(tempFile)}`;
+    }
+    try {
+        const r = await fetch(url, { method: "DELETE", headers: authHeaders() });
+        const resp = await r.json();
+        if (resp.valor !== "OK") {
+            mostrarAlertAdjuntos(resp.mensaje || "No se pudo eliminar.", true);
+            return;
+        }
+        await cargarListaAdjuntos();
+    } catch (e) {
+        console.error(e);
+        mostrarAlertAdjuntos("Error al eliminar el adjunto.", true);
+    }
+}
+
+async function confirmarAdjuntosTrasGuardar(idCompra) {
+    try {
+        const fd = new FormData();
+        fd.append("idCompra", String(idCompra));
+        fd.append("tempKey", adjuntosTempKey);
+        await fetch("/Compras/ConfirmarAdjuntosTemp", {
+            method: "POST",
+            headers: authHeaders(),
+            body: fd
+        });
+    } catch (e) {
+        console.warn("No se pudieron asociar adjuntos temporales", e);
+    }
+}
+
+function initAdjuntos() {
+    const inputAdj = document.getElementById("inputAdjuntosCompra");
+    const lista = document.getElementById("listaAdjuntosCompra");
+
+    inputAdj?.addEventListener("change", async () => {
+        await subirAdjuntosFiles(inputAdj.files);
+        inputAdj.value = "";
+    });
+
+    lista?.addEventListener("click", e => {
+        const btn = e.target.closest(".compras-adjunto-del");
+        if (btn) eliminarAdjuntoClick(btn);
+    });
+
+    cargarListaAdjuntos();
 }
 
 /********************  FIN COMPLETO  ********************/

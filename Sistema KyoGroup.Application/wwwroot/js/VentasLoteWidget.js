@@ -15,6 +15,8 @@
     const fmt = n => Number(n || 0).toLocaleString('es-AR');
     const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
     let root = null, timer = 0, data = null, running = false, wasActive = false;
+    /** Si mandamos un archivo a la cola, esperamos avisar aunque la carga termine tan rápido que nunca la veamos «activa». */
+    let expectCompletion = false;
     let open = false;
     try { open = sessionStorage.getItem(OPEN) === '1'; } catch { /* sin sessionStorage */ }
 
@@ -137,8 +139,12 @@
 
         if (!data.Total) setFlag(false); else setFlag(true);
         const active = !!data.Activo;
-        if (wasActive && !active) {
-            // Terminó: se abre el detalle si hubo errores y se avisa al resto de la página.
+        const finished = data.Listos + data.Errores + data.Cancelados;
+        const batchDone = !active && data.Total > 0 && finished >= data.Total;
+        // Terminó de verdad: o la vimos pasar de activa→quieta, o terminó tan rápido que solo la encontramos ya lista.
+        const justFinished = (wasActive && !active) || (expectCompletion && batchDone);
+        if (justFinished) {
+            expectCompletion = false;
             if (data.Errores) { open = true; try { sessionStorage.setItem(OPEN, '1'); } catch { /* ok */ } }
             const s = summary(data);
             paint();
@@ -149,7 +155,7 @@
             if (!wasActive && active) announce('Empezó la carga de ventas en segundo plano.');
         }
         wasActive = active;
-        if (active) schedule(document.hidden ? 6000 : 2000);
+        if (active || (expectCompletion && !batchDone)) schedule(document.hidden ? 6000 : 2000);
     }
 
     /* ---------- Acciones ---------- */
@@ -173,7 +179,7 @@
             } else if (act === 'retry') {
                 button.disabled = true;
                 await call('/Ventas/ReintentarImportacion?id=' + encodeURIComponent(button.dataset.id), 'POST');
-                wasActive = false; refresh();
+                wasActive = false; expectCompletion = true; refresh();
             }
         } catch (err) {
             alert(err.message || 'No se pudo completar la acción.');
@@ -187,7 +193,7 @@
 
     w.VentasLoteWidget = {
         /** Consulta ya mismo (por ejemplo, después de mandar un archivo a cargar). */
-        refresh() { setFlag(true); refresh(); }
+        refresh() { expectCompletion = true; setFlag(true); refresh(); }
     };
 
     // Al abrir cualquier pantalla: si había una carga en curso o sin cerrar, el cartel reaparece.

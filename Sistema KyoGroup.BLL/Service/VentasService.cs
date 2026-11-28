@@ -68,7 +68,7 @@ public class VentasService : IVentasService
         GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales) =>
         _repository.HistorialGridAsync(query, idLocal, desde, hasta, locales);
 
-    public Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(
+    public Task<GridResultConResumen<VentaOperacionListItemDto, VentaOperacionesResumenDto>> OperacionesGridAsync(
         GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int> locales) =>
         _repository.OperacionesGridAsync(query, idLocal, desde, hasta, locales);
 
@@ -89,6 +89,16 @@ public class VentasService : IVentasService
 
     public Task<List<VentaDimensionDto>> LocalesAsync(DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales) =>
         _repository.LocalesAsync(desde.Date, hasta.Date, locales);
+
+    public Task<VentaClienteRankingDto> RankingClientesAsync(
+        int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        string? buscar, string? orden, IReadOnlyCollection<int> locales) =>
+        _repository.RankingClientesAsync(Pagina(pagina), Tamano(tamano), idLocal, desde.Date, hasta.Date, buscar, orden, locales);
+
+    public Task<VentaPaginaDto<VentaOperacionListItemDto>> RankingClienteVentasAsync(
+        string clave, int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        IReadOnlyCollection<int> locales) =>
+        _repository.RankingClienteVentasAsync(clave, Pagina(pagina), Tamano(tamano), idLocal, desde.Date, hasta.Date, locales);
 
     public Task<GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>> ConciliacionesGridAsync(
         GridQuery query, int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int> locales) =>

@@ -19,6 +19,8 @@ public class InsumoListaItem
     public bool? StockDely { get; set; }
     public bool? StockSalon { get; set; }
     public decimal? IvaPorc { get; set; }
+    public decimal Rendimiento { get; set; } = 1m;
+    public byte TipoRendimiento { get; set; }
     public string? Presentacion { get; set; }
     public List<string> UnidadesNegocio { get; set; } = new();
     public string ProveedorDestacado { get; set; } = "";

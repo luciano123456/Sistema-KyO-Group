@@ -1947,3 +1947,61 @@ html[data-theme="dark"] table.dataTable td.vx-op-child { border-bottom-color: rg
 .vx-page .dataTables_wrapper .dataTables_length .select2-container { width: auto !important; min-width: 5rem; }
 /* Filtros de columna de Control diario y Diferencias de cobro: el desplegable de Local no se achica hasta cortar el texto. */
 .vx-grid-wrap thead select { min-width: 96px; }
+
+/* ===== Ranking de clientes ===== */
+.vx-filters--clientes {
+    grid-template-columns: minmax(160px, 1.1fr) repeat(2, minmax(130px, 0.75fr)) minmax(180px, 1.3fr) minmax(150px, 0.9fr) auto;
+}
+.vx-table--ranking { min-width: 920px; }
+.vx-rank-row { cursor: pointer; }
+.vx-rank-row:focus-visible { outline: 2px solid rgba(21, 101, 192, 0.45); outline-offset: -2px; }
+.vx-rank-row.is-selected td {
+    background: rgba(21, 101, 192, 0.1);
+}
+.vx-rank-name { font-weight: 800; color: #1e293b; }
+.vx-rank-sub {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.74rem;
+    color: #64748b;
+    font-weight: 600;
+}
+.vx-rank-pos,
+.vx-rank-medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.82rem;
+    background: #e2e8f0;
+    color: #334155;
+}
+.vx-rank-medal--gold { background: #f6e27a; color: #7a5b00; }
+.vx-rank-medal--silver { background: #d7dee7; color: #3f4b59; }
+.vx-rank-medal--bronze { background: #efc09a; color: #7a3f12; }
+.vx-rank-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #1565c0;
+}
+.vx-rank-row:hover .vx-rank-open { text-decoration: underline; }
+html[data-theme="dark"] .vx-rank-row.is-selected td { background: rgba(47, 125, 255, 0.16); }
+html[data-theme="dark"] .vx-rank-name { color: #e7f2ff; }
+html[data-theme="dark"] .vx-rank-sub { color: #8eb0d4; }
+html[data-theme="dark"] .vx-rank-pos { background: rgba(110, 186, 255, 0.16); color: #cfe3ff; }
+html[data-theme="dark"] .vx-rank-open { color: #7eb6ff; }
+@media (max-width: 1100px) {
+    .vx-filters--clientes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+    .vx-filters--clientes { grid-template-columns: 1fr; }
+}
+/* ===== fin: ranking de clientes ===== */

@@ -18,9 +18,9 @@ async function fetchJson(url, options = {}) {
 }
 
 /* ================== CONFIG DE FILTROS POR COLUMNA ================== */
-/* 0 Acciones | 1 Id | 2 N° | 3 Fecha | 4 UN | 5 Local | 6 Proveedor | 7 O.C. | 8 Subtotal | 9 SubtotalFinal | 10 Nota | 11 Pagado | 12 Pendiente | 13 Estado */
+/* 0 Acciones | 1 Id | 2 Nro. Factura | 3 Fecha | 4 UN | 5 Local | 6 Proveedor | 7 O.C. | 8 Subtotal | 9 SubtotalFinal | 10 Nota | 11 Pagado | 12 Pendiente | 13 Estado */
 const columnConfig = [
-    { index: 2, filterType: 'text' },                                          // N°
+    { index: 2, filterType: 'text' },                                          // Nro. Factura
     { index: 3, filterType: 'text' },                                          // Fecha
     { index: 4, filterType: 'select', fetchDataFunc: listaUnidadesNegocioFilter }, // UN
     {
@@ -261,7 +261,18 @@ async function configurarDataTableCompras(data) {
             columns: [
                 (window.KyoRowDetail ? KyoRowDetail.columnaAcciones : columnaGridAcciones)({ editar: 'editarCompra', duplicar: 'duplicarCompra', historial: 'verHistorialCompra', eliminar: 'eliminarCompra' }),
                 columnaGridId(),
-                { data: null, title: 'N°', render: r => r.Id ?? r.Numero ?? '' },
+                {
+                    data: null,
+                    title: 'Nro. Factura',
+                    render: r => {
+                        const nro = (r.NroFactura || '').toString().trim();
+                        if (!nro) return '<span class="text-muted">—</span>';
+                        const tipo = (r.TipoFactura || '').toString().trim();
+                        return tipo
+                            ? `<span title="${tipo}">${nro}</span>`
+                            : nro;
+                    }
+                },
                 { data: null, title: 'Fecha', render: r => fmtDate(r.Fecha) },
                 {
                     data: null,

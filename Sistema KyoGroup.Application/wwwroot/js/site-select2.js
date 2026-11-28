@@ -34,7 +34,14 @@
 
     function getDropdownParent(el) {
         const modal = el.closest('.modal');
-        if (modal) return $(modal);
+        if (modal) {
+            // En modales con overflow (pi-modal / body scrolleable) el dropdown se recorta
+            // si cuelga del .modal-body. Usamos document.body + z-index alto en CSS.
+            if (modal.classList.contains('pi-modal') || modal.id === 'modalImpInt' || modal.id === 'modalVinc')
+                return $(document.body);
+            const body = modal.querySelector('.modal-body');
+            return $(body || modal);
+        }
         const offcanvas = el.closest('.offcanvas');
         if (offcanvas) return $(offcanvas);
         return $(document.body);

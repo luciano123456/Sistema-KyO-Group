@@ -979,7 +979,10 @@ function formatearMiles(valor) {
 }
 
 /**
- * Parsea números en formatos mixtos: 123.45 | 123,45 | 1.234,56 | 1,234.56
+ * Parsea números en formatos mixtos.
+ * Regla: un solo punto → decimal; una sola coma → decimal.
+ * Varios puntos (1.234.567) o varias comas → miles.
+ * Ambos (1.234,56 / 1,234.56) → el último separador es el decimal.
  */
 function parseNumeroLoose(txt) {
     if (typeof txt === 'number') return isFinite(txt) ? txt : NaN;
@@ -996,7 +999,10 @@ function parseNumeroLoose(txt) {
 
     const lastComma = s.lastIndexOf(',');
     const lastDot = s.lastIndexOf('.');
+    const cantComas = (s.match(/,/g) || []).length;
+    const cantPuntos = (s.match(/\./g) || []).length;
 
+    // Ambos separadores: el que aparece último es el decimal
     if (lastComma !== -1 && lastDot !== -1) {
         const decSep = lastComma > lastDot ? ',' : '.';
         const thouSep = decSep === ',' ? '.' : ',';
@@ -1006,18 +1012,26 @@ function parseNumeroLoose(txt) {
         return parseFloat(s);
     }
 
+    // Solo comas
     if (lastComma !== -1) {
-        s = s.split('.').join('');
-        s = s.replace(/,([^,]*)$/, '.$1');
-        return parseFloat(s);
+        if (cantComas === 1) {
+            // "8960,85" o "8,960" → la coma ES decimal
+            return parseFloat(s.replace(',', '.'));
+        }
+        // "1,234,567" → miles
+        return parseFloat(s.replace(/,/g, ''));
     }
 
-    // Solo puntos. "1.234" y "8.987.987.987" son miles.
-    // "1450.5" y "12.50" siguen siendo decimal.
-    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+    // Solo puntos
+    if (lastDot !== -1) {
+        if (cantPuntos === 1) {
+            // "8960.85" o "8.960" → el punto ES decimal (no miles)
+            return parseFloat(s);
+        }
+        // "1.234.567" → miles
         return parseFloat(s.replace(/\./g, ''));
     }
-    s = s.replace(/\.(?=.*\.)/g, '');
+
     return parseFloat(s);
 }
 
@@ -1026,6 +1040,13 @@ function formatearSinMiles(valor) {
     if (valor == null || valor === '') return 0;
     const n = parseNumeroLoose(valor);
     return isNaN(n) ? 0 : n;
+}
+
+/** Redondeo monetario a 2 decimales (evita diferencias de $0,01 por float). */
+function redondearDinero(n) {
+    const x = typeof n === 'number' ? n : parseNumeroLoose(n);
+    if (!isFinite(x)) return 0;
+    return Math.round((x + Number.EPSILON) * 100) / 100;
 }
 
 /** Formato visual es-AR: 1.234,56 */
@@ -1067,17 +1088,20 @@ function formatearEntradaMiles(valor, prev) {
     const comma = s.indexOf(',');
 
     if (comma >= 0) {
+        // Coma = decimal. Los puntos a la izquierda son miles.
         entero = s.slice(0, comma).replace(/\./g, '');
         dec = s.slice(comma + 1).replace(/[.,]/g, '').slice(0, 6);
         trailing = dec === '' && /,/.test(s.slice(comma));
     } else if (s.endsWith('.')) {
         entero = s.slice(0, -1).replace(/\./g, '');
         trailing = true;
-    } else if (!borrado && /^\d+\.\d{1,2}$/.test(s)) {
+    } else if (!borrado && /^\d+\.\d+$/.test(s) && (s.match(/\./g) || []).length === 1) {
+        // Un solo punto = decimal (8960.85 o 8.960), no miles.
         const parts = s.split('.');
         entero = parts[0];
-        dec = parts[1];
+        dec = parts[1].slice(0, 6);
     } else {
+        // Varios puntos sin coma → miles (1.234.567)
         entero = s.replace(/\./g, '');
     }
 

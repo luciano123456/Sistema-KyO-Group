@@ -14,11 +14,12 @@ namespace SistemaKyoGroup.BLL.Service
         Task<List<ProveedoresPago>> ListarPagos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? texto);
         Task<ServiceResult> EliminarPago(int idPago);
         Task<ServiceResult> EliminarMovimiento(int id);
-        Task RegistrarMovimientoCompra(int idProveedor, int idCompra, decimal importe, DateTime fecha);
-        Task ActualizarMovimientoCompra(int idCompra, decimal importe, DateTime fecha);
+        Task RegistrarMovimientoCompra(int idProveedor, int idCompra, decimal importe, DateTime fecha, string? nroFactura = null, string? tipoFactura = null);
+        Task ActualizarMovimientoCompra(int idCompra, decimal importe, DateTime fecha, string? nroFactura = null, string? tipoFactura = null);
         Task EliminarMovimientosCompra(int idCompra);
         Task<List<DeudaProveedorVista>> ListarDeudaCompras();
         Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra();
+        Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra);
         Task<ServiceResult> RegistrarPagoMasivo(PagoMasivoSolicitud solicitud, int idUsuario);
     }
 
@@ -98,20 +99,39 @@ namespace SistemaKyoGroup.BLL.Service
                 : ServiceResult.Error("No se encontró el movimiento.");
         }
 
-        public Task RegistrarMovimientoCompra(int idProveedor, int idCompra, decimal importe, DateTime fecha)
-            => _repo.RegistrarMovimientoCompra(idProveedor, idCompra, importe, fecha, $"Compra #{idCompra}");
+        public Task RegistrarMovimientoCompra(int idProveedor, int idCompra, decimal importe, DateTime fecha, string? nroFactura = null, string? tipoFactura = null)
+            => _repo.RegistrarMovimientoCompra(idProveedor, idCompra, importe, fecha, ConceptoCompra(idCompra, nroFactura, tipoFactura));
 
-        public Task ActualizarMovimientoCompra(int idCompra, decimal importe, DateTime fecha)
-            => _repo.ActualizarMovimientoCompra(idCompra, importe, fecha, $"Compra #{idCompra}");
+        public Task ActualizarMovimientoCompra(int idCompra, decimal importe, DateTime fecha, string? nroFactura = null, string? tipoFactura = null)
+            => _repo.ActualizarMovimientoCompra(idCompra, importe, fecha, ConceptoCompra(idCompra, nroFactura, tipoFactura));
 
         public Task EliminarMovimientosCompra(int idCompra)
             => _repo.EliminarMovimientosCompra(idCompra);
+
+        /// <summary>
+        /// El nro de factura es la clave visible en CC; IdMov sigue siendo el Id de compra para sync/bajas.
+        /// </summary>
+        internal static string ConceptoCompra(int idCompra, string? nroFactura, string? tipoFactura = null)
+        {
+            var nro = (nroFactura ?? "").Trim();
+            if (string.IsNullOrEmpty(nro))
+                return $"Compra #{idCompra}";
+
+            var tipo = (tipoFactura ?? "").Trim();
+            if (!string.IsNullOrEmpty(tipo))
+                return $"{tipo} {nro} (Compra #{idCompra})";
+
+            return $"Factura {nro} (Compra #{idCompra})";
+        }
 
         public Task<List<DeudaProveedorVista>> ListarDeudaCompras()
             => _repo.ListarDeudaCompras();
 
         public Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra()
             => _repo.SaldosPorCompra();
+
+        public Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra)
+            => _repo.FacturasDeCompras(idsCompra);
 
         public async Task<ServiceResult> RegistrarPagoMasivo(PagoMasivoSolicitud solicitud, int idUsuario)
         {

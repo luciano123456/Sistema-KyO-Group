@@ -20,7 +20,8 @@ public interface IVentasRepository
     Task<VentaPaginaDto<VentaOperacionListItemDto>> OperacionesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? buscar, IReadOnlyCollection<int>? locales = null);
     // Listas para las grillas (protocolo DataTables: orden y filtros por columna; los índices son los de las columnas de la grilla).
     Task<GridResult<VentaTransaccionalListItemDto>> HistorialGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null);
-    Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null);
+    // Ventas cargadas: el resumen usa los mismos filtros que la grilla (fechas, local, columnas y búsqueda), no solo la página.
+    Task<GridResultConResumen<VentaOperacionListItemDto, VentaOperacionesResumenDto>> OperacionesGridAsync(GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null);
     // Control diario y diferencias de cobro se calculan en el momento: la grilla filtra, ordena y pagina sobre ese resultado.
     // El resumen trae los totales de todo el período (sin los filtros de columna).
     Task<GridResultConResumen<VentaConciliacionDto, VentaControlDiarioDto>> ConciliacionesGridAsync(GridQuery query, int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null);
@@ -31,6 +32,12 @@ public interface IVentasRepository
     Task<List<VentaDimensionDto>> CanalesAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null);
     Task<List<VentaMedioPagoResumenDto>> MediosAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null);
     Task<List<VentaDimensionDto>> LocalesAsync(DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null);
+    Task<VentaClienteRankingDto> RankingClientesAsync(
+        int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        string? buscar, string? orden, IReadOnlyCollection<int>? locales = null);
+    Task<VentaPaginaDto<VentaOperacionListItemDto>> RankingClienteVentasAsync(
+        string clave, int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        IReadOnlyCollection<int>? locales = null);
     Task<VentaControlDiarioDto> ConciliacionesAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null);
     Task<VentaDiferenciasCobroDto> AjustesAsync(int pagina, int tamano, int? idLocal, DateTime? desde, DateTime? hasta, string? estado, IReadOnlyCollection<int>? locales = null);
     Task<VentaPaginaDto<VentaIncidenciaDto>> IncidenciasAsync(int pagina, int tamano, int? idLocal, string? estado, string? severidad, IReadOnlyCollection<int>? locales = null);

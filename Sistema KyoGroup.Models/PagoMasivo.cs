@@ -19,6 +19,8 @@ public class DeudaCompraVista
     public int IdCompra { get; set; }
     public DateTime Fecha { get; set; }
     public string? Local { get; set; }
+    public string? TipoFactura { get; set; }
+    public string? NroFactura { get; set; }
     public decimal Importe { get; set; }
     public decimal Pagado { get; set; }
     public decimal Pendiente { get; set; }

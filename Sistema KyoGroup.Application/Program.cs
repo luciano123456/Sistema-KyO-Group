@@ -21,6 +21,7 @@ Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<SistemaKyoGroup.Application.RecetasImport.RecetasImportService>();
 builder.Services.AddScoped<SistemaKyoGroup.Application.ListaPrecios.ListaPreciosImportService>();
+builder.Services.AddScoped<SistemaKyoGroup.Application.ComprasFactura.ComprasAdjuntosService>();
 // Solo Gzip: Brotli venía con Content-Encoding: br inválido → ERR_CONTENT_DECODING_FAILED en Chrome
 builder.Services.AddResponseCompression(options =>
 {

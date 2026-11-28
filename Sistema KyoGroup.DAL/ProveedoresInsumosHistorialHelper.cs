@@ -11,6 +11,7 @@ public static class ProveedoresInsumosHistorialHelper
     public const string OrigenImportacion = "Importacion";
     public const string OrigenSistema = "Sistema";
     public const string OrigenCompra = "Compra";
+    public const string OrigenAjusteMasivo = "AjusteMasivo";
 
     public static void AgregarCreacion(
         SistemaKyoGroupContext db,

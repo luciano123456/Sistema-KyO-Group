@@ -17,7 +17,7 @@
             <span class="cc-badge"><i class="fa fa-exchange"></i></span>
             <div>
                 <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
-                <small class="text-muted-cc">Saldos y movimientos por proveedor</small>
+                <small class="text-muted-cc">Facturas, pagos y totales · todos los proveedores o uno solo</small>
             </div>
             <div class="pg-cc-hero-actions">
                 <button type="button" class="pg-cc-btn-pago" id="pccBtnPagoProveedor">
@@ -40,15 +40,15 @@
                 <div class="value" id="pccKpiSaldoAnterior">—</div>
             </div>
             <div class="cc-stat">
-                <div class="label">Debe período</div>
+                <div class="label">Facturado</div>
                 <div class="value" id="pccKpiDebe">—</div>
             </div>
             <div class="cc-stat">
-                <div class="label">Haber período</div>
+                <div class="label">Pagado</div>
                 <div class="value" id="pccKpiHaber">—</div>
             </div>
-            <div class="cc-stat">
-                <div class="label">Saldo actual</div>
+            <div class="cc-stat cc-stat--apagar">
+                <div class="label">A pagar</div>
                 <div class="value" id="pccKpiSaldoActual">—</div>
             </div>
         </div>
@@ -88,8 +88,8 @@
                             <i class="fa fa-list-alt"></i>
                         </div>
                         <div>
-                            <h6 class="m-0 fw-bold" id="pccDetalleTitulo">Seleccione un proveedor</h6>
-                            <small class="pg-cc-detail-sub">Movimientos de la cuenta corriente</small>
+                            <h6 class="m-0 fw-bold" id="pccDetalleTitulo">Todos los proveedores</h6>
+                            <small class="pg-cc-detail-sub">Facturas y pagos consolidados · filtrá por tipo o fechas</small>
                         </div>
                     </div>
 
@@ -106,8 +106,8 @@
                             <label class="pg-cc-field-label" for="pccTipoMov">Tipo</label>
                             <select id="pccTipoMov" class="form-select form-select-sm">
                                 <option value="">Todos</option>
-                                <option value="COMPRA">Compra</option>
-                                <option value="PAGO">Pago</option>
+                                <option value="COMPRA">Facturas</option>
+                                <option value="PAGO">Pagos</option>
                             </select>
                         </div>
                         <div class="pg-cc-filter-actions">
@@ -123,21 +123,33 @@
                         <table class="dt-dark display nowrap compact" id="grd_PccMovimientos" style="width:100%">
                             <thead>
                                 <tr>
-                                    <th>Id</th>
                                     <th>Fecha</th>
-                                    <th>Tipo</th>
-                                    <th>Concepto</th>
-                                    <th>Debe</th>
-                                    <th>Haber</th>
-                                    <th>Saldo</th>
+                                    <th>N° factura</th>
+                                    <th class="text-end">A pagar</th>
+                                    <th class="text-end">Pagado</th>
+                                    <th class="text-end">Saldo</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr class="pg-cc-placeholder">
-                                    <td colspan="7">Elegí un proveedor de la lista para ver sus movimientos.</td>
+                                    <td colspan="5">Cargando facturas y pagos…</td>
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                    <div class="pg-cc-sumas" id="pccSumas" aria-live="polite">
+                        <div class="pg-cc-suma">
+                            <span class="pg-cc-suma-label">Facturado</span>
+                            <b class="pg-cc-suma-val" id="pccSumaFacturado">—</b>
+                        </div>
+                        <div class="pg-cc-suma">
+                            <span class="pg-cc-suma-label">Pagado</span>
+                            <b class="pg-cc-suma-val pg-cc-suma-val--ok" id="pccSumaPagado">—</b>
+                        </div>
+                        <div class="pg-cc-suma pg-cc-suma--apagar">
+                            <span class="pg-cc-suma-label">A pagar</span>
+                            <b class="pg-cc-suma-val" id="pccSumaApagar">—</b>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -151,7 +163,7 @@
         <header class="pcc-masivo-head">
             <div>
                 <h2 id="pccMasivoTitulo">Pago masivo</h2>
-                <p>Cada proveedor con lo que le debés, compra por compra. Destildá lo que no quieras pagar ahora.</p>
+                <p>Facturas pendientes por proveedor. Marcá qué pagás y cuánto; destildá lo que dejás para después.</p>
             </div>
             <button type="button" class="pcc-masivo-x" data-pcc-masivo-cerrar aria-label="Cerrar">
                 <i class="fa fa-times"></i>
@@ -179,7 +191,7 @@
             </label>
             <label class="pcc-masivo-field pcc-masivo-field--buscar">
                 <span>Buscar</span>
-                <input type="search" id="pccMasivoBuscar" placeholder="Proveedor, compra o producto" autocomplete="off" />
+                <input type="search" id="pccMasivoBuscar" placeholder="Proveedor, factura o local" autocomplete="off" />
             </label>
         </div>
 

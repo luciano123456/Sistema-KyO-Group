@@ -81,6 +81,11 @@
     white-space: nowrap;
 }
 
+.pg-cc-page .cc-stat--apagar {
+    border-color: rgba(194, 24, 91, 0.35) !important;
+    background: linear-gradient(180deg, #ffffff 0%, #fff5f8 100%) !important;
+}
+
 /* Layout master-detail */
 .pg-cc-layout {
     min-height: calc(100vh - 220px);
@@ -201,6 +206,67 @@
     background: linear-gradient(90deg, #fce4ec 0%, #fff9fb 100%) !important;
     border-left: 4px solid #e8879f !important;
     box-shadow: inset 0 0 0 1px rgba(244, 164, 184, 0.2);
+}
+
+.pg-cc-proveedor-item--todos {
+    margin: 0.5rem 0.55rem 0.4rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid rgba(20, 140, 150, 0.28);
+    border-left: 4px solid #14949e;
+    border-radius: 10px;
+    background:
+        linear-gradient(135deg, rgba(20, 148, 158, 0.14) 0%, rgba(20, 148, 158, 0.04) 48%, #ffffff 100%) !important;
+    box-shadow: 0 4px 14px rgba(20, 120, 130, 0.1);
+}
+
+.pg-cc-proveedor-item--todos:hover {
+    background:
+        linear-gradient(135deg, rgba(20, 148, 158, 0.2) 0%, rgba(20, 148, 158, 0.07) 50%, #ffffff 100%) !important;
+    border-color: rgba(20, 140, 150, 0.42);
+}
+
+.pg-cc-proveedor-item--todos.is-active {
+    background:
+        linear-gradient(135deg, rgba(20, 148, 158, 0.26) 0%, rgba(20, 148, 158, 0.1) 45%, #f3fcfd 100%) !important;
+    border-color: rgba(20, 140, 150, 0.5);
+    border-left-color: #0e7c84 !important;
+    box-shadow: 0 6px 18px rgba(20, 120, 130, 0.16), inset 0 0 0 1px rgba(20, 148, 158, 0.12);
+}
+
+.pg-cc-todos-main {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.pg-cc-todos-ico {
+    flex: 0 0 auto;
+    width: 1.85rem;
+    height: 1.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: linear-gradient(145deg, #1aa7b0, #0e7c84);
+    color: #fff;
+    font-size: 0.82rem;
+    box-shadow: 0 3px 8px rgba(14, 124, 132, 0.28);
+}
+
+.pg-cc-proveedor-item--todos .pg-cc-nombre {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.82rem;
+    color: #0e5f66;
+}
+
+.pg-cc-proveedor-item--todos .pg-cc-cuit {
+    color: #3f7f86;
+}
+
+.pg-cc-proveedor-item--todos .pg-cc-saldo {
+    background: rgba(20, 148, 158, 0.12);
 }
 
 .pg-cc-nombre {
@@ -377,21 +443,110 @@
     table-layout: fixed;
 }
 
-/* Con table-layout:fixed el "1%" de la columna Id la dejaba casi sin ancho y el #id se montaba sobre la fecha:
-   se le da un ancho propio (alcanza para el # y varios dígitos). */
-.pg-cc-page table.dataTable th.rp-col-id,
-.pg-cc-page table.dataTable td.rp-col-id {
-    width: 7rem !important;
-    min-width: 7rem !important;
+/* Proveedor (vista Todos): ellipsis + gutter para no pisar el ojito/tachito */
+.pg-cc-page table.dataTable th.pg-cc-col-proveedor,
+.pg-cc-page table.dataTable td.pg-cc-col-proveedor {
+    width: 22% !important;
+    max-width: 0; /* table-layout:fixed → fuerza ellipsis */
     overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-right: 0.85rem !important;
 }
-.pg-cc-page table.dataTable th.rp-col-id input { width: 100% !important; min-width: 0; }
+
+.pg-cc-page table.dataTable td.pg-cc-col-proveedor .pcc-prov-nom {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* N° factura: un poco más ancha; montos a la derecha */
+.pg-cc-page table.dataTable th.pg-cc-col-factura,
+.pg-cc-page table.dataTable td.pg-cc-col-factura {
+    width: 28% !important;
+    min-width: 9rem;
+    overflow: hidden;
+    padding-left: 0.35rem !important;
+}
 
 .pg-cc-page .pg-cc-placeholder td {
     text-align: center !important;
     padding: 2.75rem 1.25rem !important;
     font-weight: 600;
     font-size: 0.92rem;
+}
+
+/* Sumas debajo de la grilla: Facturado / Pagado / A pagar */
+.pg-cc-sumas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-top: 0.75rem;
+}
+
+.pg-cc-suma {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.55rem 0.8rem;
+    background: #ffffff;
+    border: 1.5px solid rgba(90, 70, 90, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(61, 45, 70, 0.05);
+    min-width: 0;
+}
+
+.pg-cc-suma--apagar {
+    border-color: rgba(194, 24, 91, 0.32);
+    background: linear-gradient(180deg, #ffffff 0%, #fff5f8 100%);
+}
+
+.pg-cc-suma-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #7a7088;
+    line-height: 1.35;
+}
+
+.pg-cc-suma-val {
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    color: #c2185b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pg-cc-suma-val--ok {
+    color: #2e7d32;
+}
+
+html[data-theme="dark"] .pg-cc-suma {
+    background: #0c1a33;
+    border-color: rgba(62, 197, 255, 0.28);
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .pg-cc-suma--apagar {
+    background: #12243f;
+    border-color: rgba(62, 197, 255, 0.45);
+}
+
+html[data-theme="dark"] .pg-cc-suma-label {
+    color: #b7cbe6;
+}
+
+html[data-theme="dark"] .pg-cc-suma-val {
+    color: #3ec5ff;
+}
+
+html[data-theme="dark"] .pg-cc-suma-val--ok {
+    color: #7ddea0;
 }
 
 /* El tema oscuro deja los KPI del header sin caja: acá vuelven a ser tarjetas. */
@@ -499,11 +654,13 @@ html[data-theme="dark"] .pg-cc-page .cc-header .cc-stat {
     margin-left: auto;
     border: 0;
     border-radius: 999px;
-    padding: 0.55rem 1rem;
+    padding: 0.5rem 1rem;
     background: linear-gradient(135deg, #c2185b, #e8879f);
     color: #fff;
     font-weight: 800;
+    font-size: 0.86rem;
     letter-spacing: 0.01em;
+    line-height: 1.35;
     box-shadow: 0 6px 16px rgba(194, 24, 91, 0.28);
 }
 
@@ -531,11 +688,13 @@ html[data-theme="dark"] .pg-cc-page .cc-header .cc-stat {
     gap: 0.45rem;
     border: 1px solid rgba(194, 24, 91, 0.35);
     border-radius: 999px;
-    padding: 0.55rem 1rem;
+    padding: 0.5rem 1rem;
     background: #fff;
     color: #c2185b;
     font-weight: 800;
+    font-size: 0.86rem;
     letter-spacing: 0.01em;
+    line-height: 1.35;
 }
 
 .pg-cc-btn-pago:hover {
@@ -790,9 +949,13 @@ body.pcc-masivo-open { overflow: hidden; }
 }
 
 .pcc-masivo-compra {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1.2fr) minmax(12rem, 1.4fr) auto;
+    align-items: center;
+    gap: 0.65rem 1rem;
     border: 1px solid rgba(90, 70, 90, 0.1);
     border-radius: 12px;
-    padding: 0.65rem 0.7rem;
+    padding: 0.65rem 0.75rem;
     background: #fcfafb;
 }
 
@@ -801,58 +964,50 @@ body.pcc-masivo-open { overflow: hidden; }
     background: #fff5f8;
 }
 
-.pcc-masivo-items {
-    list-style: none;
-    margin: 0.45rem 0 0.35rem;
-    padding: 0;
-}
-
-.pcc-masivo-items li {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) auto auto;
-    gap: 0.75rem;
-    padding: 0.18rem 0 0.18rem 1.7rem;
-    font-size: 0.82rem;
-    color: #4d4458;
-}
-
-.pcc-masivo-items li span:last-child {
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    color: #2d2636;
-}
-
-.pcc-masivo-items li.is-empty {
-    display: block;
-    color: #8a7b96;
-    font-style: italic;
-}
-
-.pcc-masivo-compra-pay {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-left: 1.7rem;
-}
-
 .pcc-masivo-compra-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem 0.8rem;
-    font-size: 0.75rem;
-    color: #6b6178;
-    font-weight: 700;
+    gap: 0.35rem 0.45rem;
+    align-items: center;
 }
 
-.pcc-masivo-compra-pay label {
+.pcc-masivo-meta-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.28rem;
+    padding: 0.22rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(90, 70, 90, 0.06);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #6b6178;
+    white-space: nowrap;
+}
+
+.pcc-masivo-meta-chip b {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    color: #2d2636;
+}
+
+.pcc-masivo-meta-chip.is-pend {
+    background: rgba(194, 24, 91, 0.08);
+    color: #8a3a55;
+}
+
+.pcc-masivo-meta-chip.is-pend b {
+    color: #ad1457;
+}
+
+.pcc-masivo-apagar {
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
     margin: 0;
+    justify-self: end;
 }
 
-.pcc-masivo-compra-pay label span {
+.pcc-masivo-apagar span {
     font-size: 0.66rem;
     font-weight: 800;
     letter-spacing: 0.04em;
@@ -892,8 +1047,6 @@ body.pcc-masivo-open { overflow: hidden; }
         min-width: 9rem;
     }
 }
-
-.pcc-masivo-compra-pay label { flex: 0 0 auto; max-width: 100%; }
 
 .pcc-masivo-importe:disabled {
     border-color: rgba(90, 70, 90, 0.12);
@@ -943,14 +1096,23 @@ body.pcc-masivo-open { overflow: hidden; }
     .pcc-masivo-panel { border-radius: 0; }
     .pcc-masivo-tools { grid-template-columns: 1fr 1fr; }
     .pcc-masivo-card-head,
-    .pcc-masivo-compra-pay,
     .pcc-masivo-bar,
     .pcc-masivo-foot { flex-direction: column; align-items: stretch; }
+    .pcc-masivo-compra {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+    }
+    .pcc-masivo-apagar { justify-self: stretch; }
+    .pcc-masivo-importe { width: 100%; }
     .pcc-masivo-card-nums { text-align: left; }
 }
 
 @media (max-width: 576px) {
     .pg-cc-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .pg-cc-sumas {
         grid-template-columns: 1fr;
     }
 
@@ -973,17 +1135,28 @@ body.pcc-masivo-open { overflow: hidden; }
     align-items: center;
     gap: 0.45rem;
     max-width: 100%;
+    min-width: 0;
     vertical-align: middle;
+}
+
+.pcc-concepto-txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .pcc-ver-compra--ico {
     flex: 0 0 auto;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2rem !important;
+    height: 2rem !important;
+    min-width: 2rem !important;
     padding: 0 !important;
     display: inline-grid;
     place-items: center;
     border-radius: 9px;
+    overflow: visible;
+    line-height: 1 !important;
 }
 
 .pcc-concepto-link {

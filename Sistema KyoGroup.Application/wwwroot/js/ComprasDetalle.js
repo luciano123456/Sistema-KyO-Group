@@ -37,13 +37,23 @@
         const idOc = num(d.IdOrdenCompra) || num(f.OrdenCompra);
         if (idOc > 0) acciones.unshift(ui.boton({ texto: 'Ver orden #' + idOc, icono: 'file-text-o', href: '/OrdenesCompras/NuevoModif/' + idOc }));
 
+        const nroFac = (d.NroFactura || f.NroFactura || '').toString().trim();
+        const tipoFac = (d.TipoFactura || f.TipoFactura || '').toString().trim();
+        const labelFac = nroFac
+            ? (tipoFac ? `${tipoFac} ${nroFac}` : nroFac)
+            : '';
+
         const chips = [
             ui.chip('truck', f.Proveedor),
             ui.chip('map-marker', f.Local),
             ui.chip('building-o', f.UnidadNegocio),
             ui.chip('calendar', fmtFecha(d.Fecha || f.Fecha)),
+            labelFac ? ui.chip('file-text-o', labelFac) : '',
             f.EstadoPago ? ui.pill(f.EstadoPago, TONO_PAGO[f.EstadoPago] || 'neutral') : ''
         ];
+
+        const tituloCompra = nroFac ? 'Factura' : 'Compra';
+        const etiquetaCompra = nroFac || ('#' + d.Id);
 
         const cols = [
             {
@@ -74,7 +84,7 @@
         if (hayOc) cols.push({ t: 'Línea en la orden', celda: (l) => l.EstadoOcNombre ? ui.pill(l.EstadoOcNombre) : '<span class="rd-um">—</span>' });
 
         return `<div class="rd">
-            ${ui.cabecera({ icono: 'shopping-cart', titulo: 'Compra', etiqueta: '#' + d.Id, chips, acciones })}
+            ${ui.cabecera({ icono: 'shopping-cart', titulo: tituloCompra, etiqueta: etiquetaCompra, chips, acciones })}
             ${ui.kpis([
                 { icono: 'usd', etiqueta: 'Subtotal final', valor: fmtMoney(final), principal: true },
                 { icono: 'list-alt', etiqueta: 'Subtotal', valor: fmtMoney(subtotal), tono: 'ins' },

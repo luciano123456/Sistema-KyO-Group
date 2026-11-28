@@ -15,6 +15,7 @@
 
     /* ------------------------------------------------------------ utilidades */
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const sinAcentos = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     const fmtMoney = n => (n == null || !isFinite(n)) ? '-' :
         '$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     const fmtInt = n => Number(n || 0).toLocaleString('es-AR');
@@ -30,6 +31,14 @@
     }
     function s2Iniciar(root) {
         if (w.KyoSelect2 && root) w.KyoSelect2.initAll(root);
+        if (!w.jQuery || !root) return;
+        root.querySelectorAll('select.select2-hidden-accessible').forEach(s => {
+            w.jQuery(s)
+                .off('select2:close.piS2 select2:select.piS2 select2:clear.piS2')
+                .on('select2:close.piS2 select2:select.piS2 select2:clear.piS2', () => {
+                    setTimeout(s2LimpiarHuerfanos, 0);
+                });
+        });
     }
 
     /* ---- Scroll blindado --------------------------------------------------------------
@@ -51,11 +60,32 @@
         });
     }
 
-    /** Desplegables de Select2 que quedaron colgados de .modal / body sin un select abierto que los use. */
+    /** Cierra Select2 abiertos dentro del importador (evita overlay que traba scroll/clicks). */
+    function s2CerrarAbiertos(root) {
+        if (!w.jQuery) return;
+        const alcance = root || document;
+        alcance.querySelectorAll('select.select2-hidden-accessible').forEach(s => {
+            try {
+                const $s = w.jQuery(s);
+                if ($s.data('select2') && $s.select2('isOpen')) $s.select2('close');
+            } catch { /* ignore */ }
+        });
+    }
+
+    /** Limpia Select2 huérfanos. NUNCA toca un dropdown abierto (estaba en body y se borraba). */
     function s2LimpiarHuerfanos() {
         if (hayS2Abierto()) return;
-        document.querySelectorAll('#modalImpInt > .select2-container, #modalVinc > .select2-container, body > .select2-container--open')
-            .forEach(c => c.remove());
+        document.querySelectorAll(
+            '#modalImpInt > .select2-container, #modalVinc > .select2-container, ' +
+            'body > .select2-container--open, body > .select2-container.select2-container--open'
+        ).forEach(c => c.remove());
+        document.querySelectorAll('#modalImpInt .select2-container--open, #modalVinc .select2-container--open')
+            .forEach(c => {
+                const sel = c.previousElementSibling;
+                if (sel && sel.tagName === 'SELECT' && w.jQuery?.(sel).data('select2')) return;
+                c.classList.remove('select2-container--open');
+                c.querySelectorAll('.select2-dropdown').forEach(d => d.remove());
+            });
     }
 
     /** Ejecuta un re-dibujado sin perder la posición del scroll ni dejar Select2 huérfanos. */
@@ -71,18 +101,64 @@
         }
     }
 
+    function puedeScrollY(el) {
+        if (!el || el === document.body || el === document.documentElement) return false;
+        const st = getComputedStyle(el);
+        const oy = st.overflowY;
+        if (oy !== 'auto' && oy !== 'scroll' && oy !== 'overlay') return false;
+        return el.scrollHeight > el.clientHeight + 1;
+    }
+
+    /** Ancestro (hasta el modal) que todavía puede absorber dy en vertical. */
+    function scrollerPendiente(desde, dy, hasta) {
+        let el = desde && desde.nodeType === 1 ? desde : desde?.parentElement;
+        while (el && el !== hasta) {
+            if (puedeScrollY(el)) {
+                if (dy < 0 && el.scrollTop > 0) return el;
+                if (dy > 0 && el.scrollTop < el.scrollHeight - el.clientHeight - 1) return el;
+            }
+            el = el.parentElement;
+        }
+        return null;
+    }
+
+    const S2_DROP_SEL = '.select2-dropdown, .select2-results, .select2-results__options, .select2-search, .select2-search__field';
+    const sobreSelect2 = el => !!(el && el.closest && el.closest(S2_DROP_SEL));
+    const select2ConPunteroEncima = () =>
+        !!document.querySelector('.select2-container--open .select2-dropdown:hover, .select2-container--open .select2-results:hover');
+
     function protegerScroll(modalId, bodyId) {
         const modal = $id(modalId), body = $id(bodyId);
         if (!modal || !body) return;
 
-        // Red de seguridad: si la rueda no movió el cuerpo (y podía moverse), lo movemos nosotros.
+        // Si la rueda está sobre el listado Select2, no empujar #piBody (evita cerrar al scrollear opciones).
+        // En el borde del listado, bloqueamos el scroll chaining hacia el body.
+        let ruedaSobreS2 = false;
+        modal.addEventListener('wheel', e => {
+            if (!sobreSelect2(e.target)) return;
+            ruedaSobreS2 = true;
+            const results = e.target.closest('.select2-results__options, .select2-results');
+            if (!results) return;
+            const dy = e.deltaY;
+            const atTop = results.scrollTop <= 0;
+            const atBot = results.scrollTop + results.clientHeight >= results.scrollHeight - 1;
+            if ((dy < 0 && atTop) || (dy > 0 && atBot)) e.preventDefault();
+        }, { passive: false, capture: true });
+
+        // Red de seguridad: si un .pi-scroll interno puede absorber la rueda, no tocamos #piBody;
+        // si nadie scrolleó, empujamos el cuerpo del modal.
         modal.addEventListener('wheel', e => {
             if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
-            if (e.target.closest && e.target.closest('.select2-results__options, .vres, textarea')) return;
-            const antes = body.scrollTop;
+            if (sobreSelect2(e.target) || (e.target.closest && e.target.closest('.vres, textarea'))) {
+                ruedaSobreS2 = sobreSelect2(e.target);
+                return;
+            }
+            ruedaSobreS2 = false;
             const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * body.clientHeight : e.deltaY;
+            if (scrollerPendiente(e.target, dy, body)) return; // p.ej. grilla .pi-scroll aún puede
+            const antes = body.scrollTop;
             requestAnimationFrame(() => requestAnimationFrame(() => {
-                if (Math.abs(body.scrollTop - antes) > 0.5) return;           // el navegador ya scrolleó
+                if (Math.abs(body.scrollTop - antes) > 0.5) return;
                 const max = body.scrollHeight - body.clientHeight;
                 if (max <= 0) return;
                 if ((dy < 0 && antes <= 0) || (dy > 0 && antes >= max - 1)) return;
@@ -90,14 +166,30 @@
             }));
         }, { passive: true });
 
-        // Limpieza periódica mientras el modal está abierto.
+        // Al scrollear el body (fuera del dropdown), cerrar desplegables.
+        let scrollCloseTimer = null;
+        body.addEventListener('scroll', () => {
+            if (ruedaSobreS2 || select2ConPunteroEncima()) {
+                ruedaSobreS2 = false;
+                return;
+            }
+            if (scrollCloseTimer) return;
+            scrollCloseTimer = setTimeout(() => {
+                scrollCloseTimer = null;
+                if (ruedaSobreS2 || select2ConPunteroEncima()) return;
+                if (hayS2Abierto()) s2CerrarAbiertos(modal);
+                s2LimpiarHuerfanos();
+            }, 80);
+        }, { passive: true });
+
+        // Limpieza periódica: Select2 huérfanos + forzar que .modal no scrollee (el body sí).
         let timer = null;
         modal.addEventListener('shown.bs.modal', () => {
             clearInterval(timer);
             timer = setInterval(() => {
                 if (!modal.classList.contains('show')) { clearInterval(timer); return; }
                 s2LimpiarHuerfanos();
-                if (modal.scrollTop) modal.scrollTop = 0;                     // .modal nunca debe scrollear solo
+                if (modal.scrollTop) modal.scrollTop = 0; // solo la capa .modal, NUNCA #piBody
             }, 1200);
         });
         modal.addEventListener('hidden.bs.modal', () => { clearInterval(timer); s2LimpiarHuerfanos(); });
@@ -161,19 +253,58 @@
         return '<i class="fa fa-file-excel-o pi-ico-xls"></i>';
     }
 
-    const ROLES = [
-        ['codigo', 'Código'],
-        ['descripcion', 'Descripción'],
-        ['presentacion', 'Presentación'],
-        ['precio', 'Precio (total)'],
-        ['precioUnitario', 'Precio unitario'],
-        ['cantidad', 'Cantidad'],
-        ['descuento', '% Descuento'],
-        ['categoria', 'Categoría (no se guarda)'],
-        ['ignorar', '— Ignorar —']
+    // Campos del sistema (encabezados fijos). El usuario relaciona cada uno a una columna del archivo.
+    const CAMPOS = [
+        { rol: 'descripcion', label: 'Nombre / descripción', req: true, hint: 'Obligatorio (o Código)' },
+        { rol: 'codigo', label: 'Código', req: false, hint: 'Opcional' },
+        { rol: 'precio', label: 'Precio', req: true, hint: 'Obligatorio (o Precio unitario)' },
+        { rol: 'precioUnitario', label: 'Precio unitario', req: false, hint: 'x kg / x unidad' },
+        { rol: 'cantidad', label: 'Cantidad', req: false, hint: 'Si no hay, se usa 1' },
+        { rol: 'presentacion', label: 'Presentación', req: false, hint: 'Envase / formato' },
+        { rol: 'descuento', label: '% Descuento', req: false, hint: 'Por fila' }
     ];
+    const CAMPOS_EDITABLES = new Set(['descripcion', 'codigo', 'precio', 'precioUnitario', 'cantidad', 'presentacion', 'descuento']);
+    const CAMPOS_NUM = new Set(['precio', 'precioUnitario', 'cantidad', 'descuento']);
 
     const RX_UM = /^(un|u|unid|unidad(es)?|kg|kgs|lt|lts|l|gr|grs|g|cc|ml|c\/u|x|caja|bulto|pack)\.?$/i;
+
+    function colDeRol(tb, rol) {
+        const i = (tb.roles || []).indexOf(rol);
+        return i >= 0 ? i : -1;
+    }
+
+    function etiquetaCol(ref, ci) {
+        const h = (ref.Encabezados || [])[ci];
+        const nom = (h && String(h).trim()) ? String(h).trim() : ('Columna ' + (ci + 1));
+        return nom;
+    }
+
+    /** Asigna un campo del sistema a una columna del archivo (-1 = no usar). */
+    function asignarCampo(tb, rol, ci) {
+        tb.roles = (tb.roles || []).map(r => (r === rol ? 'ignorar' : r));
+        if (ci >= 0 && ci < tb.roles.length) {
+            // Si esa columna tenía otro campo, se libera.
+            tb.roles[ci] = rol;
+            if (tb.dudosos) tb.dudosos[ci] = false;
+        }
+        tb.memoKey = null;
+        tb.memo = null;
+        tb.mapeoConfirmado = false;
+    }
+
+    function optsColumnasArchivo(tb, seleccionado) {
+        const ref = tb.ref;
+        const n = (ref.Encabezados || []).length || (tb.roles || []).length;
+        let h = `<option value="-1">— No usar —</option>`;
+        for (let ci = 0; ci < n; ci++) {
+            const otra = tb.roles[ci] && tb.roles[ci] !== 'ignorar' && ci !== seleccionado
+                ? CAMPOS.find(c => c.rol === tb.roles[ci])?.label
+                : null;
+            const marca = otra ? ` · ahora en ${otra}` : '';
+            h += `<option value="${ci}"${ci === seleccionado ? ' selected' : ''}>${esc(etiquetaCol(ref, ci) + marca)}</option>`;
+        }
+        return h;
+    }
 
     function limpiarNombreArchivo(n) {
         return String(n || '')
@@ -269,9 +400,16 @@
             f.data = j;
             f.tablas = (j.Tablas || []).map(t => {
                 const roles = (t.Roles || []).slice();
+                const dudosos = (t.RolesDudosos || []).slice();
+                while (dudosos.length < roles.length) dudosos.push(false);
                 const tb = {
-                    ref: t, roles, incluir: true,
+                    ref: t, roles, dudosos, incluir: true,
                     descFijo: t.DescuentoFijo != null ? Number(t.DescuentoFijo) : null,
+                    requiereRevision: !!t.RequiereRevision || !!t.Inferida,
+                    mapeoConfirmado: false,
+                    overrides: {},   // ediciones manuales por fila: { [k]: { precio, descripcion, ... } }
+                    busca: '',
+                    filtroVista: 'todas', // todas | importables | omitidas
                     memoKey: null, memo: null
                 };
                 tb.incluir = construirItems(tb).items.length > 0;
@@ -324,36 +462,104 @@
         return r;
     }
 
+    function overrideKey(tb) {
+        const o = tb.overrides || {};
+        return Object.keys(o).sort((a, b) => Number(a) - Number(b))
+            .map(k => k + ':' + JSON.stringify(o[k])).join('|');
+    }
+
+    /** Valor de la columna del archivo (sin overrides). */
+    function valorFuenteFila(tb, k, rol) {
+        const row = (tb.ref.Filas || [])[k];
+        if (!row) return '';
+        if (rol === 'descripcion') {
+            const cols = indices(tb.roles, 'descripcion');
+            return cols.map(i => cellStr(row[i])).filter(Boolean).join(' ');
+        }
+        const ci = colDeRol(tb, rol);
+        if (ci < 0) return '';
+        if (rol === 'precio' || rol === 'precioUnitario' || rol === 'cantidad' || rol === 'descuento') {
+            const n = rol === 'descuento' ? parsePct(row[ci]) : parseNum(row[ci]);
+            return isFinite(n) ? n : '';
+        }
+        return cellStr(row[ci]);
+    }
+
+    /** Valor mostrado/editado de un campo del sistema para la fila k (override o columna mapeada). */
+    function valorCampoFila(tb, k, rol) {
+        const ov = (tb.overrides || {})[k];
+        if (ov && Object.prototype.hasOwnProperty.call(ov, rol))
+            return ov[rol] == null ? '' : ov[rol];
+        return valorFuenteFila(tb, k, rol);
+    }
+
+    function setOverride(tb, k, rol, val) {
+        if (!tb.overrides) tb.overrides = {};
+        const raw = val == null ? '' : String(val).trim();
+        const src = valorFuenteFila(tb, k, rol);
+        const mismo = CAMPOS_NUM.has(rol)
+            ? (String(isFinite(parseNum(raw)) ? parseNum(raw) : '') === String(src === '' || src == null ? '' : src))
+            : raw === String(src ?? '').trim();
+        if (mismo) {
+            if (tb.overrides[k]) {
+                delete tb.overrides[k][rol];
+                if (!Object.keys(tb.overrides[k]).length) delete tb.overrides[k];
+            }
+        } else {
+            if (!tb.overrides[k]) tb.overrides[k] = {};
+            tb.overrides[k][rol] = CAMPOS_NUM.has(rol) && raw !== '' && isFinite(parseNum(raw))
+                ? parseNum(raw)
+                : raw;
+        }
+        tb.memoKey = null;
+        tb.memo = null;
+    }
+
     function construirItems(tb) {
-        const key = tb.roles.join('|') + '#' + (tb.descFijo ?? '');
+        const key = tb.roles.join('|') + '#' + (tb.descFijo ?? '') + '#' + overrideKey(tb);
         if (tb.memoKey === key && tb.memo) return tb.memo;
 
         const R = tb.roles;
         const iCod = indices(R, 'codigo')[0] ?? -1;
         const iDesc = indices(R, 'descripcion');
         const iPres = indices(R, 'presentacion')[0] ?? -1;
-        const iPre = indices(R, 'precio')[0] ?? -1;
-        const iPu = indices(R, 'precioUnitario')[0] ?? -1;
+        const iPreCols = indices(R, 'precio');
+        const iPuCols = indices(R, 'precioUnitario');
         const iCant = indices(R, 'cantidad')[0] ?? -1;
         const iDto = indices(R, 'descuento')[0] ?? -1;
+
+        const primerPositivo = (row, cols) => {
+            for (let i = 0; i < cols.length; i++) {
+                const n = parseNum(row[cols[i]]);
+                if (isFinite(n) && n > 0) return n;
+            }
+            return NaN;
+        };
 
         const items = [];
         let omitidas = 0;
         const omitIdx = new Set();
         const filas = tb.ref.Filas || [];
+        const overs = tb.overrides || {};
         for (let k = 0; k < filas.length; k++) {
             const row = filas[k];
-            const codigo = iCod >= 0 ? cellStr(row[iCod]) : '';
-            let desc = iDesc.map(i => cellStr(row[i])).filter(Boolean).join(' ');
-            if (iPres >= 0) {
+            const ov = overs[k] || {};
+            let codigo = Object.prototype.hasOwnProperty.call(ov, 'codigo') ? String(ov.codigo ?? '') : (iCod >= 0 ? cellStr(row[iCod]) : '');
+            let desc = Object.prototype.hasOwnProperty.call(ov, 'descripcion')
+                ? String(ov.descripcion ?? '')
+                : iDesc.map(i => cellStr(row[i])).filter(Boolean).join(' ');
+            let presentacion = '';
+            if (Object.prototype.hasOwnProperty.call(ov, 'presentacion'))
+                presentacion = String(ov.presentacion ?? '');
+            else if (iPres >= 0) {
                 const p = cellStr(row[iPres]);
-                if (p && !RX_UM.test(p) && !desc.toLowerCase().includes(p.toLowerCase())) desc = (desc + ' ' + p).trim();
+                if (p && !RX_UM.test(p)) presentacion = p;
             }
-            const precio = iPre >= 0 ? parseNum(row[iPre]) : NaN;
-            const pu = iPu >= 0 ? parseNum(row[iPu]) : NaN;
-            let cant = iCant >= 0 ? parseNum(row[iCant]) : NaN;
+            let precio = Object.prototype.hasOwnProperty.call(ov, 'precio') ? parseNum(ov.precio) : primerPositivo(row, iPreCols);
+            let pu = Object.prototype.hasOwnProperty.call(ov, 'precioUnitario') ? parseNum(ov.precioUnitario) : primerPositivo(row, iPuCols);
+            let cant = Object.prototype.hasOwnProperty.call(ov, 'cantidad') ? parseNum(ov.cantidad) : (iCant >= 0 ? parseNum(row[iCant]) : NaN);
             if (!isFinite(cant) || cant <= 0) cant = 1;
-            let dto = iDto >= 0 ? parsePct(row[iDto]) : NaN;
+            let dto = Object.prototype.hasOwnProperty.call(ov, 'descuento') ? parsePct(ov.descuento) : (iDto >= 0 ? parsePct(row[iDto]) : NaN);
             if (!isFinite(dto)) dto = tb.descFijo != null ? tb.descFijo : 0;
             if (dto < 0 || dto >= 100) dto = 0;
 
@@ -363,6 +569,7 @@
             items.push({
                 Codigo: codigo || null,
                 Descripcion: desc || codigo,
+                Presentacion: presentacion || null,
                 Costo: isFinite(precio) && precio > 0 ? r2(precio) : 0,
                 Cantidad: r2(cant),
                 PorcDesc: r2(dto),
@@ -389,14 +596,63 @@
     }
 
     /* -------------------------------- paso 2: tarjetas por archivo */
-    const listo = f => f.estado === 'ok' && f.provId && !f.creandoProv && itemsDeArchivo(f).items.length > 0;
+    function mapeoOk(tb) {
+        if (!tb.incluir) return true;
+        const tieneId = tb.roles.includes('descripcion') || tb.roles.includes('codigo');
+        if (!tieneId) return false;
+        // Precio: columna mapeada o al menos un ítem con precio (edición manual).
+        const tienePreCol = tb.roles.includes('precio') || tb.roles.includes('precioUnitario');
+        if (!tienePreCol && construirItems(tb).items.length === 0) return false;
+        if (tb.requiereRevision && !tb.mapeoConfirmado) return false;
+        return true;
+    }
+    const listo = f => f.estado === 'ok' && f.provId && !f.creandoProv
+        && itemsDeArchivo(f).items.length > 0
+        && (f.tablas || []).every(mapeoOk);
+
+    /** Avisos de servidor, ocultando los de mapeo ya confirmados por tabla. */
+    function avisosVisibles(f) {
+        const avisos = f.data?.Avisos || [];
+        return avisos.filter(a => {
+            if (!/mapeo de columnas|sin encabezados claros.*mapeo/i.test(a)) return true;
+            const m = /^«([^»]+)»:/.exec(a);
+            const tit = m ? m[1].trim() : '';
+            const tablas = f.tablas || [];
+            let tb = tablas.find(t => (t.ref.Titulo || '').trim() === tit || (t.ref.Hoja || '').trim() === tit);
+            if (!tb) {
+                const mi = /tabla\s+(\d+)\s*$/i.exec(tit);
+                if (mi) tb = tablas[Number(mi[1]) - 1];
+            }
+            if (!tb) {
+                // Sin match: ocultar solo si ya no queda ninguna tabla pendiente de confirmar.
+                return tablas.some(t => t.incluir && t.requiereRevision && !t.mapeoConfirmado);
+            }
+            if (!tb.incluir) return false;
+            if (tb.requiereRevision && tb.mapeoConfirmado) return false;
+            if (!tb.requiereRevision) return false;
+            return true;
+        });
+    }
+
+    function estadoCardPills(f, items) {
+        if (listo(f)) return '<span class="pi-pill pi-pill-ok"><i class="fa fa-check"></i> Listo</span>';
+        const pills = [];
+        if (!f.provId) pills.push('<span class="pi-pill pi-pill-warn">Falta proveedor</span>');
+        const faltaMap = (f.tablas || []).some(tb => tb.incluir && tb.requiereRevision && !tb.mapeoConfirmado);
+        if (faltaMap) pills.push('<span class="pi-pill pi-pill-warn" title="Abra la tarjeta y confirme nombre y precio en los desplegables"><i class="fa fa-columns"></i> Confirmar columnas</span>');
+        if (f.provId && !faltaMap && items.length === 0) pills.push('<span class="pi-pill pi-pill-warn">Sin ítems</span>');
+        if (!pills.length) pills.push('<span class="pi-pill pi-pill-warn">Pendiente</span>');
+        return pills.join(' ');
+    }
 
     function renderCards() {
-        const abiertoPorDefecto = S.files.filter(f => f.estado === 'ok').length <= 2;
+        const abiertosOk = S.files.filter(f => f.estado === 'ok').length;
         const html = S.files.filter(f => f.estado === 'ok').map(f => {
-            if (f.abierto === null) f.abierto = abiertoPorDefecto;
             const { items, omitidas } = itemsDeArchivo(f);
             const ok = listo(f);
+            const faltaMap = (f.tablas || []).some(tb => tb.incluir && tb.requiereRevision && !tb.mapeoConfirmado);
+            // Abrir automáticamente si hay que confirmar columnas (o si hay pocas listas).
+            if (f.abierto === null) f.abierto = faltaMap || abiertosOk <= 2;
 
             let provHtml;
             if (f.creandoProv) {
@@ -419,21 +675,29 @@
                 }
             }
 
-            const avisos = (f.data.Avisos || []).map(a => `<div class="pi-aviso"><i class="fa fa-info-circle"></i> ${esc(a)}</div>`).join('');
+            const avisos = avisosVisibles(f).map(a => `<div class="pi-aviso"><i class="fa fa-info-circle"></i> ${esc(a)}</div>`).join('');
             const tablas = f.tablas.map((t, ti) => renderTabla(f, t, ti)).join('');
 
-            return `<div class="pi-card ${ok ? 'is-ok' : 'is-pend'}" data-fid="${f.id}">
+            return `<div class="pi-card ${ok ? 'is-ok' : 'is-pend'}${faltaMap ? ' needs-cols' : ''}" data-fid="${f.id}">
                 <div class="pi-card-h">
-                    <div class="pi-file-ico">${iconoArchivo(f.data.Tipo, f.nombre)}</div>
-                    <div class="pi-card-t">
-                        <div class="pi-file-name" title="${esc(f.nombre)}">${esc(f.nombre)}</div>
-                        <div class="pi-file-meta">${f.tablas.length} tabla${f.tablas.length === 1 ? '' : 's'} · ${fmtInt(items.length)} ítems con precio${omitidas ? ' · ' + fmtInt(omitidas) + ' filas sin precio omitidas' : ''}</div>
+                    <div class="pi-card-top">
+                        <div class="pi-file-ico">${iconoArchivo(f.data.Tipo, f.nombre)}</div>
+                        <div class="pi-card-t">
+                            <div class="pi-file-name" title="${esc(f.nombre)}">${esc(f.nombre)}</div>
+                            <div class="pi-file-meta">${f.tablas.length} tabla${f.tablas.length === 1 ? '' : 's'} · ${fmtInt(items.length)} ítems con precio${omitidas ? ' · ' + fmtInt(omitidas) + ' filas sin precio omitidas' : ''}</div>
+                        </div>
+                        <div class="pi-card-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary pi-toggle" title="Ver columnas y datos"><i class="fa fa-chevron-${f.abierto ? 'up' : 'down'}"></i></button>
+                            <button type="button" class="btn btn-sm btn-link text-danger pi-file-del" title="Quitar archivo"><i class="fa fa-times"></i></button>
+                        </div>
                     </div>
-                    <div class="pi-card-prov">${provHtml}</div>
-                    <div class="pi-card-state">${ok ? '<span class="pi-pill pi-pill-ok"><i class="fa fa-check"></i> Listo</span>'
-                    : (!f.provId ? '<span class="pi-pill pi-pill-warn">Falta proveedor</span>' : '<span class="pi-pill pi-pill-warn">Sin ítems</span>')}</div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary pi-toggle" title="Ver columnas y datos"><i class="fa fa-chevron-${f.abierto ? 'up' : 'down'}"></i></button>
-                    <button type="button" class="btn btn-sm btn-link text-danger pi-file-del" title="Quitar archivo"><i class="fa fa-times"></i></button>
+                    <div class="pi-card-prov-row">
+                        <div class="pi-card-prov">
+                            <label class="pi-prov-lbl">Proveedor</label>
+                            ${provHtml}
+                        </div>
+                        <div class="pi-card-state">${estadoCardPills(f, items)}</div>
+                    </div>
                 </div>
                 <div class="pi-card-b ${f.abierto ? '' : 'd-none'}">${avisos}${tablas}</div>
             </div>`;
@@ -462,48 +726,154 @@
         }, 60);
     }
 
+    function camposVistaPrevia(tb) {
+        // Siempre nombre + precios (para poder corregir a mano); el resto si está mapeado.
+        const seen = new Set();
+        const out = [];
+        for (const c of CAMPOS) {
+            const forzar = c.rol === 'descripcion' || c.rol === 'precio' || c.rol === 'precioUnitario';
+            if (!forzar && colDeRol(tb, c.rol) < 0) continue;
+            if (seen.has(c.rol)) continue;
+            seen.add(c.rol);
+            out.push(c);
+        }
+        return out;
+    }
+
+    function filaCoincideBusca(tb, k, q) {
+        if (!q) return true;
+        const campos = ['descripcion', 'codigo', 'precio', 'precioUnitario', 'presentacion'];
+        const blob = campos.map(r => String(valorCampoFila(tb, k, r) ?? '')).join(' ');
+        return sinAcentos(blob).includes(q);
+    }
+
+    function celdaEditable(tb, k, rol, omitida) {
+        const raw = valorCampoFila(tb, k, rol);
+        const editado = !!(tb.overrides && Object.prototype.hasOwnProperty.call(tb.overrides[k] || {}, rol));
+        if (!CAMPOS_EDITABLES.has(rol)) {
+            return `<td class="${omitida ? 'pi-col-ign' : ''}" title="${esc(raw)}">${esc(raw)}</td>`;
+        }
+        const esNum = CAMPOS_NUM.has(rol);
+        const valAttr = raw === '' || raw == null ? '' : esc(String(raw));
+        const step = rol === 'descuento' ? '0.01' : (rol === 'cantidad' ? '0.01' : '0.01');
+        const ph = rol === 'precio' || rol === 'precioUnitario' ? '0' : '';
+        return `<td class="pi-td-edit${editado ? ' is-edited' : ''}">
+            <input class="form-control form-control-sm pi-edit-cell" data-k="${k}" data-rol="${rol}"
+                type="${esNum ? 'number' : 'text'}" ${esNum ? `step="${step}" min="0"` : 'maxlength="150"'}
+                value="${valAttr}" placeholder="${ph}" title="Editable: corrija el valor si hace falta" />
+        </td>`;
+    }
+
     function renderTabla(f, t, ti) {
         const ref = t.ref;
         const { items, omitidas, omitIdx } = construirItems(t);
-        const ncol = (ref.Encabezados || []).length;
         const todas = ref.Filas || [];
+        const filtro = t.filtroVista || (t.soloOmit ? 'omitidas' : 'todas');
+        t.filtroVista = filtro;
+        const q = sinAcentos(t.busca || '');
         const indices = [];
-        for (let k = 0; k < todas.length; k++) { if (!t.soloOmit || omitIdx.has(k)) indices.push(k); }
+        for (let k = 0; k < todas.length; k++) {
+            if (filtro === 'omitidas' && !omitIdx.has(k)) continue;
+            if (filtro === 'importables' && omitIdx.has(k)) continue;
+            if (!filaCoincideBusca(t, k, q)) continue;
+            indices.push(k);
+        }
         const tope = t.vista || 100;
         const muestra = indices.slice(0, tope);
-        const head = (ref.Encabezados || []).map(h => `<th title="${esc(h)}">${esc(h || '—')}</th>`).join('');
-        const sel = t.roles.map((r, ci) => `<td><select class="form-select form-select-sm pi-rol ${r === 'ignorar' ? 'is-ign' : ''}" data-ci="${ci}" data-s2-skip>${
-            ROLES.map(([v, l]) => `<option value="${v}"${v === r ? ' selected' : ''}>${l}</option>`).join('')}</select></td>`).join('');
-        const body = muestra.map(k => { const row = todas[k]; return `<tr class="${omitIdx.has(k) ? 'pi-row-omit' : ''}" title="${omitIdx.has(k) ? 'Esta fila no se importa (sin precio o sin descripción)' : ''}"><td class="pi-rn">${k + 1}</td>${Array.from({ length: ncol }, (_, ci) => {
-            const v = row[ci];
-            const cls = t.roles[ci] === 'ignorar' ? 'pi-col-ign' : '';
-            return `<td class="${cls}" title="${esc(cellStr(v))}">${esc(cellStr(v))}</td>`;
-        }).join('')}</tr>`; }).join('');
+        const dudosos = t.dudosos || [];
+        const nEdits = Object.keys(t.overrides || {}).length;
+
+        const mapRows = CAMPOS.map(c => {
+            const ci = colDeRol(t, c.rol);
+            const duda = ci >= 0 && !!dudosos[ci];
+            const faltaEste = c.req && ci < 0 && !(
+                (c.rol === 'descripcion' && colDeRol(t, 'codigo') >= 0) ||
+                (c.rol === 'precio' && colDeRol(t, 'precioUnitario') >= 0)
+            );
+            return `<div class="pi-map-row${duda ? ' is-duda' : ''}${faltaEste ? ' is-falta' : ''}">
+                <div class="pi-map-campo">
+                    <div class="pi-map-label">${esc(c.label)}${c.req ? ' <span class="pi-req">*</span>' : ''}</div>
+                    <div class="pi-map-hint">${esc(c.hint || '')}</div>
+                </div>
+                <div class="pi-map-arrow" aria-hidden="true"><i class="fa fa-long-arrow-right"></i></div>
+                <div class="pi-map-src">
+                    <select class="form-select form-select-sm pi-map-col${duda ? ' is-duda' : ''}" data-rol="${c.rol}" data-s2-skip
+                        title="Columna del archivo para «${esc(c.label)}»">
+                        ${optsColumnasArchivo(t, ci)}
+                    </select>
+                    ${duda ? '<div class="pi-duda-hint">Revisar sugerencia</div>' : ''}
+                </div>
+            </div>`;
+        }).join('');
+
+        const camposPrev = camposVistaPrevia(t);
+        const headPrev = camposPrev.map(c => `<th title="${esc(c.label)}">${esc(c.label)}</th>`).join('');
+        const bodyPrev = muestra.map(k => {
+            const omitida = omitIdx.has(k);
+            const celdas = camposPrev.map(c => celdaEditable(t, k, c.rol, omitida)).join('');
+            return `<tr class="${omitida ? 'pi-row-omit' : ''}" data-k="${k}" title="${omitida ? 'Sin precio o sin nombre: complete el valor para incluirla' : ''}"><td class="pi-rn">${k + 1}</td>${celdas}</tr>`;
+        }).join('');
 
         const titulo = [ref.Hoja, ref.Titulo].filter(x => x && x.trim()).join(' · ') || ('Tabla ' + (ti + 1));
+        const tieneId = t.roles.includes('descripcion') || t.roles.includes('codigo');
+        const tienePreCol = t.roles.includes('precio') || t.roles.includes('precioUnitario');
+        const tienePreManual = Object.values(t.overrides || {}).some(o =>
+            (isFinite(parseNum(o.precio)) && parseNum(o.precio) > 0)
+            || (isFinite(parseNum(o.precioUnitario)) && parseNum(o.precioUnitario) > 0));
         const falta = [];
-        if (!t.roles.includes('descripcion') && !t.roles.includes('codigo')) falta.push('descripción o código');
-        if (!t.roles.includes('precio') && !t.roles.includes('precioUnitario')) falta.push('precio');
+        if (!tieneId) falta.push('nombre o código');
+        if (!tienePreCol && !tienePreManual) falta.push('precio');
+        const dudas = (ref.Dudas || []).slice();
+        const pideRevision = t.incluir && t.requiereRevision;
+        const pendienteConfirm = pideRevision && !t.mapeoConfirmado;
+        const colsArchivo = (ref.Encabezados || []).map((h, i) => esc((h && String(h).trim()) || ('Columna ' + (i + 1)))).join(', ');
 
-        return `<div class="pi-tabla ${t.incluir ? '' : 'is-off'}" data-ti="${ti}">
+        return `<div class="pi-tabla ${t.incluir ? '' : 'is-off'} ${pendienteConfirm ? 'needs-map' : ''}" data-ti="${ti}">
             <div class="pi-tabla-h">
                 <label class="pi-chk"><input type="checkbox" class="pi-inc" ${t.incluir ? 'checked' : ''} /> <b>${esc(titulo)}</b></label>
-                <span class="pi-pill">${fmtInt((ref.Filas || []).length)} filas</span>
-                <span class="pi-pill ${items.length ? 'pi-pill-ok' : 'pi-pill-warn'}">${fmtInt(items.length)} importables</span>
-                ${omitidas ? `<span class="pi-pill" title="Filas sin precio o sin descripción">${fmtInt(omitidas)} omitidas</span>` : ''}
-                ${ref.Inferida ? '<span class="pi-pill pi-pill-warn" title="No se encontró un encabezado claro: revisá las columnas"><i class="fa fa-exclamation-triangle"></i> Columnas inferidas</span>' : ''}
+                <button type="button" class="pi-pill pi-pill-f${filtro === 'todas' ? ' is-on' : ''}" data-filtro="todas"
+                    title="Ver todas las filas">${fmtInt((ref.Filas || []).length)} filas</button>
+                <button type="button" class="pi-pill pi-pill-f ${items.length ? 'pi-pill-ok' : 'pi-pill-warn'}${filtro === 'importables' ? ' is-on' : ''}" data-filtro="importables"
+                    title="Ver solo filas importables">${fmtInt(items.length)} importables</button>
+                ${omitidas ? `<button type="button" class="pi-pill pi-pill-f${filtro === 'omitidas' ? ' is-on' : ''}" data-filtro="omitidas"
+                    title="Ver solo omitidas (sin precio o sin nombre)">${fmtInt(omitidas)} omitidas</button>` : ''}
+                ${nEdits ? `<span class="pi-pill pi-pill-ok" title="Filas corregidas a mano">${fmtInt(nEdits)} editada(s)</span>` : ''}
+                ${pendienteConfirm ? '<span class="pi-pill pi-pill-warn" title="Confirme el mapeo de columnas"><i class="fa fa-exclamation-triangle"></i> Revisar columnas</span>'
+                    : (pideRevision ? '<span class="pi-pill pi-pill-ok" title="Mapeo confirmado"><i class="fa fa-check"></i> Columnas OK</span>' : '')}
                 <span class="pi-dto ms-auto"><label>Descuento fijo %</label>
                     <input type="number" class="form-control form-control-sm pi-dto-in" min="0" max="99" step="0.01" value="${t.descFijo ?? ''}" placeholder="0" /></span>
             </div>
+            ${pendienteConfirm ? `<div class="pi-aviso pi-aviso-ask">
+                <div class="pi-ask-title"><i class="fa fa-question-circle"></i> Confirme el mapeo de columnas</div>
+                <div class="pi-ask-body">Relacione cada <b>campo del sistema</b> con la <b>columna del archivo</b>. Como mínimo: nombre (o código) y precio (o precio unitario). También puede corregir precios a mano en la grilla.${dudas.length ? '<ul class="pi-ask-list">' + dudas.map(d => `<li>${esc(d)}</li>`).join('') + '</ul>' : ''}</div>
+                <label class="pi-confirm-map"><input type="checkbox" class="pi-map-ok" ${falta.length ? 'disabled' : ''} /> Confirmé el mapeo de nombre y precio</label>
+            </div>` : (pideRevision ? `<div class="pi-aviso pi-aviso-ok">
+                <label class="pi-confirm-map"><input type="checkbox" class="pi-map-ok" checked /> Mapeo de nombre y precio confirmado</label>
+            </div>` : '')}
             ${ref.Nota ? `<div class="pi-aviso"><i class="fa fa-info-circle"></i> ${esc(ref.Nota)}</div>` : ''}
-            ${falta.length && t.incluir ? `<div class="pi-aviso pi-aviso-warn"><i class="fa fa-exclamation-triangle"></i> Falta asignar: ${falta.join(' y ')}.</div>` : ''}
-            <div class="pi-scroll"><table class="pi-mini">
-                <thead><tr><th class="pi-rn">#</th>${head}</tr><tr class="pi-roles"><td class="pi-rn"></td>${sel}</tr></thead>
-                <tbody>${body}</tbody></table></div>
+            ${falta.length && t.incluir ? `<div class="pi-aviso pi-aviso-warn"><i class="fa fa-exclamation-triangle"></i> Falta relacionar: ${falta.join(' y ')}.</div>` : ''}
+            <div class="pi-map-block">
+                <div class="pi-map-head">
+                    <span>Campo del sistema</span>
+                    <span class="pi-map-head-src">Columna del archivo</span>
+                </div>
+                <div class="pi-map-grid">${mapRows}</div>
+                <div class="pi-map-filecols text-muted small"><i class="fa fa-file-excel-o"></i> Columnas detectadas: ${colsArchivo || '—'}</div>
+            </div>
+            <div class="pi-prev-toolbar">
+                <div class="pi-busca-wrap">
+                    <i class="fa fa-search"></i>
+                    <input type="search" class="form-control form-control-sm pi-busca-prev" value="${esc(t.busca || '')}"
+                        placeholder="Buscar en la lista…" autocomplete="off" />
+                </div>
+                <span class="text-muted small">${q ? fmtInt(indices.length) + ' resultado(s)' : 'Puede editar nombre y precios en la grilla'}</span>
+            </div>
+            <div class="pi-scroll"><table class="pi-mini pi-mini-edit">
+                <thead><tr><th class="pi-rn">#</th>${headPrev}</tr></thead>
+                <tbody>${bodyPrev || '<tr><td colspan="8" class="text-muted text-center py-3">Sin filas para mostrar</td></tr>'}</tbody></table></div>
             <div class="pi-tabla-pie">
-                <span class="text-muted small">Mostrando ${fmtInt(Math.min(tope, indices.length))} de ${fmtInt(indices.length)} fila(s)${t.soloOmit ? ' omitidas' : ''}. Las filas en rojo no se importan.</span>
+                <span class="text-muted small">Vista previa editable · ${fmtInt(Math.min(tope, indices.length))} de ${fmtInt(indices.length)} fila(s)${filtro === 'omitidas' ? ' omitidas' : (filtro === 'importables' ? ' importables' : '')}. Rojo = aún no importable (complete precio/nombre).</span>
                 ${indices.length > tope ? `<button type="button" class="btn btn-sm btn-outline-secondary pi-tabla-mas" data-n="200">Mostrar 200 más</button> <button type="button" class="btn btn-sm btn-outline-secondary pi-tabla-mas" data-n="all">Mostrar todas</button>` : ''}
-                ${omitidas ? `<button type="button" class="btn btn-sm btn-link pi-tabla-omit">${t.soloOmit ? 'Ver todas las filas' : 'Ver solo las omitidas'}</button>` : ''}
             </div>
         </div>`;
     }
@@ -536,8 +906,6 @@
     }
 
     function chip(txt, n, cls) { return `<span class="pi-chipn ${cls}"><b>${fmtInt(n)}</b> ${txt}</span>`; }
-
-    const sinAcentos = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
     function pendiente(f) { return f.items && f.preview && !f.resultado && ((f.preview.Nuevos || 0) + (f.preview.Modificados || 0)) > 0; }
 
@@ -648,14 +1016,14 @@
             if (!filtroPasa(filtro, e)) continue;
             if (q) {
                 const it = f.items[k];
-                if (!(sinAcentos(it.Descripcion).includes(q) || sinAcentos(it.Codigo).includes(q))) continue;
+                if (!(sinAcentos(it.Descripcion).includes(q) || sinAcentos(it.Codigo).includes(q) || sinAcentos(it.Presentacion).includes(q))) continue;
             }
             filas.push(k);
         }
 
         const tope = f.vista || 150;
-        const dif = (a, b) => (a != null && b != null);
         const chg = (nuevo, ant, cambio) => cambio ? `<span class="pi-chg"><b>${nuevo}</b><s>${ant}</s></span>` : nuevo;
+        const hayPresCol = f.items.some(it => it.Presentacion);
 
         const rows = filas.slice(0, tope).map(k => {
             const it = f.items[k], e = est[k], [lbl, cls] = ESTADOS[e.E] || ['?', ''];
@@ -672,11 +1040,14 @@
             }
             const cTot = hay && r2(e.Ca ?? 0) !== e.Nc, cPor = hay && r2(e.Pa ?? 0) !== e.Np, cCan = hay && r2(e.Qa ?? 1) !== e.Nq;
             const kAnt = e.Ka && sinAcentos(e.Ka) !== sinAcentos(it.Codigo) ? `<small class="pi-prevdesc">antes: ${esc(e.Ka)}</small>` : '';
-            const dAnt = e.Da && sinAcentos(e.Da) !== sinAcentos(it.Descripcion) ? `<small class="pi-prevdesc" title="${esc(e.Da)}">antes: ${esc(e.Da)}</small>` : '';
+            // Nd = descripción que se va a guardar (ya incluye presentación si venía aparte)
+            const descNueva = e.Nd || it.Descripcion;
+            const dAnt = e.Da && sinAcentos(e.Da) !== sinAcentos(descNueva) ? `<small class="pi-prevdesc" title="${esc(e.Da)}">antes: ${esc(e.Da)}</small>` : '';
             return `<tr class="pi-r-${e.E}" data-k="${k}">
                 <td><span class="pi-st ${cls}">${lbl}</span></td>
                 <td>${esc(it.Codigo || '')}${kAnt}</td>
                 <td class="pi-td-desc" title="${esc(it.Descripcion)}">${esc(it.Descripcion)}${dAnt}</td>
+                ${hayPresCol ? `<td class="pi-td-pres" title="${esc(it.Presentacion || '')}">${esc(it.Presentacion || '—')}</td>` : ''}
                 <td class="text-end">${hay ? fmtMoney(e.Ca) : '—'}</td>
                 <td class="text-end pi-ed ${cTot ? 'is-chg' : ''}" data-campo="Costo" title="Doble clic para editar">${chg(fmtMoney(e.Nc || 0), hay ? fmtMoney(e.Ca) : '', cTot)}</td>
                 <td class="text-end pi-ed ${cPor ? 'is-chg' : ''}" data-campo="PorcDesc" title="Doble clic para editar">${chg(Number(e.Np || 0).toFixed(2) + '%', hay ? (e.Pa ?? 0).toFixed(2) + '%' : '', cPor)}</td>
@@ -689,14 +1060,16 @@
             </tr>`;
         }).join('');
 
+        const cols = hayPresCol ? 13 : 12;
         return `<div class="pi-det-bar">${FILTROS_REV.map(([v, l]) =>
             `<button type="button" class="btn btn-sm pi-fdet ${filtro === v ? 'btn-new' : 'btn-outline-secondary'}" data-f="${v}">${l} <span class="pi-fcount">${fmtInt(conteo[v])}</span></button>`).join('')}
             <span class="ms-auto text-muted small">${fmtInt(filas.length)} fila(s)${q ? ' con la búsqueda' : ''}</span></div>
             <div class="pi-scroll pi-scroll-det"><table class="pi-mini pi-mini-det pi-mini-rev"><thead><tr>
-                <th>Estado</th><th>Código</th><th>Descripción</th><th class="text-end">Total anterior</th><th class="text-end">Total nuevo</th>
+                <th>Estado</th><th>Código</th><th>Descripción</th>${hayPresCol ? '<th>Presentación</th>' : ''}
+                <th class="text-end">Total anterior</th><th class="text-end">Total nuevo</th>
                 <th class="text-end">% Desc</th><th class="text-end">Cant.</th><th class="text-end">Unit. anterior</th><th class="text-end">Unit. nuevo</th>
                 <th class="text-end">Dif. $</th><th class="text-end">Dif. %</th><th></th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="12" class="text-center text-muted p-3">Nada para mostrar con este filtro.</td></tr>'}</tbody></table></div>
+            <tbody>${rows || `<tr><td colspan="${cols}" class="text-center text-muted p-3">Nada para mostrar con este filtro.</td></tr>`}</tbody></table></div>
             ${filas.length > tope ? `<div class="text-center mt-2"><button type="button" class="btn btn-sm btn-outline-secondary pi-det-mas">Mostrar más (${fmtInt(filas.length - tope)} restantes)</button></div>` : ''}`;
     }
 
@@ -847,9 +1220,11 @@
             t = S.files.length ? `${ok} de ${S.files.length} archivo(s) listos` : '';
         } else if (n === 2) {
             const ok = S.files.filter(listo).length, tot = S.files.filter(f => f.estado === 'ok').length;
+            const sinMap = S.files.filter(f => f.estado === 'ok' && (f.tablas || []).some(tb => tb.incluir && tb.requiereRevision && !tb.mapeoConfirmado)).length;
             btnS.disabled = !ok;
             btnS.innerHTML = 'Revisar cambios <i class="fa fa-arrow-right"></i>';
-            t = `${ok} de ${tot} listo(s)` + (tot - ok ? ` · ${tot - ok} sin proveedor o sin ítems (no se importarán)` : '');
+            if (sinMap) t = `${sinMap} lista(s): confirme las columnas (nombre y precio) además del proveedor`;
+            else t = `${ok} de ${tot} listo(s)` + (tot - ok ? ` · ${tot - ok} sin proveedor, sin columnas confirmadas o sin ítems` : '');
         } else if (n === 3) {
             const pend = S.files.filter(f => f.items && f.preview && !f.resultado && ((f.preview.Nuevos || 0) + (f.preview.Modificados || 0)) > 0);
             const tot = pend.reduce((a, f) => a + f.preview.Nuevos + f.preview.Modificados, 0);
@@ -942,11 +1317,22 @@
             }
             if (!f) return;
             if (e.target.closest('.pi-toggle')) { f.abierto = !f.abierto; renderCards(); return; }
-            const tbMas = e.target.closest('.pi-tabla-mas'), tbOm = e.target.closest('.pi-tabla-omit');
-            if (tbMas || tbOm) {
+            const tbFiltro = e.target.closest('.pi-pill-f');
+            if (tbFiltro) {
                 const tbl = f.tablas[Number(e.target.closest('.pi-tabla').dataset.ti)];
-                if (tbMas) tbl.vista = tbMas.dataset.n === 'all' ? 1e9 : (tbl.vista || 100) + Number(tbMas.dataset.n);
-                else { tbl.soloOmit = !tbl.soloOmit; tbl.vista = 100; }
+                if (!tbl) return;
+                const next = tbFiltro.dataset.filtro || 'todas';
+                // Re-click del activo → vuelve a todas.
+                tbl.filtroVista = (tbl.filtroVista === next && next !== 'todas') ? 'todas' : next;
+                tbl.soloOmit = tbl.filtroVista === 'omitidas';
+                tbl.vista = 100;
+                renderCards(); return;
+            }
+            const tbMas = e.target.closest('.pi-tabla-mas');
+            if (tbMas) {
+                const tbl = f.tablas[Number(e.target.closest('.pi-tabla').dataset.ti)];
+                if (!tbl) return;
+                tbl.vista = tbMas.dataset.n === 'all' ? 1e9 : (tbl.vista || 100) + Number(tbMas.dataset.n);
                 renderCards(); return;
             }
             const chip = e.target.closest('.pi-sug-chip');
@@ -960,40 +1346,101 @@
                 e.preventDefault();
                 crearProveedor(fDe(e.target), e.target.value);
             }
+            if (e.key === 'Enter' && e.target.classList.contains('pi-edit-cell')) {
+                e.preventDefault();
+                e.target.blur();
+            }
         });
+        let buscaTimer = null;
         cards.addEventListener('input', e => {
-            if (e.target.classList.contains('pi-newprov-in')) fDe(e.target).nombreNuevo = e.target.value;
-        });
-        w.jQuery(cards).on('change', e => {
             const t = e.target;
+            if (t.classList.contains('pi-newprov-in')) { fDe(t).nombreNuevo = t.value; return; }
             const f = fDe(t); if (!f) return;
-            if (t.classList.contains('pi-prov')) {
-                if (t.value === '__nuevo') {
-                    f.creandoProv = true;
-                    f.nombreNuevo = f.nombreNuevo || (f.sugerido && f.sugerido.nombre) || limpiarNombreArchivo(f.nombre);
-                } else f.provId = t.value ? Number(t.value) : null;
-                renderCards();
-                const inp2 = cards.querySelector(`.pi-card[data-fid="${f.id}"] .pi-newprov-in`);
-                if (inp2) { inp2.focus(); inp2.select(); }
+            const tblEl = t.closest('.pi-tabla');
+            const tb = tblEl ? f.tablas[Number(tblEl.dataset.ti)] : null;
+            if (!tb) return;
+            if (t.classList.contains('pi-busca-prev')) {
+                tb.busca = t.value;
+                clearTimeout(buscaTimer);
+                const fid = f.id, ti = Number(tblEl.dataset.ti), caret = t.selectionStart;
+                buscaTimer = setTimeout(() => {
+                    renderCards();
+                    const inp = cards.querySelector(`.pi-card[data-fid="${fid}"] .pi-tabla[data-ti="${ti}"] .pi-busca-prev`);
+                    if (inp) {
+                        inp.focus();
+                        try { inp.setSelectionRange(caret, caret); } catch { /* ignore */ }
+                    }
+                }, 180);
                 return;
             }
-            const tb = f.tablas[Number(t.closest('.pi-tabla')?.dataset.ti)];
-            if (!tb) return;
-            if (t.classList.contains('pi-inc')) { tb.incluir = t.checked; renderCards(); return; }
-            if (t.classList.contains('pi-rol')) {
-                const ci = Number(t.dataset.ci), val = t.value;
-                // roles únicos (excepto descripcion / ignorar / categoria): quitar de la otra columna
-                if (!['descripcion', 'ignorar', 'categoria'].includes(val))
-                    tb.roles = tb.roles.map((r, i) => (i !== ci && r === val) ? 'ignorar' : r);
-                tb.roles[ci] = val;
-                renderCards(); return;
-            }
-            if (t.classList.contains('pi-dto-in')) {
-                const n = parseNum(t.value);
-                tb.descFijo = isFinite(n) && n > 0 && n < 100 ? n : null;
-                renderCards();
+            if (t.classList.contains('pi-edit-cell')) {
+                const k = Number(t.dataset.k);
+                const rol = t.dataset.rol;
+                setOverride(tb, k, rol, t.value);
+                const td = t.closest('td');
+                if (td) td.classList.toggle('is-edited', !!(tb.overrides[k] && Object.prototype.hasOwnProperty.call(tb.overrides[k], rol)));
+                return;
             }
         });
+        cards.addEventListener('focusout', e => {
+            const t = e.target;
+            if (!t.classList.contains('pi-edit-cell')) return;
+            const f = fDe(t); if (!f) return;
+            const tblEl = t.closest('.pi-tabla');
+            const tb = tblEl ? f.tablas[Number(tblEl.dataset.ti)] : null;
+            if (!tb) return;
+            setOverride(tb, Number(t.dataset.k), t.dataset.rol, t.value);
+            setTimeout(() => {
+                if (cards.querySelector('.pi-edit-cell:focus, .pi-busca-prev:focus')) return;
+                renderCards();
+            }, 0);
+        });
+        let changeBusy = false;
+        const onCardChange = t => {
+            if (!t || changeBusy) return;
+            const f = fDe(t); if (!f) return;
+            changeBusy = true;
+            try {
+                s2CerrarAbiertos($id('modalImpInt'));
+                s2LimpiarHuerfanos();
+                if (t.classList.contains('pi-prov')) {
+                    if (t.value === '__nuevo') {
+                        f.creandoProv = true;
+                        f.nombreNuevo = f.nombreNuevo || (f.sugerido && f.sugerido.nombre) || limpiarNombreArchivo(f.nombre);
+                    } else f.provId = t.value ? Number(t.value) : null;
+                    renderCards();
+                    const inp2 = cards.querySelector(`.pi-card[data-fid="${f.id}"] .pi-newprov-in`);
+                    if (inp2) { inp2.focus(); inp2.select(); }
+                    return;
+                }
+                const tb = f.tablas[Number(t.closest('.pi-tabla')?.dataset.ti)];
+                if (!tb) return;
+                if (t.classList.contains('pi-inc')) { tb.incluir = t.checked; renderCards(); return; }
+                if (t.classList.contains('pi-map-ok')) {
+                    tb.mapeoConfirmado = !!t.checked;
+                    renderCards(); return;
+                }
+                if (t.classList.contains('pi-map-col')) {
+                    const rol = t.dataset.rol;
+                    const ci = Number(t.value);
+                    asignarCampo(tb, rol, Number.isFinite(ci) ? ci : -1);
+                    renderCards(); return;
+                }
+                if (t.classList.contains('pi-dto-in')) {
+                    const n = parseNum(t.value);
+                    tb.descFijo = isFinite(n) && n > 0 && n < 100 ? n : null;
+                    renderCards();
+                }
+                if (t.classList.contains('pi-edit-cell')) {
+                    setOverride(tb, Number(t.dataset.k), t.dataset.rol, t.value);
+                }
+            } finally {
+                // Libera en el próximo tick por si nativo + jQuery disparan el mismo change.
+                setTimeout(() => { changeBusy = false; }, 0);
+            }
+        };
+        cards.addEventListener('change', e => { onCardChange(e.target); });
+        w.jQuery(cards).on('change', e => { onCardChange(e.target); });
 
         // revisión (paso 3)
         const rev = $id('piRevision');
@@ -1167,7 +1614,9 @@
             if (V.chip === 'rev' && !paraRevisar(r)) return false;
             if ((V.chip === 'con' || !V.chip) && r.sinSug) return false;
             if (nivel !== 'todas' && (r.sinSug || nivelDe(scoreDe(r)) !== nivel)) return false;
-            if (q && !((r.Descripcion || '').toLowerCase().includes(q) || (r.Codigo || '').toLowerCase().includes(q))) return false;
+            if (q && !((r.Descripcion || '').toLowerCase().includes(q) || (r.Codigo || '').toLowerCase().includes(q)
+                || (r.Presentacion || '').toLowerCase().includes(q)
+                || ((r.Candidatos || [])[0] && ((r.Candidatos[0].Presentacion || '').toLowerCase().includes(q))))) return false;
             return true;
         });
         const ord = ($id('vincOrden') || {}).value;
@@ -1188,23 +1637,27 @@
         const c = elegido(r);
         const cands = r.Candidatos || [];
         let opts = '';
-        if (r.manual) opts += `<option value="m" selected>Manual · ${esc(r.manual.Descripcion)}</option>`;
-        opts += cands.map((x, i) => `<option value="${i}"${(!r.manual && i === r.ci) ? ' selected' : ''}>${x.Score}% · ${esc(x.Descripcion)}${x.Sku ? ' (' + esc(x.Sku) + ')' : ''}</option>`).join('');
+        if (r.manual) opts += `<option value="m" selected>Manual · ${esc(r.manual.Descripcion)}${r.manual.Presentacion ? ' · ' + esc(r.manual.Presentacion) : ''}</option>`;
+        opts += cands.map((x, i) => `<option value="${i}"${(!r.manual && i === r.ci) ? ' selected' : ''}>${x.Score}% · ${esc(x.Descripcion)}${x.Presentacion ? ' · ' + esc(x.Presentacion) : ''}${x.Sku ? ' (' + esc(x.Sku) + ')' : ''}</option>`).join('');
         const why = c && !c.manual ? (c.Origen === 'alias' ? `<i class="fa fa-lightbulb-o"></i> ${esc(c.Motivo)}` : esc(c.Motivo)) : '';
         const amb = !r.sinSug && c && ambiguaPend(r);
         const con = !r.sinSug && c ? conflictoDe(r) : null;
         const flags = (amb ? `<div class="pi-vflag pi-vflag-amb"><i class="fa fa-question-circle"></i> ${esc(textoAmbigua(r))}</div>` : '')
             + (con ? `<div class="pi-vflag pi-vflag-con"><i class="fa fa-exclamation-triangle"></i> ${esc(con)}</div>` : '');
+        const presLista = r.Presentacion ? `<div class="pi-vpres" title="${esc(r.Presentacion)}"><i class="fa fa-cube"></i> ${esc(r.Presentacion)}</div>` : '';
+        const presCand = c && c.Presentacion ? `<div class="pi-vpres" title="${esc(c.Presentacion)}"><i class="fa fa-cube"></i> ${esc(c.Presentacion)}</div>` : '';
         return `<div class="pi-vrow ${V.sel.has(r.IdLista) ? 'is-sel' : ''}${flags ? ' is-rev' : ''}" data-id="${r.IdLista}">
             <label class="pi-vchk"><input type="checkbox" class="vchk" ${V.sel.has(r.IdLista) ? 'checked' : ''} ${c ? '' : 'disabled'} /></label>
             <div class="pi-vleft">
                 <div class="pi-vprov"><i class="fa fa-truck"></i> ${esc(r.Proveedor)}${r.Codigo ? ' · <span class="pi-vcod">' + esc(r.Codigo) + '</span>' : ''}</div>
                 <div class="pi-vdesc" title="${esc(r.Descripcion)}">${esc(r.Descripcion)}</div>
+                ${presLista}
                 <div class="pi-vprice">${fmtMoney(r.CostoUnitario)} <small>unit.</small></div>
             </div>
             <div class="pi-varrow"><i class="fa fa-long-arrow-right"></i></div>
             <div class="pi-vright">
                 ${c ? `<div class="pi-vsel">${badgeScore(r)} <b>${esc(c.Descripcion)}</b>${c.Sku ? ' <small class="text-muted">' + esc(c.Sku) + '</small>' : ''}</div>
+                    ${presCand}
                     <div class="pi-vwhy">${why}</div>
                     ${flags}
                     ${(cands.length > 1 || r.manual) ? `<select class="form-select form-select-sm vcand" data-s2-skip>${opts}</select>` : ''}`

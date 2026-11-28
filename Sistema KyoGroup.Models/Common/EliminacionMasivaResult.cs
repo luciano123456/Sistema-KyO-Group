@@ -16,5 +16,19 @@
         public List<int> BloqueadosPorCompras { get; set; } = new();
         public int LineasCompraBloqueantes { get; set; }
     }
+
+    public class AjusteMasivoFallo
+    {
+        public int Id { get; set; }
+        public string Etiqueta { get; set; } = "";
+        public string Motivo { get; set; } = "";
+    }
+
+    public class AjusteMasivoResult
+    {
+        public int Actualizados { get; set; }
+        public int SinCambio { get; set; }
+        public List<AjusteMasivoFallo> Fallidos { get; set; } = new();
+    }
 }
 

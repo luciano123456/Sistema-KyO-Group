@@ -15,6 +15,9 @@ public class PedidosService : IPedidosService
     public Task<PedidoDetalleDto?> Obtener(int id) => _repo.Obtener(id);
     public Task<PedidoSugeridoDto> Sugerir(int idLocal, DateTime desde, DateTime hasta, int diasCubiertos)
         => _repo.Sugerir(idLocal, desde, hasta, diasCubiertos);
+    public Task<List<PedidoComparativaLineaDto>> Comparativa(int idLocal, bool soloAbiertos)
+        => _repo.Comparativa(idLocal, soloAbiertos);
+    public Task<PedidoDetalleDto?> ObtenerAbiertoLocal(int idLocal) => _repo.ObtenerAbiertoLocal(idLocal);
     public Task<List<InsumoCompraDto>> BuscarInsumos(string texto) => _repo.BuscarInsumos(texto);
     public Task<List<PedidoItemBusquedaDto>> Buscar(string texto, string? tipo) => _repo.Buscar(texto, tipo);
     public Task<List<PedidoItemBusquedaDto>> ListarCatalogo() => _repo.ListarCatalogo();
@@ -27,6 +30,12 @@ public class PedidosService : IPedidosService
     public async Task<ServiceResult> Guardar(PedidoGuardarDto dto, int idUsuario)
     {
         var r = await _repo.Guardar(dto, idUsuario);
+        return r.Ok ? withId(ServiceResult.Success(r.Mensaje), r) : ServiceResult.Error(r.Mensaje);
+    }
+
+    public async Task<ServiceResult> GuardarAjustes(PedidoAjustesDto dto, int idUsuario)
+    {
+        var r = await _repo.GuardarAjustes(dto, idUsuario);
         return r.Ok ? withId(ServiceResult.Success(r.Mensaje), r) : ServiceResult.Error(r.Mensaje);
     }
 

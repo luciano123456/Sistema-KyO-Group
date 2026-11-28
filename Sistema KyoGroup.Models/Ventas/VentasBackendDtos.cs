@@ -62,6 +62,23 @@ public class VentaOperacionListItemDto
     public bool EsNotaCredito { get; set; }
 }
 
+/// <summary>
+/// Totales de «Ventas cargadas» con los mismos filtros de la grilla (fechas, local, columnas y búsqueda).
+/// Los importes y cubiertos no incluyen anuladas; el ticket promedio es Total / ventas no anuladas.
+/// </summary>
+public class VentaOperacionesResumenDto
+{
+    public int Cantidad { get; set; }
+    public int CantidadActivas { get; set; }
+    public int CantidadAnuladas { get; set; }
+    public int CantidadNotasCredito { get; set; }
+    public decimal TotalVendido { get; set; }
+    public decimal TotalCobrado { get; set; }
+    public decimal TotalDescuentos { get; set; }
+    public int Cubiertos { get; set; }
+    public decimal TicketPromedio { get; set; }
+}
+
 public class VentaOperacionDetalleDto : VentaOperacionListItemDto
 {
     public string? Cliente { get; set; }
@@ -167,4 +184,28 @@ public class VentaDiferenciasCobroDto : VentaPaginaDto<VentaAjusteDto>
     public decimal CobradoDeMas { get; set; }
     public int DesdeTickets { get; set; }
     public int DesdeResumenDiario { get; set; }
+}
+
+/// <summary>Una fila del ranking de clientes que más compran (tickets con cliente identificado).</summary>
+public class VentaClienteRankingItemDto
+{
+    /// <summary>Clave opaca para el drill-down: id|…, doc|… o nom|…</summary>
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string? Documento { get; set; }
+    public string? IdCliente { get; set; }
+    public int Posicion { get; set; }
+    public int CantidadVentas { get; set; }
+    public decimal MontoTotal { get; set; }
+    public decimal MontoCobrado { get; set; }
+    public decimal TicketPromedio { get; set; }
+    public DateTime? PrimeraCompra { get; set; }
+    public DateTime? UltimaCompra { get; set; }
+}
+
+public class VentaClienteRankingDto : VentaPaginaDto<VentaClienteRankingItemDto>
+{
+    public int ClientesDistintos { get; set; }
+    public int VentasConCliente { get; set; }
+    public decimal MontoTotalClientes { get; set; }
 }

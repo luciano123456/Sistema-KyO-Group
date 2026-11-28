@@ -3,8 +3,9 @@
  * ============================================================================ */
 
 let pccGridMovimientos = null;
-let pccProveedorSeleccionado = null;
+let pccProveedorSeleccionado = null; // 0 = Todos; null = sin selección
 let pccListaCache = [];
+const PCC_TODOS = 0;
 
 const pccToken = () => localStorage.getItem('JwtToken') || (typeof token !== 'undefined' ? token : '');
 
@@ -72,7 +73,10 @@ function pccSaldoTitulo(saldo) {
 
 /* ===================== Init ===================== */
 $(document).ready(function () {
-    pccCargarProveedores();
+    pccCargarProveedores().then(() => {
+        // Arranca en "Todos" para ver facturas y pagos consolidados
+        if (pccProveedorSeleccionado == null) pccSeleccionarProveedor(PCC_TODOS, 'Todos los proveedores', pccSaldoTodos());
+    });
 
     let debounceTimer;
     document.getElementById('pccBuscar')?.addEventListener('input', function () {
@@ -86,6 +90,14 @@ $(document).ready(function () {
     pccInitCompra();
     pccInitPagoProveedor();
 });
+
+function pccEsTodos() {
+    return pccProveedorSeleccionado === PCC_TODOS;
+}
+
+function pccSaldoTodos() {
+    return (pccListaCache || []).reduce((a, p) => a + Number(p.Saldo || 0), 0);
+}
 
 /* ===================== Master: proveedores ===================== */
 async function pccCargarProveedores() {
@@ -103,7 +115,9 @@ async function pccCargarProveedores() {
         pccListaCache = pccOrdenarPorSaldo(data || []);
         pccRenderListaProveedores(pccListaCache);
 
-        if (pccProveedorSeleccionado) {
+        if (pccEsTodos()) {
+            pccSeleccionarProveedor(PCC_TODOS, 'Todos los proveedores', pccSaldoTodos(), false);
+        } else if (pccProveedorSeleccionado) {
             const still = pccListaCache.find(p => p.Id === pccProveedorSeleccionado);
             if (still) pccSeleccionarProveedor(still.Id, still.Nombre, still.Saldo, false);
         }
@@ -117,23 +131,36 @@ function pccRenderListaProveedores(lista) {
     const container = document.getElementById('pccListaProveedores');
     if (!container) return;
 
-    if (!lista.length) {
-        container.innerHTML = '<div class="pg-cc-empty text-muted-cc p-3 text-center">Sin resultados.</div>';
-        return;
-    }
-
-    container.innerHTML = lista.map(p => {
-        const active = pccProveedorSeleccionado === p.Id ? ' is-active' : '';
-        const cuit = p.Cuit ? `<div class="pg-cc-cuit">${pccHtml(p.Cuit)}</div>` : '';
-        return `
-            <div class="pg-cc-proveedor-item${active}" data-id="${p.Id}" data-nombre="${pccAttr(p.Nombre)}" data-saldo="${p.Saldo ?? 0}">
+    const saldoTodos = (lista || []).reduce((a, p) => a + Number(p.Saldo || 0), 0);
+    const todosActive = pccEsTodos() ? ' is-active' : '';
+    const todosHtml = `
+        <div class="pg-cc-proveedor-item pg-cc-proveedor-item--todos${todosActive}" data-id="${PCC_TODOS}" data-nombre="Todos los proveedores" data-saldo="${saldoTodos}">
+            <div class="pg-cc-todos-main">
+                <span class="pg-cc-todos-ico" aria-hidden="true"><i class="fa fa-globe"></i></span>
                 <div>
-                    <div class="pg-cc-nombre">${pccHtml(p.Nombre)}</div>
-                    ${cuit}
+                    <div class="pg-cc-nombre">Todos</div>
+                    <div class="pg-cc-cuit">Facturas y pagos de todos</div>
                 </div>
-                <div class="pg-cc-saldo ${pccSaldoClass(p.Saldo)}" title="${pccSaldoTitulo(p.Saldo)}">${pccFmtMoney(p.Saldo)}</div>
-            </div>`;
-    }).join('');
+            </div>
+            <div class="pg-cc-saldo ${pccSaldoClass(saldoTodos)}" title="${pccSaldoTitulo(saldoTodos)}">${pccFmtMoney(saldoTodos)}</div>
+        </div>`;
+
+    if (!lista.length) {
+        container.innerHTML = todosHtml + '<div class="pg-cc-empty text-muted-cc p-3 text-center">Sin proveedores en el filtro.</div>';
+    } else {
+        container.innerHTML = todosHtml + lista.map(p => {
+            const active = pccProveedorSeleccionado === p.Id ? ' is-active' : '';
+            const cuit = p.Cuit ? `<div class="pg-cc-cuit">${pccHtml(p.Cuit)}</div>` : '';
+            return `
+                <div class="pg-cc-proveedor-item${active}" data-id="${p.Id}" data-nombre="${pccAttr(p.Nombre)}" data-saldo="${p.Saldo ?? 0}">
+                    <div>
+                        <div class="pg-cc-nombre">${pccHtml(p.Nombre)}</div>
+                        ${cuit}
+                    </div>
+                    <div class="pg-cc-saldo ${pccSaldoClass(p.Saldo)}" title="${pccSaldoTitulo(p.Saldo)}">${pccFmtMoney(p.Saldo)}</div>
+                </div>`;
+        }).join('');
+    }
 
     container.querySelectorAll('.pg-cc-proveedor-item').forEach(el => {
         el.addEventListener('click', () => {
@@ -165,8 +192,16 @@ function pccSeleccionarProveedor(id, nombre, saldo, recargar = true) {
         el.classList.toggle('is-active', Number(el.dataset.id) === id);
     });
 
-    document.getElementById('pccDetalleTitulo').textContent = nombre || 'Proveedor';
-    document.getElementById('pccKpiProveedor').textContent = nombre || '—';
+    const esTodos = id === PCC_TODOS;
+    const titulo = esTodos ? 'Todos los proveedores' : (nombre || 'Proveedor');
+    document.getElementById('pccDetalleTitulo').textContent = titulo;
+    document.getElementById('pccKpiProveedor').textContent = esTodos ? 'Todos' : (nombre || '—');
+    const sub = document.querySelector('.pg-cc-detail-sub');
+    if (sub) {
+        sub.textContent = esTodos
+            ? 'Facturas y pagos consolidados · filtrá por tipo o fechas'
+            : 'Facturas y montos a pagar';
+    }
 
     if (recargar) pccCargarMovimientos();
     else {
@@ -177,13 +212,12 @@ function pccSeleccionarProveedor(id, nombre, saldo, recargar = true) {
 
 /* ===================== Detail: movimientos + KPIs ===================== */
 async function pccCargarMovimientos() {
-    const id = pccProveedorSeleccionado;
-    if (!id) {
-        advertenciaModal('Seleccione un proveedor.');
+    if (pccProveedorSeleccionado == null) {
+        advertenciaModal('Seleccione un proveedor o Todos.');
         return;
     }
 
-    const params = new URLSearchParams({ idProveedor: id });
+    const params = new URLSearchParams({ idProveedor: pccProveedorSeleccionado });
     const fd = document.getElementById('pccFechaDesde')?.value;
     const fh = document.getElementById('pccFechaHasta')?.value;
     const tipo = document.getElementById('pccTipoMov')?.value;
@@ -212,6 +246,9 @@ function pccActualizarKpis(r) {
     set('pccKpiDebe', r?.Debe);
     set('pccKpiHaber', r?.Haber);
     set('pccKpiSaldoActual', r?.SaldoActual);
+    set('pccSumaFacturado', r?.Debe);
+    set('pccSumaPagado', r?.Haber);
+    set('pccSumaApagar', r?.SaldoActual);
 }
 
 function pccConSaldoAcumulado(rows) {
@@ -265,73 +302,146 @@ function pccIdPagoDeMov(m) {
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function pccRenderConcepto(d, t, row) {
-    if (t !== 'display') return d;
-    const txt = pccHtml(d);
+// Label de factura para una deuda/compra (pago masivo y selectores). Texto plano; el caller escapa.
+function pccLabelFacturaCompra(c) {
+    const nro = (c?.NroFactura ?? '').toString().trim();
+    const tipo = (c?.TipoFactura ?? '').toString().trim();
+    if (nro) return tipo ? `${tipo} ${nro}` : `Factura ${nro}`;
+    return `Compra #${c?.IdCompra ?? ''}`;
+}
 
-    // pagos: tachito para eliminarlos (pago a cuenta o imputado a compras, da igual)
+// Texto de "N° factura": prioriza NroFactura (+ tipo) del API; si no, Compra #Id / Pago #Id / concepto.
+function pccLabelFactura(row) {
+    const nro = (row?.NroFactura ?? row?.nroFactura ?? '').toString().trim();
+    const tipo = (row?.TipoFactura ?? row?.tipoFactura ?? '').toString().trim();
+    if (nro) return tipo ? `${tipo} ${nro}` : nro;
+
+    const idCompra = pccIdCompraDeMov(row);
+    if (idCompra) return String(idCompra);
+
+    const idPago = pccIdPagoDeMov(row);
+    if (idPago) return `Pago #${idPago}`;
+
+    const concepto = (row?.Concepto || '').toString().trim();
+    return concepto || '—';
+}
+
+function pccRenderFactura(d, t, row) {
+    if (t === 'sort' || t === 'type' || t === 'filter') return pccLabelFactura(row);
+    if (t !== 'display') return d;
+
+    const label = pccHtml(pccLabelFactura(row));
     const idPago = pccIdPagoDeMov(row);
     if (idPago) {
         const tip = `Eliminar el pago #${idPago}`;
+        const concepto = row?.Concepto || '';
         return `<span class="pcc-concepto">`
-            + `<button type="button" class="btn btn-sm rp-act rp-act-del pcc-del-pago pcc-ver-compra--ico" data-pago="${idPago}" data-importe="${Number(row.Haber || 0)}" data-concepto="${pccAttr(d)}" title="${tip}" aria-label="${tip}"><i class="fa fa-trash-o"></i></button>`
-            + `<span class="pcc-concepto-txt">${txt}</span>`
+            + `<button type="button" class="btn btn-sm rp-act rp-act-del pcc-del-pago pcc-ver-compra--ico" data-pago="${idPago}" data-importe="${Number(row.Haber || 0)}" data-concepto="${pccAttr(concepto)}" title="${tip}" aria-label="${tip}"><i class="fa fa-trash-o"></i></button>`
+            + `<span class="pcc-concepto-txt" title="${pccAttr(concepto)}">${label}</span>`
             + `</span>`;
     }
 
     const idCompra = pccIdCompraDeMov(row);
-    if (!idCompra) return txt;
+    if (!idCompra) return `<span class="pcc-concepto-txt">${label}</span>`;
+
     const tip = `Ver la compra #${idCompra}`;
     return `<span class="pcc-concepto">`
         + `<button type="button" class="btn btn-sm rp-act rp-act-view pcc-ver-compra pcc-ver-compra--ico" data-compra="${idCompra}" title="${tip}" aria-label="${tip}"><i class="fa fa-eye"></i></button>`
-        + `<button type="button" class="pcc-ver-compra pcc-concepto-link" data-compra="${idCompra}" title="${tip}">${txt}</button>`
+        + `<button type="button" class="pcc-ver-compra pcc-concepto-link" data-compra="${idCompra}" title="${tip}">${label}</button>`
         + `</span>`;
+}
+
+function pccSyncGridHead(conProveedor) {
+    const table = document.getElementById('grd_PccMovimientos');
+    if (!table) return;
+    const heads = conProveedor
+        ? ['Fecha', 'Proveedor', 'N° factura', 'A pagar', 'Pagado', 'Saldo']
+        : ['Fecha', 'N° factura', 'A pagar', 'Pagado', 'Saldo'];
+    const aligns = conProveedor
+        ? ['', 'pg-cc-col-proveedor', 'pg-cc-col-factura', 'text-end', 'text-end', 'text-end']
+        : ['', 'pg-cc-col-factura', 'text-end', 'text-end', 'text-end'];
+    table.querySelector('thead')?.remove();
+    table.querySelector('tbody')?.remove();
+    const thead = document.createElement('thead');
+    thead.innerHTML = `<tr>${heads.map((h, i) =>
+        `<th${aligns[i] ? ` class="${aligns[i]}"` : ''}>${h}</th>`
+    ).join('')}</tr>`;
+    const tbody = document.createElement('tbody');
+    table.appendChild(thead);
+    table.appendChild(tbody);
 }
 
 function pccConfigGridMovimientos(data) {
     const rows = pccConSaldoAcumulado(data);
-    const cols = [
-        columnaGridId(),
-        { data: 'Fecha', render: (d, t) => t === 'display' ? pccFmtDate(d) : d },
-        { data: 'TipoMov' },
-        { data: 'Concepto', render: pccRenderConcepto },
-        { data: 'Debe', className: 'text-end', render: pccRenderDebe },
-        { data: 'Haber', className: 'text-end', render: pccRenderHaber },
-        { data: 'Saldo', className: 'text-end', render: pccRenderSaldo }
-    ];
+    const conProveedor = pccEsTodos();
+    // En "Todos" aparece la columna Proveedor para ver a quién corresponde cada factura/pago.
+    const cols = conProveedor
+        ? [
+            { data: 'Fecha', render: (d, t) => t === 'display' ? pccFmtDate(d) : d },
+            {
+                data: 'ProveedorNombre',
+                className: 'pg-cc-col-proveedor',
+                render: (d, t, row) => {
+                    const nom = d || row?.ProveedorNombre || '—';
+                    if (t !== 'display') return nom;
+                    return `<span class="pcc-prov-nom" title="${pccAttr(nom)}">${pccHtml(nom)}</span>`;
+                }
+            },
+            { data: 'Concepto', className: 'pg-cc-col-factura', render: pccRenderFactura },
+            { data: 'Debe', className: 'text-end', render: pccRenderDebe },
+            { data: 'Haber', className: 'text-end', render: pccRenderHaber },
+            { data: 'Saldo', className: 'text-end', render: pccRenderSaldo }
+        ]
+        : [
+            { data: 'Fecha', render: (d, t) => t === 'display' ? pccFmtDate(d) : d },
+            { data: 'Concepto', className: 'pg-cc-col-factura', render: pccRenderFactura },
+            { data: 'Debe', className: 'text-end', render: pccRenderDebe },
+            { data: 'Haber', className: 'text-end', render: pccRenderHaber },
+            { data: 'Saldo', className: 'text-end', render: pccRenderSaldo }
+        ];
+
+    const filterCols = conProveedor
+        ? [
+            { index: 0, filterType: 'text', placeholder: 'Fecha…' },
+            { index: 1, filterType: 'text', placeholder: 'Proveedor…' },
+            { index: 2, filterType: 'text', placeholder: 'Factura…' },
+            { index: 3, filterType: 'text', placeholder: 'A pagar…' },
+            { index: 4, filterType: 'text', placeholder: 'Pagado…' },
+            { index: 5, filterType: 'text', placeholder: 'Saldo…' }
+        ]
+        : [
+            { index: 0, filterType: 'text', placeholder: 'Fecha…' },
+            { index: 1, filterType: 'text', placeholder: 'Factura…' },
+            { index: 2, filterType: 'text', placeholder: 'A pagar…' },
+            { index: 3, filterType: 'text', placeholder: 'Pagado…' },
+            { index: 4, filterType: 'text', placeholder: 'Saldo…' }
+        ];
+
+    if (pccGridMovimientos && pccGridMovimientos.columns().count() !== cols.length) {
+        pccGridMovimientos.destroy();
+        pccGridMovimientos = null;
+        $('#grd_PccMovimientos').removeClass('dataTable').find('thead, tbody').remove();
+    }
 
     if (!pccGridMovimientos) {
+        pccSyncGridHead(conProveedor);
         kyoEnsureFilterRow('#grd_PccMovimientos');
         pccGridMovimientos = $('#grd_PccMovimientos').DataTable({
             data: rows,
             language: window.kyoDtLanguageEs,
             scrollX: false,
             columns: cols,
-            order: [[1, 'asc'], [0, 'asc']],
+            order: [[0, 'asc']],
             pageLength: 25,
             orderCellsTop: true,
             initComplete: async function () {
                 await kyoBindColumnFilters(this.api(), {
-                    columns: [
-                        { index: 0, filterType: 'text', placeholder: 'Id…' },
-                        { index: 1, filterType: 'text', placeholder: 'Fecha…' },
-                        { index: 2, filterType: 'text', placeholder: 'Tipo…' },
-                        { index: 3, filterType: 'text', placeholder: 'Concepto…' },
-                        { index: 4, filterType: 'text', placeholder: 'Debe…' },
-                        { index: 5, filterType: 'text', placeholder: 'Haber…' },
-                        { index: 6, filterType: 'text', placeholder: 'Saldo…' }
-                    ],
+                    columns: filterCols,
                     skipIndexes: []
                 });
             }
         });
     } else {
-        if (pccGridMovimientos.columns().count() !== cols.length) {
-            pccGridMovimientos.destroy();
-            pccGridMovimientos = null;
-            $('#grd_PccMovimientos').find('tbody').empty();
-            return pccConfigGridMovimientos(data);
-        }
         pccGridMovimientos.clear().rows.add(rows).draw();
     }
 }
@@ -504,10 +614,6 @@ function pccHoy() {
     return `${d.getFullYear()}-${m}-${day}`;
 }
 
-function pccFmtCant(n) {
-    return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(Number(n || 0));
-}
-
 function pccInitMasivo() {
     const root = document.getElementById('pccMasivo');
     if (!root) return;
@@ -636,7 +742,7 @@ function pccRenderMasivo() {
     if (chips) {
         chips.innerHTML = `
             <span>${pccMasivoData.length} proveedor${pccMasivoData.length === 1 ? '' : 'es'}</span>
-            <span>${compras} compra${compras === 1 ? '' : 's'} con deuda</span>
+            <span>${compras} factura${compras === 1 ? '' : 's'} con deuda</span>
             <span>Total adeudado ${pccFmtMoney(deuda)}</span>`;
     }
 
@@ -706,18 +812,8 @@ function pccHtmlProveedorMasivo(p) {
 function pccHtmlCompraMasivo(c) {
     const marcada = pccMasivoElegidas.has(c.IdCompra);
     const importe = marcada ? pccMasivoElegidas.get(c.IdCompra) : Number(c.Pendiente || 0);
-    const items = c.Items || [];
-    const lineas = items.length
-        ? items.map(it => `
-            <li>
-                <span>${pccHtml(it.Nombre)}</span>
-                <span>${pccFmtCant(it.Cantidad)}${it.Unidad ? ' ' + pccHtml(it.Unidad) : ''}</span>
-                <span>${pccFmtMoney(it.Subtotal)}</span>
-            </li>`).join('')
-        : '<li class="is-empty"><span>Esta compra no tiene insumos cargados.</span></li>';
-
     const yaPago = Number(c.Pagado || 0) > 0.009
-        ? `<span>Ya pagado ${pccFmtMoney(c.Pagado)}</span>`
+        ? `<span class="pcc-masivo-meta-chip">Ya pagado <b>${pccFmtMoney(c.Pagado)}</b></span>`
         : '';
 
     return `
@@ -725,23 +821,20 @@ function pccHtmlCompraMasivo(c) {
             <label class="pcc-masivo-check">
                 <input type="checkbox" class="pcc-masivo-compra-check" data-compra="${c.IdCompra}" ${marcada ? 'checked' : ''} />
                 <span>
-                    <strong>Compra #${c.IdCompra}</strong>
+                    <strong>${pccHtml(pccLabelFacturaCompra(c))}</strong>
                     <small>${pccFmtDate(c.Fecha)}${c.Local ? ' · ' + pccHtml(c.Local) : ''}</small>
                 </span>
             </label>
-            <ul class="pcc-masivo-items">${lineas}</ul>
-            <div class="pcc-masivo-compra-pay">
-                <div class="pcc-masivo-compra-meta">
-                    <span>Compra ${pccFmtMoney(c.Importe)}</span>
-                    ${yaPago}
-                    <span>Pendiente ${pccFmtMoney(c.Pendiente)}</span>
-                </div>
-                <label>
-                    <span>A pagar</span>
-                    <input type="number" class="pcc-masivo-importe" data-compra="${c.IdCompra}" data-max="${c.Pendiente}"
-                           min="0" max="${c.Pendiente}" step="0.01" value="${Number(importe).toFixed(2)}" ${marcada ? '' : 'disabled'} />
-                </label>
+            <div class="pcc-masivo-compra-meta">
+                <span class="pcc-masivo-meta-chip">Total <b>${pccFmtMoney(c.Importe)}</b></span>
+                ${yaPago}
+                <span class="pcc-masivo-meta-chip is-pend">Pendiente <b>${pccFmtMoney(c.Pendiente)}</b></span>
             </div>
+            <label class="pcc-masivo-apagar">
+                <span>A pagar</span>
+                <input type="number" class="pcc-masivo-importe" data-compra="${c.IdCompra}" data-max="${c.Pendiente}"
+                       min="0" max="${c.Pendiente}" step="0.01" value="${Number(importe).toFixed(2)}" ${marcada ? '' : 'disabled'} />
+            </label>
         </div>`;
 }
 
@@ -843,7 +936,7 @@ function pccActualizarTotalMasivo() {
     const btn = document.getElementById('pccMasivoPagar');
     if (resumen) {
         resumen.textContent = compras
-            ? `${provs.size} proveedor${provs.size === 1 ? '' : 'es'} · ${compras} compra${compras === 1 ? '' : 's'}`
+            ? `${provs.size} proveedor${provs.size === 1 ? '' : 'es'} · ${compras} factura${compras === 1 ? '' : 's'}`
             : 'Nada seleccionado';
     }
     if (totalEl) totalEl.textContent = pccFmtMoney(total);
@@ -994,7 +1087,7 @@ async function pccAbrirPagoProveedor() {
             `<option value="${p.Id}">${pccHtml(p.Nombre)}${p.Cuit ? ' · ' + pccHtml(p.Cuit) : ''}</option>`
         ).join('');
         selProv.disabled = false;
-        if (pccProveedorSeleccionado && pccPagoProveedores.some(p => p.Id === pccProveedorSeleccionado)) {
+        if (pccProveedorSeleccionado > 0 && pccPagoProveedores.some(p => p.Id === pccProveedorSeleccionado)) {
             selProv.value = String(pccProveedorSeleccionado);
         }
         pccPagoOnProveedorChange();
@@ -1038,7 +1131,7 @@ function pccPagoOnProveedorChange() {
     const compras = (pccPagoDeuda.find(p => p.Id === id)?.Compras || [])
         .filter(c => Number(c.Pendiente || 0) > 0.009);
     selCompra.innerHTML = '<option value="">Sin compra (a cuenta del proveedor)</option>' + compras.map(c =>
-        `<option value="${c.IdCompra}" data-pendiente="${Number(c.Pendiente || 0)}">Compra #${c.IdCompra} · ${pccFmtDate(c.Fecha)} · pendiente ${pccFmtMoney(c.Pendiente)}</option>`
+        `<option value="${c.IdCompra}" data-pendiente="${Number(c.Pendiente || 0)}">${pccHtml(pccLabelFacturaCompra(c))} · ${pccFmtDate(c.Fecha)} · pendiente ${pccFmtMoney(c.Pendiente)}</option>`
     ).join('');
     selCompra.value = '';
     selCompra.disabled = !id;

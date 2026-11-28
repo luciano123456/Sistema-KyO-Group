@@ -18,6 +18,12 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
 
         public DateTime Fecha { get; set; }
 
+        /// <summary>Tipo de comprobante (Factura A/B/C, Ticket, etc.).</summary>
+        public string? TipoFactura { get; set; }
+
+        /// <summary>Número de factura; relación visible con cuenta corriente.</summary>
+        public string? NroFactura { get; set; }
+
         public decimal Subtotal { get; set; }
         public decimal Descuentos { get; set; }
         public decimal SubtotalFinal { get; set; }

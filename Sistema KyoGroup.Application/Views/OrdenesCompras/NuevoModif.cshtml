@@ -48,11 +48,12 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="Locales"><i class="fa fa-map-marker"></i> Local</label>
-                    <select id="Locales" class="form-select" data-required="true">
-                        <option value="" disabled selected>Seleccione UN...</option>
+                    <label class="form-label" for="Locales"><i class="fa fa-map-marker"></i> <span id="LocalesLabel">Locales</span></label>
+                    <select id="Locales" class="form-select" multiple data-required="true" data-s2-allow-clear>
+                        <option value="" disabled>Seleccione UN...</option>
                     </select>
-                    <div class="invalid-feedback d-none">Campo requerido</div>
+                    <small id="LocalesHint" class="oc-locales-hint">Podés elegir varios: se crea una orden por cada local, con el mismo detalle.</small>
+                    <div class="invalid-feedback d-none">Elegí al menos un local</div>
                 </div>
 
                 <div class="form-group">
@@ -211,13 +212,13 @@
 
                     <div class="cc-field">
                         <label class="form-label" for="PrecioUnitario">Precio Unitario</label>
-                        <input type="text" id="PrecioUnitario" class="form-control" data-required="true" data-min="0.0000001" />
+                        <input type="text" id="PrecioUnitario" class="form-control miles-live" inputmode="decimal" autocomplete="off" data-required="true" data-min="0.0000001" placeholder="$ 0,00" />
                         <div class="invalid-feedback d-none">Debe ser mayor que 0</div>
                     </div>
 
                     <div class="cc-field">
                         <label class="form-label" for="Cantidad">Cantidad</label>
-                        <input type="number" id="Cantidad" class="form-control" data-required="true" data-min="0.0000001" />
+                        <input type="text" id="Cantidad" class="form-control miles-live" inputmode="decimal" autocomplete="off" data-required="true" data-min="0.0000001" placeholder="0,00" />
                         <div class="invalid-feedback d-none">Debe ser mayor que 0</div>
                     </div>
 

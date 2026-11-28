@@ -434,7 +434,7 @@ public class VentasRepository : IVentasRepository
     /// Ventas para la grilla. Columnas: 1 Fecha, 2 Local, 3 N° de venta, 4 Canal, 5 Turno, 6 Mesa, 7 Comprobante,
     /// 8 Subtotal, 9 Descuento, 10 Total, 11 Cobrado, 12 Estado (la 0 son los botones de acción).
     /// </summary>
-    public async Task<GridResult<VentaOperacionListItemDto>> OperacionesGridAsync(
+    public async Task<GridResultConResumen<VentaOperacionListItemDto, VentaOperacionesResumenDto>> OperacionesGridAsync(
         GridQuery query, int? idLocal, DateTime? desde, DateTime? hasta, IReadOnlyCollection<int>? locales = null)
     {
         var baseQuery = _db.VentasOperaciones.AsNoTracking().AsQueryable();
@@ -499,6 +499,7 @@ public class VentasRepository : IVentasRepository
         }
 
         var filtrados = await lista.CountAsync();
+        var resumen = await ResumenOperacionesAsync(lista, filtrados);
         var desc = query.OrderDesc;
         var ordenada = query.OrderColumn switch
         {
@@ -517,7 +518,41 @@ public class VentasRepository : IVentasRepository
             _ => lista.OrderByDescending(x => x.Fecha)
         };
         var items = await ordenada.ThenByDescending(x => x.Id).Paginar(query.Skip, query.Take).ToListAsync();
-        return new GridResult<VentaOperacionListItemDto> { Total = total, Filtered = filtrados, Items = items };
+        return new GridResultConResumen<VentaOperacionListItemDto, VentaOperacionesResumenDto>
+        {
+            Total = total,
+            Filtered = filtrados,
+            Items = items,
+            Resumen = resumen
+        };
+    }
+
+    /// <summary>Agrega importes y cantidades sobre el mismo IQueryable ya filtrado (no sobre la página).</summary>
+    private static async Task<VentaOperacionesResumenDto> ResumenOperacionesAsync(
+        IQueryable<VentaOperacionListItemDto> lista, int filtrados)
+    {
+        if (filtrados <= 0) return new VentaOperacionesResumenDto();
+
+        var anuladas = await lista.CountAsync(x => x.Anulada);
+        var notas = await lista.CountAsync(x => !x.Anulada && x.EsNotaCredito);
+        var activas = filtrados - anuladas;
+        var vendibles = lista.Where(x => !x.Anulada);
+        var totalVendido = activas == 0 ? 0m : await vendibles.SumAsync(x => x.Total);
+        var totalCobrado = activas == 0 ? 0m : await vendibles.SumAsync(x => x.ImporteCobrado);
+        var totalDescuentos = activas == 0 ? 0m : await vendibles.SumAsync(x => x.Descuento);
+        var cubiertos = activas == 0 ? 0 : await vendibles.SumAsync(x => x.Cubiertos);
+        return new VentaOperacionesResumenDto
+        {
+            Cantidad = filtrados,
+            CantidadActivas = activas,
+            CantidadAnuladas = anuladas,
+            CantidadNotasCredito = notas,
+            TotalVendido = totalVendido,
+            TotalCobrado = totalCobrado,
+            TotalDescuentos = totalDescuentos,
+            Cubiertos = cubiertos,
+            TicketPromedio = activas == 0 ? 0m : totalVendido / activas
+        };
     }
 
     /// <summary>Estado como se ve en pantalla: Válida, Anulada o Nota de crédito (la anulada tiene prioridad).</summary>
@@ -812,6 +847,116 @@ public class VentasRepository : IVentasRepository
             }).OrderByDescending(x => x.Importe).ToList();
     }
 
+    public async Task<VentaClienteRankingDto> RankingClientesAsync(
+        int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        string? buscar, string? orden, IReadOnlyCollection<int>? locales = null)
+    {
+        var baseQuery = FiltrarOperacionesConCliente(idLocal, desde, hasta, locales, buscar);
+        var keyed = baseQuery.Select(x => new
+        {
+            Clave = x.IdCliente != null && x.IdCliente != ""
+                ? "id|" + x.IdCliente
+                : x.NumeroDocumento != null && x.NumeroDocumento != ""
+                    ? "doc|" + x.NumeroDocumento
+                    : "nom|" + (x.ClienteNombre ?? x.RazonSocial ?? ""),
+            Nombre = x.ClienteNombre ?? x.RazonSocial ?? x.IdCliente ?? x.NumeroDocumento ?? "Sin nombre",
+            Documento = x.NumeroDocumento,
+            IdCliente = x.IdCliente,
+            x.Total,
+            Cobrado = x.ImporteCobrado ?? 0m,
+            x.FechaNegocio
+        });
+
+        var agrupado = keyed.GroupBy(x => x.Clave).Select(g => new
+        {
+            Clave = g.Key,
+            Nombre = g.Max(x => x.Nombre) ?? "Sin nombre",
+            Documento = g.Max(x => x.Documento),
+            IdCliente = g.Max(x => x.IdCliente),
+            CantidadVentas = g.Count(),
+            MontoTotal = g.Sum(x => x.Total),
+            MontoCobrado = g.Sum(x => x.Cobrado),
+            PrimeraCompra = (DateTime?)g.Min(x => x.FechaNegocio),
+            UltimaCompra = (DateTime?)g.Max(x => x.FechaNegocio)
+        });
+
+        var porCantidad = string.Equals(orden, "cantidad", StringComparison.OrdinalIgnoreCase);
+        var ordenado = porCantidad
+            ? agrupado.OrderByDescending(x => x.CantidadVentas).ThenByDescending(x => x.MontoTotal).ThenBy(x => x.Nombre)
+            : agrupado.OrderByDescending(x => x.MontoTotal).ThenByDescending(x => x.CantidadVentas).ThenBy(x => x.Nombre);
+
+        var clientesDistintos = await agrupado.CountAsync();
+        var resumen = await keyed.GroupBy(_ => 1).Select(g => new
+        {
+            Ventas = g.Count(),
+            Monto = g.Sum(x => x.Total)
+        }).FirstOrDefaultAsync();
+
+        var page = Math.Max(1, pagina);
+        var size = Math.Clamp(tamano <= 0 ? 25 : tamano, 1, 200);
+        var rows = await ordenado.Skip((page - 1) * size).Take(size).ToListAsync();
+        var offset = (page - 1) * size;
+        return new VentaClienteRankingDto
+        {
+            Total = clientesDistintos,
+            ClientesDistintos = clientesDistintos,
+            VentasConCliente = resumen?.Ventas ?? 0,
+            MontoTotalClientes = resumen?.Monto ?? 0m,
+            Items = rows.Select((x, i) => new VentaClienteRankingItemDto
+            {
+                Clave = x.Clave,
+                Nombre = x.Nombre,
+                Documento = x.Documento,
+                IdCliente = x.IdCliente,
+                Posicion = offset + i + 1,
+                CantidadVentas = x.CantidadVentas,
+                MontoTotal = x.MontoTotal,
+                MontoCobrado = x.MontoCobrado,
+                TicketPromedio = x.CantidadVentas == 0 ? 0 : x.MontoTotal / x.CantidadVentas,
+                PrimeraCompra = x.PrimeraCompra,
+                UltimaCompra = x.UltimaCompra
+            }).ToList()
+        };
+    }
+
+    public async Task<VentaPaginaDto<VentaOperacionListItemDto>> RankingClienteVentasAsync(
+        string clave, int pagina, int tamano, int? idLocal, DateTime desde, DateTime hasta,
+        IReadOnlyCollection<int>? locales = null)
+    {
+        var page = Math.Max(1, pagina);
+        var size = Math.Clamp(tamano <= 0 ? 25 : tamano, 1, 200);
+        if (string.IsNullOrWhiteSpace(clave))
+            return new VentaPaginaDto<VentaOperacionListItemDto> { Total = 0, Items = Array.Empty<VentaOperacionListItemDto>() };
+
+        var query = FiltrarPorClaveCliente(
+            FiltrarOperaciones(idLocal, desde, hasta, locales).Where(x => !x.Anulada),
+            clave.Trim());
+        var total = await query.CountAsync();
+        var items = await query.OrderByDescending(x => x.Fecha).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * size).Take(size)
+            .Select(x => new VentaOperacionListItemDto
+            {
+                Id = x.Id,
+                IdImportacion = x.IdImportacion,
+                IdLocal = x.IdLocal,
+                LocalNombre = x.IdLocalNavigation.Nombre ?? "",
+                IdVenta = x.IdVenta,
+                Fecha = x.Fecha,
+                Turno = x.Turno,
+                Canal = x.Canal,
+                Mesa = x.Mesa,
+                TipoComprobante = x.TipoComprobante,
+                Subtotal = x.Subtotal,
+                Descuento = x.Descuento,
+                Total = x.Total,
+                ImporteCobrado = x.ImporteCobrado ?? 0,
+                Cubiertos = x.Cubiertos ?? 0,
+                Anulada = x.Anulada,
+                EsNotaCredito = x.Total < 0
+            }).ToListAsync();
+        return new VentaPaginaDto<VentaOperacionListItemDto> { Total = total, Items = items };
+    }
+
     public async Task<VentaControlDiarioDto> ConciliacionesAsync(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null)
     {
         var items = await CalcularControlDiarioAsync(idLocal, desde.Date, hasta.Date, locales);
@@ -826,9 +971,31 @@ public class VentasRepository : IVentasRepository
             HayResumenDiario = await resumenes.AnyAsync(),
             DiasCoinciden = items.Count(x => x.Estado is "Conciliado" or "Tolerancia"),
             DiasConDiferencia = items.Count(x => x.Estado == "DiferenciaMaterial"),
-            DiasSinResumen = items.Count(x => x.Estado == "FaltaConsolidado"),
-            DiasSinTickets = items.Count(x => x.Estado == "FaltaDetalle")
+            DiasSinResumen = items.Count(x => x.TotalSnapshot is null),
+            DiasSinTickets = items.Count(x => x.TotalDetalle is null)
         };
+    }
+
+    /// <summary>
+    /// Resultado del control con lo que haya cargado: tickets solos, resumen solos, o los dos + cierre Z.
+    /// </summary>
+    private static string EstadoControlDiario(
+        bool hayTickets, bool hayResumen, decimal? cierreZ, decimal detalle, decimal ventaNeta, decimal diferenciaCobro)
+    {
+        if (!hayResumen) return hayTickets ? "FaltaConsolidado" : "FaltaDetalle";
+        if (!cierreZ.HasValue) return "FaltaZ";
+
+        var diffs = new List<decimal> { Math.Abs(ventaNeta - cierreZ.Value) };
+        if (hayTickets)
+        {
+            diffs.Add(Math.Abs(detalle - ventaNeta));
+            diffs.Add(Math.Abs(detalle - cierreZ.Value));
+            diffs.Add(Math.Abs(diferenciaCobro));
+        }
+        var maxDiff = diffs.Max();
+        return maxDiff <= 0.01m ? "Conciliado"
+            : maxDiff <= 100m ? "Tolerancia"
+            : "DiferenciaMaterial";
     }
 
     /// <summary>
@@ -1198,6 +1365,46 @@ public class VentasRepository : IVentasRepository
         return ids is not null ? query.Where(x => ids.Contains(x.IdLocal)) : query;
     }
 
+    /// <summary>Tickets no anulados con algún dato de cliente (nombre, documento o id).</summary>
+    private IQueryable<VentaOperacion> FiltrarOperacionesConCliente(
+        int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales, string? buscar)
+    {
+        var query = FiltrarOperaciones(idLocal, desde, hasta, locales).Where(x => !x.Anulada && (
+            (x.IdCliente != null && x.IdCliente != "") ||
+            (x.NumeroDocumento != null && x.NumeroDocumento != "") ||
+            (x.ClienteNombre != null && x.ClienteNombre != "") ||
+            (x.RazonSocial != null && x.RazonSocial != "")));
+        if (string.IsNullOrWhiteSpace(buscar)) return query;
+        var s = buscar.Trim();
+        return query.Where(x =>
+            (x.ClienteNombre != null && x.ClienteNombre.Contains(s)) ||
+            (x.RazonSocial != null && x.RazonSocial.Contains(s)) ||
+            (x.IdCliente != null && x.IdCliente.Contains(s)) ||
+            (x.NumeroDocumento != null && x.NumeroDocumento.Contains(s)));
+    }
+
+    /// <summary>Misma regla de identidad que el ranking: id → documento → nombre.</summary>
+    private static IQueryable<VentaOperacion> FiltrarPorClaveCliente(IQueryable<VentaOperacion> query, string clave)
+    {
+        var sep = clave.IndexOf('|');
+        if (sep <= 0 || sep >= clave.Length - 1) return query.Where(_ => false);
+        var tipo = clave[..sep];
+        var valor = clave[(sep + 1)..];
+        if (string.IsNullOrEmpty(valor)) return query.Where(_ => false);
+
+        return tipo switch
+        {
+            "id" => query.Where(x => x.IdCliente == valor),
+            "doc" => query.Where(x =>
+                (x.IdCliente == null || x.IdCliente == "") && x.NumeroDocumento == valor),
+            "nom" => query.Where(x =>
+                (x.IdCliente == null || x.IdCliente == "") &&
+                (x.NumeroDocumento == null || x.NumeroDocumento == "") &&
+                (x.ClienteNombre ?? x.RazonSocial) == valor),
+            _ => query.Where(_ => false)
+        };
+    }
+
     private IQueryable<VentaAjuste> FiltrarAjustes(int? idLocal, DateTime desde, DateTime hasta, IReadOnlyCollection<int>? locales = null)
     {
         var query = _db.VentasAjustes.AsNoTracking()
@@ -1338,21 +1545,9 @@ public class VentasRepository : IVentasRepository
             var snap = resumen?.VentaNeta;
             var z = resumen?.CierreZNeto;
             var diferenciaCobro = detalle - cobrado - ajuste;
-            var maxDiff = resumen is null || !z.HasValue
-                ? 0
-                : new[]
-                {
-                    Math.Abs(detalle - resumen.VentaNeta),
-                    Math.Abs(resumen.VentaNeta - z.Value),
-                    Math.Abs(detalle - z.Value),
-                    Math.Abs(diferenciaCobro)
-                }.Max();
-            var estado = !hayTickets ? "FaltaDetalle"
-                : resumen is null ? "FaltaConsolidado"
-                : !z.HasValue ? "FaltaZ"
-                : maxDiff <= 0.01m ? "Conciliado"
-                : maxDiff <= 100m ? "Tolerancia"
-                : "DiferenciaMaterial";
+            // Compara con lo que haya: tickets vs resumen vs Z, o solo resumen vs Z si todavía no hay tickets.
+            var estado = EstadoControlDiario(hayTickets, resumen is not null, z, detalle, snap ?? 0, diferenciaCobro);
+            var difTicketsResumen = snap.HasValue && hayTickets ? detalle - snap.Value : (decimal?)null;
             result.Add(new VentaConciliacionDto
             {
                 IdImportacionDetalle = idDetalle,
@@ -1365,11 +1560,11 @@ public class VentasRepository : IVentasRepository
                 TotalOperaciones = detalle,
                 TotalPagos = cobrado,
                 TotalAjustes = ajuste,
-                Diferencia = snap.HasValue && hayTickets ? detalle - snap.Value : 0,
+                Diferencia = difTicketsResumen ?? (snap.HasValue && z.HasValue ? snap.Value - z.Value : 0),
                 TotalDetalle = hayTickets ? detalle : null,
                 TotalSnapshot = snap,
                 TotalCierreZ = z,
-                DiferenciaDetalleSnapshot = snap.HasValue && hayTickets ? detalle - snap.Value : null,
+                DiferenciaDetalleSnapshot = difTicketsResumen,
                 DiferenciaSnapshotZ = snap.HasValue && z.HasValue ? snap.Value - z.Value : null,
                 DiferenciaDetalleZ = z.HasValue && hayTickets ? detalle - z.Value : null,
                 CantidadVentas = dia?.Cantidad ?? 0,

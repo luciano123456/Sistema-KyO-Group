@@ -360,13 +360,70 @@
         renderRanking('rankCc', ranking, x => x.valor);
     }
 
+    function qty(n, dec = 2) {
+        return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec });
+    }
+
+    function renderDesperdicios(data) {
+        const d = data || {};
+        setText('kpiMermaTotal', money(d.TotalMermaValor ?? d.totalMermaValor));
+        setText('kpiMermaCant', num(d.InsumosConfigurados ?? d.insumosConfigurados));
+        setText('kpiMermaPct', qty(d.MermaPctPromedio ?? d.mermaPctPromedio, 1));
+
+        const serie = getSerie(d);
+        const ranking = getRanking(d);
+
+        if (serie.length) {
+            makeDoughnut('chartMermaCat', serie.map(s => s.label), serie.map(s => s.valor > 0 ? s.valor : s.cantidad));
+        } else {
+            destroyChart('chartMermaCat');
+        }
+
+        if (ranking.length) {
+            makeBarChart('chartMermaRank', ranking.map(r => r.label), ranking.map(r => r.valor), true);
+        } else {
+            destroyChart('chartMermaRank');
+        }
+        renderRanking('rankMerma', ranking, x => x.valor);
+
+        const tbody = qs('tblMermaDetalle')?.querySelector('tbody');
+        if (!tbody) return;
+        const detalle = d.Detalle || d.detalle || [];
+        if (!detalle.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Sin insumos con rendimiento &lt; 1, o sin consumo en el período.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = detalle.map(row => {
+            const insumo = row.Insumo || row.insumo || '—';
+            const cat = row.Categoria || row.categoria || '—';
+            const rend = Number(row.Rendimiento ?? row.rendimiento ?? 1);
+            const mermaPct = Number(row.MermaPct ?? row.mermaPct ?? 0);
+            const neto = Number(row.ConsumoNeto ?? row.consumoNeto ?? 0);
+            const ideal = Number(row.ConsumoIdeal ?? row.consumoIdeal ?? 0);
+            const merma = Number(row.MermaCantidad ?? row.mermaCantidad ?? 0);
+            const valor = Number(row.MermaValor ?? row.mermaValor ?? 0);
+            const um = row.Unidad || row.unidad || '';
+            return `<tr>
+                <td>${insumo}</td>
+                <td>${cat}</td>
+                <td class="text-end">${qty(rend, 3)}</td>
+                <td class="text-end">${qty(mermaPct, 1)}%</td>
+                <td class="text-end">${qty(neto, 3)} ${um}</td>
+                <td class="text-end">${qty(ideal, 3)}</td>
+                <td class="text-end">${qty(merma, 3)}</td>
+                <td class="text-end">${money(valor)}</td>
+            </tr>`;
+        }).join('');
+    }
+
     async function cargarTodo() {
         showLoading(true);
         try {
-            const [compras, costos, insumos, recetas, cc] = await Promise.all([
+            const [compras, costos, insumos, desperdicios, recetas, cc] = await Promise.all([
                 fetchReporte('Compras'),
                 fetchReporte('Costos'),
                 fetchReporte('Insumos'),
+                fetchReporte('Desperdicios'),
                 fetchReporte('Recetas'),
                 fetchReporte('CuentaCorriente')
             ]);
@@ -374,6 +431,7 @@
             renderCompras(compras);
             renderCostos(costos);
             renderInsumos(insumos);
+            renderDesperdicios(desperdicios);
             renderRecetas(recetas);
             renderCc(cc);
         } catch (err) {

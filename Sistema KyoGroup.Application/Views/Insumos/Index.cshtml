@@ -102,6 +102,7 @@
                                     <th>Stock dely</th>
                                     <th>Stock salon</th>
                                     <th>IVA %</th>
+                                    <th>Factor</th>
                                     <th>Stock</th>
                                     <th>Fecha Actualizacion</th>
                                     <th>Proveedor Recomendado</th>
@@ -323,6 +324,21 @@
                     <div class="col-md-4">
                         <label for="txtIva" class="form-label lblDescripcion">IVA %</label>
                         <input type="number" class="form-control" id="txtIva" step="0.01" min="0" max="100">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="cboTipoRendimiento" class="form-label lblDescripcion">¿Tiene desperdicio o conversión?</label>
+                        <select class="form-select" id="cboTipoRendimiento">
+                            <option value="0">No (usar cantidad de la receta)</option>
+                            <option value="1">Sí: desperdicio / merma</option>
+                            <option value="2">Sí: conversión de unidad</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4" id="wrapRendimientoFactor">
+                        <label for="txtRendimiento" class="form-label lblDescripcion" id="lblRendimientoFactor">Factor</label>
+                        <input type="number" class="form-control" id="txtRendimiento" step="0.01" min="0.01" value="1">
+                        <small class="text-muted" id="helpRendimientoFactor">No hace falta. La receta ya dice cuánto comprar.</small>
                     </div>
 
                     <div class="col-md-4 d-flex align-items-end">

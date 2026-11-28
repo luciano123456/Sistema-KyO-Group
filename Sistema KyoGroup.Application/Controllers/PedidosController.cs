@@ -23,6 +23,19 @@ public class PedidosController : Controller
         return View();
     }
 
+    /// <summary>Carga del pedido por el local (cantidades pedidas).</summary>
+    [AllowAnonymous]
+    public IActionResult CargaLocal(int id = 0, int idLocal = 0)
+    {
+        ViewData["IdPedido"] = id;
+        ViewData["IdLocal"] = idLocal;
+        return View();
+    }
+
+    /// <summary>Dashboard comparativo multi-local para Compras.</summary>
+    [AllowAnonymous]
+    public IActionResult Comparativa() => View();
+
     [HttpGet]
     public async Task<IActionResult> Lista(int idLocal = 0, string? estado = null)
     {
@@ -159,6 +172,49 @@ public class PedidosController : Controller
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> ComparativaDatos(int idLocal = 0, bool soloAbiertos = true)
+    {
+        try
+        {
+            return Ok(await _service.Comparativa(idLocal, soloAbiertos));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { mensaje = MensajeSql(ex) });
+        }
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> GuardarAjustes([FromBody] PedidoAjustesDto model)
+    {
+        try
+        {
+            var r = await _service.GuardarAjustes(model, User.GetUserId() ?? 1);
+            return Ok(new { valor = r.Ok, mensaje = r.Mensaje, id = r.IdReferencia });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { valor = false, mensaje = MensajeSql(ex) });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> AbiertoLocal(int idLocal)
+    {
+        try
+        {
+            if (idLocal <= 0) return BadRequest(new { mensaje = "Elegí el local." });
+            var pedido = await _service.ObtenerAbiertoLocal(idLocal);
+            if (pedido == null) return Ok(new { existe = false });
+            return Ok(new { existe = true, pedido });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { mensaje = MensajeSql(ex) });
+        }
+    }
+
     private static string MensajeSql(Exception ex)
     {
         var texto = ex.GetBaseException().Message;
@@ -166,7 +222,7 @@ public class PedidosController : Controller
             || texto.Contains("Pedidos", StringComparison.OrdinalIgnoreCase) && texto.Contains("Invalid", StringComparison.OrdinalIgnoreCase))
             return "Faltan las tablas de pedidos. Ejecutá los scripts 013, 014 y 015 de DataBaseScripts.";
         if (texto.Contains("Invalid column name", StringComparison.OrdinalIgnoreCase))
-            return "Falta actualizar la base. Ejecutá el script 017_Pedidos_Items_Estados.sql.";
+            return "Falta actualizar la base. Ejecutá los scripts 017 y 029 de DataBaseScripts (Pedido local / Motivo ajuste).";
         return texto;
     }
 }

@@ -15,7 +15,6 @@
             <span class="cc-badge"><i class="fa fa-clipboard"></i></span>
             <div>
                 <h2 class="m-0 fw-800">Pedidos</h2>
-                <small class="text-muted-cc">Pedido semanal de cada local</small>
             </div>
             <div class="ms-auto d-flex gap-3 flex-wrap">
                 <div class="cc-stat"><div class="label">Cantidad</div><div class="value" id="pdKpiCant">0</div></div>
@@ -32,6 +31,15 @@
                     <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center">
                         <button class="btn btn-new d-flex align-items-center px-3 py-2" type="button" id="pdNuevo">
                             <i class="fa fa-plus-square me-2"></i> Nuevo
+                        </button>
+                        <button class="btn btn-outline-primary d-flex align-items-center px-3 py-2" type="button" id="pdNuevoSugerido" title="Crear un pedido y cargarlo desde el Ranking de ventas">
+                            <i class="fa fa-magic me-2"></i> Pedido sugerido
+                        </button>
+                        <button class="btn btn-outline-primary d-flex align-items-center px-3 py-2" type="button" id="pdCargaLocal" title="El local carga las cantidades que necesita">
+                            <i class="fa fa-store me-2"></i> Cargar pedido del local
+                        </button>
+                        <button class="btn btn-outline-primary d-flex align-items-center px-3 py-2" type="button" id="pdComparativa" title="Comparativa Stock / Teórico / Pedido local / A pedir">
+                            <i class="fa fa-columns me-2"></i> Comparativa
                         </button>
                         <button class="btn btn-outline-primary d-flex align-items-center ms-auto" type="button" id="btnToggleFiltrosPedidos">
                             <i class="fa fa-arrow-down me-2" id="iconFiltrosPedidos"></i> Filtros

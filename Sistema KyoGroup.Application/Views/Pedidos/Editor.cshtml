@@ -15,9 +15,12 @@
             <span class="cc-badge"><i class="fa fa-clipboard"></i></span>
             <div>
                 <h2 class="m-0 fw-800" id="pdTitulo">@(idPedido > 0 ? $"Pedido #{idPedido}" : "Nuevo pedido")</h2>
-                <small class="text-muted-cc">El sugerido toma las ventas del local, las pasa por la receta y les resta el stock.</small>
             </div>
-            <div class="ms-auto d-flex gap-2 flex-wrap">
+            <div class="ms-auto d-flex gap-2 flex-wrap align-items-center">
+                <label class="pd-toggle-sug mb-0">
+                    <input type="checkbox" id="pdVerSugerido" />
+                    <span>Ver sugerido</span>
+                </label>
                 <button class="btn btn-outline-danger" type="button" id="pdEliminar"><i class="fa fa-trash-o me-1"></i> Eliminar</button>
                 <button class="btn btn-outline-primary" type="button" id="pdEmitir"><i class="fa fa-file-text-o me-1"></i> Emitir órdenes</button>
                 <button class="btn btn-new" type="button" id="pdGuardar"><i class="fa fa-check me-1"></i> Guardar</button>
@@ -26,14 +29,14 @@
     </div>
 
     <div class="pd-split">
-        <section class="card-glass p-3">
+        <section class="card-glass p-3 pd-panel-card">
             <div class="pd-panel-head">
                 <h2><i class="fa fa-map-marker"></i> Datos del pedido</h2>
             </div>
-            <div class="pd-form">
+            <div class="pd-form pd-form--datos">
                 <div class="pd-field pd-field--wide">
-                    <label for="pdLocal">Local</label>
-                    <select id="pdLocal" class="form-select"></select>
+                    <label for="pdLocal"><span id="pdLocalLabel">Locales</span></label>
+                    <select id="pdLocal" class="form-select" multiple data-s2-allow-clear></select>
                 </div>
                 <div class="pd-field">
                     <label for="pdFecha">Fecha</label>
@@ -68,58 +71,57 @@
             </div>
         </section>
 
-        <section class="card-glass p-3">
+        <section class="card-glass p-3 pd-panel-card" id="pdPanelSugerido">
             <div class="pd-panel-head">
-                <h2><i class="fa fa-line-chart"></i> Sugerir desde ventas</h2>
+                <h2><i class="fa fa-line-chart"></i> Pedido sugerido</h2>
             </div>
-            <div class="pd-form">
+            <div class="pd-form pd-form--sugerido">
                 <div class="pd-field">
-                    <label for="pdDesde">Ventas desde</label>
+                    <label for="pdDesde">Desde</label>
                     <input type="date" id="pdDesde" class="form-control" />
                 </div>
                 <div class="pd-field">
-                    <label for="pdHasta">Ventas hasta</label>
+                    <label for="pdHasta">Hasta</label>
                     <input type="date" id="pdHasta" class="form-control" />
                 </div>
                 <div class="pd-field pd-field--action">
                     <label class="pd-label-spacer">&nbsp;</label>
-                    <button class="btn btn-primary w-100" type="button" id="pdSugerir"><i class="fa fa-magic me-1"></i> Calcular sugerido</button>
+                    <button class="btn btn-primary w-100" type="button" id="pdSugerir" title="Generar pedido sugerido">
+                        <i class="fa fa-magic me-1"></i> Generar
+                    </button>
                 </div>
             </div>
             <div id="pdAvisos" class="pd-avisos" hidden></div>
         </section>
     </div>
 
-    <section class="card-glass p-3 mb-3">
+    <section class="card-glass p-3 mb-3 pd-panel-card">
         <div class="pd-panel-head">
-            <div>
-                <h2><i class="fa fa-cubes"></i> A pedir</h2>
-                <p id="pdResumenLineas">Sin líneas</p>
-            </div>
+            <h2><i class="fa fa-cubes"></i> A pedir por presentación</h2>
             <div class="pd-item-pick">
                 <select id="pdItem" class="form-select">
                     <option value="" disabled selected>Agregar insumo, receta o subreceta</option>
                 </select>
             </div>
         </div>
-        <div id="pdLineas"></div>
+        <div id="pdLineas" class="pd-lineas"></div>
         <div class="pd-empty pd-empty--inset" id="pdLineasVacio">
             <span class="pd-empty-icon"><i class="fa fa-cubes"></i></span>
-            <p>Agregá insumos, recetas o subrecetas, o calculá el sugerido con las ventas del local.</p>
+            <p>Sin líneas</p>
         </div>
     </section>
 
-    <section class="card-glass p-3 mb-3">
+    <section class="card-glass p-3 mb-3 pd-panel-card">
         <div class="pd-panel-head">
-            <h2><i class="fa fa-money"></i> Control de pago</h2>
-            <div class="d-flex gap-3 flex-wrap">
-                <div class="cc-stat"><div class="label">Neto</div><div class="value" id="pdNeto">$ 0</div></div>
-                <div class="cc-stat"><div class="label">IVA</div><div class="value" id="pdIvaTot">$ 0</div></div>
-                <div class="cc-stat"><div class="label">Total</div><div class="value" id="pdConIva">$ 0</div></div>
+            <h2><i class="fa fa-shopping-cart"></i> Control de compras</h2>
+            <div class="pd-totales">
+                <div class="pd-total"><span>Neto</span><strong id="pdNeto">$ 0</strong></div>
+                <div class="pd-total"><span>IVA</span><strong id="pdIvaTot">$ 0</strong></div>
+                <div class="pd-total pd-total--main"><span>Total</span><strong id="pdConIva">$ 0</strong></div>
             </div>
         </div>
         <div class="pd-table-wrap">
-            <table class="table dt-dark mb-0">
+            <table class="table dt-dark mb-0 pd-pago-table">
                 <thead>
                     <tr>
                         <th>Proveedor</th>

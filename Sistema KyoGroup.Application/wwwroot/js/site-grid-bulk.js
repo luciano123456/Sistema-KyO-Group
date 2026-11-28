@@ -115,6 +115,18 @@
         return h;
     }
 
+    function ensureBulkBar() {
+        let bar = document.getElementById('kyoBulkBar');
+        if (bar) return bar;
+        bar = document.createElement('div');
+        bar.id = 'kyoBulkBar';
+        bar.className = 'kyo-bulk-bar';
+        bar.setAttribute('role', 'toolbar');
+        bar.setAttribute('aria-label', 'Acciones sobre selección');
+        document.body.appendChild(bar);
+        return bar;
+    }
+
     function ensureFab() {
         let fab = document.getElementById('kyoBulkDeleteFab');
         if (fab) return fab;
@@ -125,7 +137,8 @@
         fab.setAttribute('aria-label', 'Eliminar seleccionados');
         fab.innerHTML = '<i class="fa fa-trash" aria-hidden="true"></i><span class="kyo-bulk-fab__label">Eliminar</span><span class="kyo-bulk-fab__count">(0)</span>';
         fab.hidden = true;
-        document.body.appendChild(fab);
+        // Al final de la barra: Ajustar precios queda a la izquierda de Eliminar
+        ensureBulkBar().appendChild(fab);
         fab.addEventListener('click', onFabClick);
         return fab;
     }
@@ -139,6 +152,16 @@
         return found;
     }
 
+    function syncBulkBarVisibility() {
+        const bar = document.getElementById('kyoBulkBar');
+        if (!bar) return;
+        const any = !!bar.querySelector('.kyo-bulk-fab.is-visible, #fabEliminarPI.show-fab');
+        bar.classList.toggle('is-active', any);
+    }
+
+    // Exponer para que otras pantallas (p.ej. ajuste masivo) usen la misma barra
+    w.KyoBulkBar = { ensure: ensureBulkBar, sync: syncBulkBarVisibility };
+
     function updateFab(st) {
         const fab = ensureFab();
         const active = st && st.selected.size > 0 ? st : getActiveBulkState();
@@ -148,6 +171,7 @@
             fab.classList.remove('is-visible');
             fab.hidden = true;
             fab.dataset.tableId = '';
+            syncBulkBarVisibility();
             return;
         }
         const n = active.selected.size;
@@ -155,6 +179,7 @@
         fab.dataset.tableId = active.table.id || '';
         fab.hidden = false;
         fab.classList.add('is-visible');
+        syncBulkBarVisibility();
     }
 
     function rowIdFromData(data) {

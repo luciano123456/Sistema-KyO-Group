@@ -103,6 +103,15 @@
     }
 
     document.getElementById('pdNuevo').addEventListener('click', () => { window.location.href = '/Pedidos/Editor'; });
+    document.getElementById('pdNuevoSugerido')?.addEventListener('click', () => {
+        window.location.href = '/Pedidos/Editor?sugerido=1';
+    });
+    document.getElementById('pdCargaLocal')?.addEventListener('click', () => {
+        window.location.href = '/Pedidos/CargaLocal';
+    });
+    document.getElementById('pdComparativa')?.addEventListener('click', () => {
+        window.location.href = '/Pedidos/Comparativa';
+    });
     document.getElementById('pdBuscarLista').addEventListener('click', () => cargar().catch(e => errorModal(e.message)));
     document.getElementById('pdLimpiar').addEventListener('click', () => {
         document.getElementById('pdFiltroLocal').value = '0';

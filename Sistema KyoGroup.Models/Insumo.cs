@@ -31,6 +31,17 @@ public partial class Insumo
 
     public decimal? IvaPorc { get; set; }
 
+    /// <summary>
+    /// Factor numerico. Ideal a comprar = neto ÷ Rendimiento.
+    /// El significado lo da <see cref="TipoRendimiento"/>.
+    /// </summary>
+    public decimal Rendimiento { get; set; } = 1m;
+
+    /// <summary>
+    /// 0 Ninguno, 1 Aprovechamiento/merma, 2 Conversion de unidad.
+    /// </summary>
+    public byte TipoRendimiento { get; set; }
+
     public DateTime FechaActualizacion { get; set; }
 
     public int? IdUsuarioRegistra { get; set; }

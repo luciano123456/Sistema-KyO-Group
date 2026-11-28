@@ -472,6 +472,213 @@ namespace SistemaKyoGroup.DAL.Repository
             }
         }
 
+        public async Task<AjusteMasivoResult> AjustarMasivo(
+            List<int> ids,
+            string modo,
+            string accion,
+            string tipoValor,
+            decimal valor,
+            int idUsuario)
+        {
+            var res = new AjusteMasivoResult();
+            var todos = (ids ?? new List<int>()).Where(i => i > 0).Distinct().ToList();
+            if (todos.Count == 0) return res;
+
+            modo = (modo ?? "").Trim().ToLowerInvariant();
+            accion = (accion ?? "").Trim().ToLowerInvariant();
+            tipoValor = (tipoValor ?? "").Trim().ToLowerInvariant();
+
+            if (modo is not ("descuento" or "precio"))
+                throw new ArgumentException("Modo inválido. Usá 'descuento' o 'precio'.");
+            if (modo == "descuento" && accion is not ("fijar" or "sumar" or "restar"))
+                throw new ArgumentException("Acción de descuento inválida.");
+            if (modo == "precio" && accion is not ("subir" or "bajar"))
+                throw new ArgumentException("Acción de precio inválida.");
+            if (modo == "precio" && tipoValor is not ("monto" or "porcentaje"))
+                throw new ArgumentException("Tipo de valor inválido.");
+            if (valor < 0)
+                throw new ArgumentException("El valor no puede ser negativo.");
+            if (modo == "descuento" && accion == "fijar" && valor > 100)
+                throw new ArgumentException("El descuento no puede superar 100%.");
+            if (modo == "precio" && tipoValor == "porcentaje" && valor >= 100 && accion == "bajar")
+                throw new ArgumentException("No se puede bajar el 100% o más (el costo quedaría en cero).");
+
+            var nombre = idUsuario > 0
+                ? await ProveedoresInsumosHistorialHelper.NombreUsuarioAsync(_dbcontext, idUsuario)
+                : null;
+
+            const int TAM = 300;
+            for (var i = 0; i < todos.Count; i += TAM)
+            {
+                var lote = todos.Skip(i).Take(TAM).ToList();
+                await using var tx = await _dbcontext.Database.BeginTransactionAsync();
+                try
+                {
+                    var items = await _dbcontext.ProveedoresInsumosListas
+                        .Where(x => lote.Contains(x.Id))
+                        .ToListAsync();
+
+                    var hallados = items.Select(x => x.Id).ToHashSet();
+                    foreach (var idFaltante in lote.Where(id => !hallados.Contains(id)))
+                    {
+                        res.Fallidos.Add(new AjusteMasivoFallo
+                        {
+                            Id = idFaltante,
+                            Etiqueta = "#" + idFaltante,
+                            Motivo = "No se encontró el ítem."
+                        });
+                    }
+
+                    foreach (var item in items)
+                    {
+                        var etiqueta = string.IsNullOrWhiteSpace(item.Descripcion)
+                            ? "#" + item.Id
+                            : $"{item.Descripcion} (#{item.Id})";
+
+                        var antes = new ProveedoresInsumosLista
+                        {
+                            Id = item.Id,
+                            IdProveedor = item.IdProveedor,
+                            Descripcion = item.Descripcion,
+                            Codigo = item.Codigo,
+                            Costo = item.Costo,
+                            CostoUnitario = item.CostoUnitario,
+                            Cantidad = item.Cantidad,
+                            PorcDesc = item.PorcDesc
+                        };
+
+                        var costo = item.Costo ?? 0m;
+                        var cant = item.Cantidad is > 0 ? item.Cantidad.Value : 1m;
+                        var porc = item.PorcDesc ?? 0m;
+                        if (porc < 0) porc = 0;
+                        if (porc > 100) porc = 100;
+
+                        try
+                        {
+                            if (modo == "descuento")
+                            {
+                                var nuevoPorc = accion switch
+                                {
+                                    "fijar" => valor,
+                                    "sumar" => porc + valor,
+                                    "restar" => porc - valor,
+                                    _ => porc
+                                };
+                                if (nuevoPorc < 0) nuevoPorc = 0;
+                                if (nuevoPorc > 100) nuevoPorc = 100;
+                                item.PorcDesc = decimal.Round(nuevoPorc, 2, MidpointRounding.AwayFromZero);
+                            }
+                            else
+                            {
+                                if (costo <= 0)
+                                {
+                                    res.Fallidos.Add(new AjusteMasivoFallo
+                                    {
+                                        Id = item.Id,
+                                        Etiqueta = etiqueta,
+                                        Motivo = "El ítem no tiene costo para ajustar."
+                                    });
+                                    continue;
+                                }
+
+                                decimal nuevoCosto;
+                                if (tipoValor == "porcentaje")
+                                {
+                                    var factor = accion == "subir"
+                                        ? 1m + (valor / 100m)
+                                        : 1m - (valor / 100m);
+                                    nuevoCosto = costo * factor;
+                                }
+                                else
+                                {
+                                    nuevoCosto = accion == "subir" ? costo + valor : costo - valor;
+                                }
+
+                                if (nuevoCosto <= 0)
+                                {
+                                    res.Fallidos.Add(new AjusteMasivoFallo
+                                    {
+                                        Id = item.Id,
+                                        Etiqueta = etiqueta,
+                                        Motivo = "El ajuste dejaría el costo en cero o negativo."
+                                    });
+                                    continue;
+                                }
+
+                                item.Costo = decimal.Round(nuevoCosto, 4, MidpointRounding.AwayFromZero);
+                                costo = item.Costo.Value;
+                            }
+
+                            porc = item.PorcDesc ?? 0m;
+                            if (porc < 0) porc = 0;
+                            if (porc > 100) porc = 100;
+                            item.PorcDesc = decimal.Round(porc, 2, MidpointRounding.AwayFromZero);
+                            item.CostoUnitario = decimal.Round(
+                                (costo / cant) * (1m - (porc / 100m)),
+                                4,
+                                MidpointRounding.AwayFromZero);
+                            item.FechaActualizacion = DateTime.Now;
+                            if (idUsuario > 0)
+                            {
+                                item.IdUsuarioModifica = idUsuario;
+                                item.FechaModifica = DateTime.Now;
+                            }
+
+                            var huboCambio =
+                                !NumsIgualesAjuste(antes.Costo, item.Costo)
+                                || !NumsIgualesAjuste(antes.CostoUnitario, item.CostoUnitario)
+                                || !NumsIgualesAjuste(antes.PorcDesc, item.PorcDesc);
+
+                            if (!huboCambio)
+                            {
+                                res.SinCambio++;
+                                continue;
+                            }
+
+                            if (idUsuario > 0)
+                            {
+                                ProveedoresInsumosHistorialHelper.AgregarCambioSiCorresponde(
+                                    _dbcontext, antes, item, idUsuario, nombre,
+                                    ProveedoresInsumosHistorialHelper.OrigenAjusteMasivo);
+                            }
+
+                            res.Actualizados++;
+                        }
+                        catch (Exception ex)
+                        {
+                            res.Fallidos.Add(new AjusteMasivoFallo
+                            {
+                                Id = item.Id,
+                                Etiqueta = etiqueta,
+                                Motivo = ex.InnerException?.Message ?? ex.Message
+                            });
+                        }
+                    }
+
+                    await _dbcontext.SaveChangesAsync();
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+                finally
+                {
+                    _dbcontext.ChangeTracker.Clear();
+                }
+            }
+
+            return res;
+        }
+
+        private static bool NumsIgualesAjuste(decimal? a, decimal? b, decimal eps = 0.0001m)
+        {
+            if (!a.HasValue && !b.HasValue) return true;
+            if (!a.HasValue || !b.HasValue) return false;
+            return Math.Abs(a.Value - b.Value) <= eps;
+        }
+
         public async Task<GridResult<ProveedoresInsumosLista>> ListarPaginado(int idProveedor, GridQuery q)
         {
             var baseQuery = _dbcontext.ProveedoresInsumosListas.AsNoTracking();

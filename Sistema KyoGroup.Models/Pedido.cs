@@ -3,6 +3,10 @@ namespace SistemaKyoGroup.Models;
 public static class PedidoEstado
 {
     public const string Borrador = "Borrador";
+    /// <summary>El local está cargando / ya cargó su pedido.</summary>
+    public const string SolicitudLocal = "SolicitudLocal";
+    /// <summary>Compras está revisando y ajustando cantidades.</summary>
+    public const string RevisionCompras = "RevisionCompras";
     public const string Confirmado = "Confirmado";
     public const string Emitido = "Emitido";
     public const string Anulado = "Anulado";
@@ -50,12 +54,17 @@ public class PedidoLinea
     public string? Presentacion { get; set; }
     public string? UnidadMedida { get; set; }
     public decimal PrecioUnitario { get; set; }
+    /// <summary>Cantidad que Compras confirma / emite en la OC.</summary>
     public decimal Cantidad { get; set; }
+    /// <summary>Cantidad pedida por el local (antes del ajuste de Compras).</summary>
+    public decimal? CantidadPedidoLocal { get; set; }
     public string? DiaEntrega { get; set; }
     public string EstadoLinea { get; set; } = "Pendiente";
     public decimal? Stock { get; set; }
     public decimal? ConsumoTeorico { get; set; }
     public string? Observaciones { get; set; }
+    /// <summary>Motivo cuando Compras modifica la cantidad vs el pedido del local.</summary>
+    public string? MotivoAjuste { get; set; }
     public int Orden { get; set; }
 
     public Pedido? Pedido { get; set; }

@@ -11,6 +11,8 @@ public sealed class ItemImportacion
 {
     public string? Codigo { get; set; }
     public string? Descripcion { get; set; }
+    /// <summary>Presentación / envase / formato leído de la lista (si venía en columna aparte).</summary>
+    public string? Presentacion { get; set; }
     public decimal Costo { get; set; }
     public decimal Cantidad { get; set; } = 1;
     public decimal PorcDesc { get; set; }
@@ -45,6 +47,8 @@ public sealed class EstadoItem
     public decimal Nq { get; set; }
     public decimal Np { get; set; }
     public decimal Nu { get; set; }
+    /// <summary>Descripción normalizada (incluye presentación si venía aparte).</summary>
+    public string? Nd { get; set; }
 }
 
 public sealed class PrevisualizacionResultado
@@ -80,6 +84,7 @@ public sealed class CandidatoVinculo
     public int IdInsumo { get; set; }
     public string? Sku { get; set; }
     public string Descripcion { get; set; } = "";
+    public string? Presentacion { get; set; }
     public int Score { get; set; }
     public string Motivo { get; set; } = "";
     /// <summary>"catalogo" (parecido al insumo) o "alias" (parecido a un ítem ya vinculado de otro proveedor).</summary>
@@ -96,6 +101,8 @@ public sealed class SugerenciaVinculo
     public string Proveedor { get; set; } = "";
     public string? Codigo { get; set; }
     public string Descripcion { get; set; } = "";
+    /// <summary>Presentación del ítem de lista si se pudo conservar aparte; si no, suele ir dentro de Descripcion.</summary>
+    public string? Presentacion { get; set; }
     public decimal CostoUnitario { get; set; }
     /// <summary>Los dos mejores candidatos puntúan casi igual: conviene que una persona elija cuál es.</summary>
     public bool Ambigua { get; set; }
@@ -143,6 +150,7 @@ public sealed class ListaPreciosImportService
         public int Index;
         public string? Codigo;
         public string Descripcion = "";
+        public string? Presentacion;
         public decimal Costo, Cantidad, PorcDesc, CostoUnitario;
         public string ClaveCodigo = "";
         public string ClaveDesc = "";
@@ -167,11 +175,14 @@ public sealed class ListaPreciosImportService
         for (var i = 0; i < items.Count; i++)
         {
             var it = items[i] ?? new ItemImportacion();
+            var presentacion = string.IsNullOrWhiteSpace(it.Presentacion) ? null : Recortar(it.Presentacion, 80);
             var n = new ItemNorm
             {
                 Index = i,
                 Codigo = string.IsNullOrWhiteSpace(it.Codigo) ? null : Recortar(it.Codigo, 100),
-                Descripcion = Recortar(it.Descripcion, 150),
+                // ProveedoresInsumosLista no tiene columna Presentacion: se incorpora a Descripcion al guardar.
+                Descripcion = TextoProducto.ComponerParaGuardar(it.Descripcion, presentacion, 150),
+                Presentacion = presentacion,
                 Cantidad = it.Cantidad > 0 ? it.Cantidad : 1,
                 PorcDesc = it.PorcDesc is >= 0 and <= 100 ? it.PorcDesc : 0,
                 Costo = it.Costo,
@@ -288,7 +299,7 @@ public sealed class ListaPreciosImportService
 
         foreach (var n in norm)
         {
-            var est = new EstadoItem { E = n.Estado, Nc = n.Costo, Nq = n.Cantidad, Np = n.PorcDesc, Nu = n.CostoUnitario };
+            var est = new EstadoItem { E = n.Estado, Nc = n.Costo, Nq = n.Cantidad, Np = n.PorcDesc, Nu = n.CostoUnitario, Nd = n.Descripcion };
             if (n.Estado == "x") res.Invalidos++;
             else if (n.Estado == "d") res.Duplicados++;
             else
@@ -473,16 +484,31 @@ public sealed class ListaPreciosImportService
         var res = new SugerenciasResultado { TotalSinVincular = sinVincular.Count };
         if (sinVincular.Count == 0) return res;
 
+        // Presentación del catálogo vive en Insumos_Ficha (Insumo.Presentacion es not-mapped).
         var catalogo = await _db.Insumos.AsNoTracking()
             .Where(i => i.Activo)
-            .Select(i => new { i.Id, i.Sku, i.Descripcion })
+            .Select(i => new
+            {
+                i.Id,
+                i.Sku,
+                i.Descripcion,
+                Presentacion = i.Ficha != null ? i.Ficha.Presentacion : null
+            })
             .ToListAsync();
         res.InsumosCatalogo = catalogo.Count;
         var info = catalogo.ToDictionary(i => i.Id, i => i);
 
         var docs = new List<DocProducto>(catalogo.Count * 2);
         foreach (var i in catalogo)
-            docs.Add(new DocProducto { Id = i.Id, Codigo = i.Sku, Texto = i.Descripcion ?? "", Origen = "catalogo" });
+        {
+            docs.Add(new DocProducto
+            {
+                Id = i.Id,
+                Codigo = i.Sku,
+                Texto = TextoProducto.Combinar(i.Descripcion, i.Presentacion),
+                Origen = "catalogo"
+            });
+        }
 
         // Lo que ya vinculaste enseña: ítems de listas de otros proveedores atados a un insumo funcionan como "sinónimos".
         var alias = await _db.InsumosProveedores.AsNoTracking()
@@ -502,7 +528,8 @@ public sealed class ListaPreciosImportService
             vinculadoPorProveedor.TryAdd((a.IdProveedor, a.IdInsumo), a.Desc ?? "");
         foreach (var a in alias.Where(a => info.ContainsKey(a.IdInsumo)))
         {
-            if (string.Equals(TextoProducto.ClaveDescripcion(a.Desc), TextoProducto.ClaveDescripcion(info[a.IdInsumo].Descripcion), StringComparison.Ordinal))
+            var textoCat = TextoProducto.Combinar(info[a.IdInsumo].Descripcion, info[a.IdInsumo].Presentacion);
+            if (string.Equals(TextoProducto.ClaveDescripcion(a.Desc), TextoProducto.ClaveDescripcion(textoCat), StringComparison.Ordinal))
                 continue;
             docs.Add(new DocProducto
             {
@@ -519,6 +546,7 @@ public sealed class ListaPreciosImportService
         Parallel.For(0, sinVincular.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, k =>
         {
             var l = sinVincular[k];
+            // La descripción de lista ya puede traer la presentación incorporada al importar.
             var cands = indice.Buscar(l.Descripcion ?? "", l.Codigo, 3, minScore);
             calculados[k] = new SugerenciaVinculo
             {
@@ -538,6 +566,7 @@ public sealed class ListaPreciosImportService
                         IdInsumo = c.Id,
                         Sku = ins.Sku,
                         Descripcion = ins.Descripcion ?? "",
+                        Presentacion = ins.Presentacion,
                         Score = c.Score,
                         Motivo = esAlias ? $"parecido a «{c.Texto}» de {c.OrigenDetalle} (ya vinculado)" : c.Motivo,
                         Origen = c.Origen,

@@ -906,3 +906,17 @@ html:not([data-theme="dark"]) .oc-bar-volver { color: var(--oc-txt); border-colo
     .oc-page .oc-actions-bar .btn { flex: 1; }
 }
 html[data-theme="dark"] .oc-page .cc-table { background: rgba(8, 16, 30, 0.45) !important; border-color: rgba(110, 186, 255, 0.2) !important; overflow: hidden; }
+
+/* Multi-local (alta): hint bajo el select */
+.oc-locales-hint {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--oc-muted);
+    line-height: 1.35;
+}
+html[data-theme="dark"] .oc-locales-hint { color: #8eb0d4; }
+.oc-page #Locales + .select2-container .select2-selection--multiple {
+    min-height: var(--oc-input-h);
+    border-radius: var(--oc-radius-sm);
+}

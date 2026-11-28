@@ -1,0 +1,95 @@
+@{
+    Layout = "_LayoutModulo";
+    var idPedido = ViewData["IdPedido"] as int? ?? 0;
+    var idLocal = ViewData["IdLocal"] as int? ?? 0;
+    ViewData["Title"] = "Cargar pedido del local";
+}
+
+@section Estilos {
+    <link href="~/css/Pedidos.css" rel="stylesheet" asp-append-version="true" />
+}
+
+<div class="container page-99 pd-page pd-carga-local" data-id="@idPedido" data-id-local="@idLocal">
+    <div class="cc-header shadow-lg rounded-4 p-4 mb-4">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <a class="btn btn-outline-primary" href="/Pedidos" title="Volver"><i class="fa fa-arrow-left"></i></a>
+            <span class="cc-badge"><i class="fa fa-store"></i></span>
+            <div>
+                <h2 class="m-0 fw-800" id="pdClTitulo">Cargar pedido del local</h2>
+            </div>
+            <div class="ms-auto d-flex gap-2 flex-wrap">
+                <button class="btn btn-outline-primary" type="button" id="pdClSugerir" title="Completa ítems desde ranking (queda como pedido del local)">
+                    <i class="fa fa-magic me-1"></i> Completar con sugerido
+                </button>
+                <button class="btn btn-new" type="button" id="pdClGuardar"><i class="fa fa-check me-1"></i> Guardar pedido</button>
+                <button class="btn btn-primary" type="button" id="pdClEnviar"><i class="fa fa-paper-plane me-1"></i> Enviar a Compras</button>
+            </div>
+        </div>
+    </div>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-panel-head">
+            <h2><i class="fa fa-map-marker"></i> Local</h2>
+        </div>
+        <div class="pd-form">
+            <div class="pd-field pd-field--wide">
+                <label for="pdClLocal">Local</label>
+                <select id="pdClLocal" class="form-select"></select>
+            </div>
+            <div class="pd-field">
+                <label for="pdClFecha">Fecha</label>
+                <input type="date" id="pdClFecha" class="form-control" />
+            </div>
+            <div class="pd-field">
+                <label for="pdClDias">Días a cubrir</label>
+                <input type="number" id="pdClDias" class="form-control" min="1" max="31" value="7" />
+            </div>
+            <div class="pd-field pd-field--action">
+                <label class="pd-label-spacer">&nbsp;</label>
+                <button class="btn btn-outline-primary w-100" type="button" id="pdClAbrir">
+                    <i class="fa fa-folder-open-o me-1"></i> Abrir pedido abierto
+                </button>
+            </div>
+            <div class="pd-field pd-field--full">
+                <label for="pdClNota">Nota</label>
+                <input type="text" id="pdClNota" class="form-control" maxlength="500" placeholder="Semana, observación del local" />
+            </div>
+        </div>
+        <div id="pdClEstado" class="pd-avisos mt-3" hidden></div>
+    </section>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-panel-head">
+            <h2><i class="fa fa-cubes"></i> Pedido del local <span class="pd-inline-count" id="pdClResumen"></span></h2>
+            <div class="pd-item-pick">
+                <select id="pdClItem" class="form-select">
+                    <option value="" disabled selected>Agregar insumo, receta o subreceta</option>
+                </select>
+            </div>
+        </div>
+        <div class="pd-table-wrap">
+            <table class="table dt-dark mb-0 pd-cmp-table" id="pdClTabla">
+                <thead>
+                    <tr>
+                        <th>Ítem</th>
+                        <th class="num">Stock</th>
+                        <th class="num">Teórico</th>
+                        <th class="num">Pedido local</th>
+                        <th class="num">Confirmado Compras</th>
+                        <th>Motivo ajuste</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="pdClBody"></tbody>
+            </table>
+        </div>
+        <div class="pd-empty pd-empty--inset" id="pdClVacio">
+            <span class="pd-empty-icon"><i class="fa fa-store"></i></span>
+            <p>Sin ítems</p>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/PedidosCargaLocal.js" asp-append-version="true"></script>
+}

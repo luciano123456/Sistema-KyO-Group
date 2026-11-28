@@ -132,6 +132,8 @@ namespace SistemaKyoGroup.Application.Controllers
                     StockDely = c.StockDely,
                     StockSalon = c.StockSalon,
                     IvaPorc = c.IvaPorc,
+                    Rendimiento = c.Rendimiento <= 0 ? 1m : c.Rendimiento,
+                    TipoRendimiento = c.TipoRendimiento,
                     Presentacion = c.Presentacion,
                     UnidadesNegocio = c.UnidadesNegocio,
                     ProveedorDestacado = c.ProveedorDestacado,
@@ -355,6 +357,7 @@ namespace SistemaKyoGroup.Application.Controllers
                     InsumosUnidadesNegocios = model.InsumosUnidadesNegocios?.Select(x => new InsumosUnidadesNegocio { IdUnidadNegocio = x.IdUnidadNegocio }).ToList(),
                     InsumosProveedores = model.InsumosProveedores?.Select(x => new InsumosProveedor { IdProveedor = x.IdProveedor, IdListaProveedor = x.IdListaProveedor }).ToList()
                 };
+                AsignarRendimiento(entidad, model.TipoRendimiento, model.Rendimiento);
 
                 var ok = await _InsumosService.Insertar(entidad);
                 return Ok(new { valor = ok, mensaje = ok ? "Insumo registrado correctamente" : "No se pudo registrar el insumo" });
@@ -408,6 +411,7 @@ namespace SistemaKyoGroup.Application.Controllers
                     InsumosUnidadesNegocios = model.InsumosUnidadesNegocios?.Select(x => new InsumosUnidadesNegocio { IdUnidadNegocio = x.IdUnidadNegocio }).ToList(),
                     InsumosProveedores = model.InsumosProveedores?.Select(x => new InsumosProveedor { IdProveedor = x.IdProveedor, IdListaProveedor = x.IdListaProveedor }).ToList()
                 };
+                AsignarRendimiento(entidad, model.TipoRendimiento, model.Rendimiento);
 
                 var ok = await _InsumosService.Actualizar(entidad);
                 return Ok(new { valor = ok, mensaje = ok ? "Insumo modificado correctamente" : "No se pudo modificar el insumo" });
@@ -459,6 +463,8 @@ namespace SistemaKyoGroup.Application.Controllers
                     StockDely = insumo.StockDely,
                     StockSalon = insumo.StockSalon,
                     IvaPorc = insumo.IvaPorc,
+                    Rendimiento = insumo.Rendimiento <= 0 ? 1m : insumo.Rendimiento,
+                    TipoRendimiento = insumo.TipoRendimiento,
                     Presentacion = presentacion,
                     FechaActualizacion = insumo.FechaActualizacion,
                     IdUsuarioRegistra = insumo.IdUsuarioRegistra,
@@ -662,6 +668,16 @@ namespace SistemaKyoGroup.Application.Controllers
 
         private static string? Limpiar(string? texto)
             => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+        private static void AsignarRendimiento(Insumo entidad, byte tipoRaw, decimal factorRaw)
+        {
+            var tipo = Enum.IsDefined(typeof(TipoRendimientoInsumo), tipoRaw)
+                ? (TipoRendimientoInsumo)tipoRaw
+                : TipoRendimientoInsumo.Ninguno;
+            var (t, f) = InsumoRendimiento.Normalizar(tipo, factorRaw);
+            entidad.TipoRendimiento = (byte)t;
+            entidad.Rendimiento = f;
+        }
 
         private static string TextoCatalogos(VMInsumoImportacion p)
         {

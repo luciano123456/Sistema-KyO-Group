@@ -10,6 +10,7 @@ public interface IAnalisisDatosService
     Task<AnalisisReporteDto> ObtenerInsumos(DateTime? fechaDesde, DateTime? fechaHasta);
     Task<AnalisisReporteDto> ObtenerRecetas(DateTime? fechaDesde, DateTime? fechaHasta, int idUnidadNegocio = 0);
     Task<AnalisisReporteDto> ObtenerCuentaCorriente(DateTime? fechaDesde, DateTime? fechaHasta);
+    Task<AnalisisDesperdiciosDto> ObtenerDesperdicios(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0);
 }
 
 public class AnalisisDatosService : IAnalisisDatosService
@@ -35,4 +36,7 @@ public class AnalisisDatosService : IAnalisisDatosService
 
     public Task<AnalisisReporteDto> ObtenerCuentaCorriente(DateTime? fechaDesde, DateTime? fechaHasta)
         => _repo.ObtenerCuentaCorriente(fechaDesde, fechaHasta);
+
+    public Task<AnalisisDesperdiciosDto> ObtenerDesperdicios(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0)
+        => _repo.ObtenerDesperdicios(fechaDesde, fechaHasta, idLocal);
 }

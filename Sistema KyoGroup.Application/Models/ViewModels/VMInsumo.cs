@@ -25,6 +25,10 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
         public bool? StockDely { get; set; }
         public bool? StockSalon { get; set; }
         public decimal? IvaPorc { get; set; }
+        /// <summary>Factor. Ideal = neto ÷ Rendimiento. Ver TipoRendimiento.</summary>
+        public decimal Rendimiento { get; set; } = 1m;
+        /// <summary>0 Ninguno, 1 Aprovechamiento/merma, 2 Conversion.</summary>
+        public byte TipoRendimiento { get; set; }
         public string? Presentacion { get; set; }
 
         public string ProveedorDestacado { get; set; }

@@ -26,17 +26,68 @@
         return x.toISOString().slice(0, 10);
     };
 
+    function localesSeleccionados() {
+        const sel = document.getElementById('pdLocal');
+        if (!sel) return [];
+        const $el = window.jQuery && jQuery(sel);
+        const raw = $el && $el.data('select2') ? $el.val() : Array.from(sel.selectedOptions || []).map(o => o.value);
+        if (Array.isArray(raw)) return raw.map(Number).filter(n => n > 0);
+        const n = Number(raw || 0);
+        return n > 0 ? [n] : [];
+    }
+
+    /** Alta: multi-local → N pedidos. Edición: un solo local (Pedido.IdLocal). */
+    function configurarModoLocales(multi) {
+        const sel = document.getElementById('pdLocal');
+        if (!sel) return;
+        const prev = localesSeleccionados();
+        const $el = window.jQuery && jQuery(sel);
+        if ($el && $el.data('select2')) $el.select2('destroy');
+
+        if (multi) {
+            sel.setAttribute('multiple', 'multiple');
+            sel.setAttribute('data-s2-allow-clear', '');
+        } else {
+            sel.removeAttribute('multiple');
+            sel.removeAttribute('data-s2-allow-clear');
+        }
+
+        const lbl = document.getElementById('pdLocalLabel');
+        if (lbl) lbl.textContent = multi ? 'Locales' : 'Local';
+
+        if (window.KyoSelect2) window.KyoSelect2.init(sel);
+        else if ($el) $el.select2({
+            width: '100%',
+            placeholder: multi ? 'Seleccioná uno o más locales' : 'Elegí un local',
+            allowClear: !!multi
+        });
+
+        if (prev.length) {
+            const val = multi ? prev.map(String) : String(prev[0]);
+            if ($el) $el.val(val).trigger('change');
+            else sel.value = String(prev[0]);
+        }
+    }
+
     async function cargarLocales() {
         const r = await pdFetch('/Locales/Lista');
         const data = await r.json();
         const sel = document.getElementById('pdLocal');
-        sel.innerHTML = '<option value="">Elegí un local</option>';
+        const multi = !id;
+        sel.innerHTML = '';
+        if (!multi) {
+            const ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = 'Elegí un local';
+            sel.appendChild(ph);
+        }
         (data || []).forEach(l => {
             const o = document.createElement('option');
             o.value = l.Id;
             o.textContent = l.Nombre || ('Local ' + l.Id);
             sel.appendChild(o);
         });
+        configurarModoLocales(multi);
     }
 
     function fmtQty(n, digits) {
@@ -109,15 +160,34 @@
                 const row = document.createElement('article');
                 row.className = 'pd-line';
                 const tipo = tipoDe(l);
+                const sug = l.CantidadSugerida != null ? l.CantidadSugerida : null;
+                const pedLocal = l.CantidadPedidoLocal;
+                const ajustado = pedLocal != null && Math.abs(Number(l.Cantidad || 0) - Number(pedLocal)) > 0.0001;
+                const verSug = !!document.getElementById('pdVerSugerido')?.checked;
+                if (ajustado) row.classList.add('pd-line--ajustado');
                 row.innerHTML = `
                     <div class="pd-line-top">
                         <div class="pd-line-main">
                             <div class="pd-line-name"><span class="${claseTipo(tipo)}">${etiquetaTipo(tipo)}</span> ${esc(l.Insumo)}</div>
-                            <div class="pd-line-meta">${esc(l.Sku) || 'Sin SKU'} · ${esc(l.Proveedor) || 'Sin proveedor'}</div>
+                            <div class="pd-line-meta">${esc(l.Sku) || 'Sin SKU'} · ${esc(l.Proveedor) || 'Sin proveedor'}${l.Presentacion ? ' · ' + esc(l.Presentacion) : ''}</div>
                         </div>
-                        <div class="pd-metrics">
-                            <span>Teórico <b>${l.ConsumoTeorico != null ? fmtQty(l.ConsumoTeorico, 4) : '—'}</b></span>
-                            <span>Stock <b>${l.Stock != null ? fmtQty(l.Stock, 2) : '—'}</b></span>
+                        <div class="pd-metrics" title="Jerarquía: stock · teórico · pedido local · (sugerido)">
+                            <span class="pd-metric pd-metric--stock">
+                                <em>Stock del local</em>
+                                <b>${l.Stock != null ? fmtQty(l.Stock, 2) : '—'}</b>
+                            </span>
+                            <span class="pd-metric pd-metric--teo">
+                                <em>Teórico</em>
+                                <b>${l.ConsumoTeorico != null ? fmtQty(l.ConsumoTeorico, 4) : '—'}</b>
+                            </span>
+                            <span class="pd-metric pd-metric--local">
+                                <em>Pedido local</em>
+                                <b>${pedLocal != null ? fmtQty(pedLocal, 4) : '—'}</b>
+                            </span>
+                            <span class="pd-metric pd-metric--sug" ${verSug ? '' : 'hidden'}>
+                                <em>Sugerido</em>
+                                <b>${sug != null ? fmtQty(sug, 4) : '—'}</b>
+                            </span>
                         </div>
                         <div class="pd-subtotal">${money(sub)}</div>
                         <button type="button" class="pd-del" data-del="${i}" title="Quitar" ${bloqueado ? 'disabled' : ''}><i class="fa fa-times"></i></button>
@@ -126,19 +196,19 @@
                         ${dato('Marca', l.Marca)}
                         ${dato('Presentación', l.Presentacion)}
                         ${dato('UM', l.UnidadMedida)}
-                        <span><em>Precio</em>${money(l.PrecioUnitario)}</span>
+                        <span class="pd-fact-precio"><em>Precio por presentación</em>${money(l.PrecioUnitario)}</span>
                         ${dato('Entrega', l.DiaEntrega)}
-                        <label class="pd-pedir">Pedir<input class="pd-cant" data-k="Cantidad" data-i="${i}" value="${esc(l.Cantidad ?? 0)}" ${bloqueado ? 'disabled' : ''} /></label>
+                        <label class="pd-pedir">A pedir (Compras)<input class="pd-cant" data-k="Cantidad" data-i="${i}" value="${esc(l.Cantidad ?? 0)}" ${bloqueado ? 'disabled' : ''} /></label>
+                        <label class="pd-motivo ${ajustado ? 'pd-motivo--req' : ''}">Motivo ajuste
+                            <input class="pd-motivo-inp" data-k="MotivoAjuste" data-i="${i}" value="${esc(l.MotivoAjuste || '')}" placeholder="${ajustado ? 'Obligatorio si cambiás vs local' : ''}" ${bloqueado ? 'disabled' : ''} />
+                        </label>
                     </div>`;
                 box.appendChild(row);
             });
             body.appendChild(box);
         });
-        const proveedores = grupos.size;
-        document.getElementById('pdResumenLineas').textContent = lineas.length
-            ? lineas.length + (lineas.length === 1 ? ' ítem · ' : ' ítems · ') + proveedores + (proveedores === 1 ? ' proveedor' : ' proveedores')
-            : 'Sin líneas';
-        document.getElementById('pdLineasVacio').hidden = lineas.length > 0;
+        const vacio = document.getElementById('pdLineasVacio');
+        if (vacio) vacio.hidden = lineas.length > 0;
         pintarPago();
     }
 
@@ -154,13 +224,23 @@
         const body = document.getElementById('pdPago');
         body.innerHTML = '';
         let neto = 0;
-        map.forEach((n, prov) => {
-            neto += n;
-            const iva = n * ivaPct / 100;
+        if (!map.size) {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${esc(prov)}</td><td class="text-end">${money(n)}</td><td class="text-end">${money(iva)}</td><td class="text-end">${money(n + iva)}</td>`;
+            tr.innerHTML = `<td colspan="4" class="pd-pago-empty">${
+                lineas.length
+                    ? 'Cargá cantidades en «A pedir (Compras)» para ver el resumen por proveedor.'
+                    : 'Sin líneas para comprar.'
+            }</td>`;
             body.appendChild(tr);
-        });
+        } else {
+            map.forEach((n, prov) => {
+                neto += n;
+                const iva = n * ivaPct / 100;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${esc(prov)}</td><td class="text-end">${money(n)}</td><td class="text-end">${money(iva)}</td><td class="text-end">${money(n + iva)}</td>`;
+                body.appendChild(tr);
+            });
+        }
         const iva = neto * ivaPct / 100;
         document.getElementById('pdNeto').textContent = money(neto);
         document.getElementById('pdIvaTot').textContent = money(iva);
@@ -179,13 +259,19 @@
             if (!lineas[i]) return;
             lineas[i].Cantidad = num(el.value);
         });
+        document.querySelectorAll('#pdLineas [data-k="MotivoAjuste"]').forEach(el => {
+            const i = Number(el.dataset.i);
+            if (!lineas[i]) return;
+            lineas[i].MotivoAjuste = (el.value || '').trim() || null;
+        });
     }
 
-    function payload() {
+    function payload(idLocalOverride) {
         leerInputs();
+        const locales = localesSeleccionados();
         return {
             Id: id,
-            IdLocal: Number(document.getElementById('pdLocal').value || 0),
+            IdLocal: idLocalOverride != null ? idLocalOverride : (locales[0] || 0),
             Fecha: document.getElementById('pdFecha').value,
             DiasCubiertos: formatearSinMiles(document.getElementById('pdDias').value) || 7,
             IvaPorcentaje: num(document.getElementById('pdIva').value),
@@ -197,10 +283,49 @@
 
     async function guardar() {
         if (bloqueado) return advertenciaModal('Este pedido ya no se edita.');
+        const locales = localesSeleccionados();
+        if (!locales.length) return advertenciaModal('Elegí al menos un local.');
+        leerInputs();
+        const sinMotivo = lineas.filter(l =>
+            l.CantidadPedidoLocal != null
+            && Math.abs(Number(l.Cantidad || 0) - Number(l.CantidadPedidoLocal)) > 0.0001
+            && !String(l.MotivoAjuste || '').trim());
+        if (sinMotivo.length) {
+            const ok = await confirmarModal(
+                `Hay ${sinMotivo.length} línea(s) con cantidad distinta al pedido del local y sin motivo. ¿Guardar igual?`,
+                { title: 'Motivo de ajuste', okText: 'Sí, guardar', cancelText: 'Revisar' });
+            if (!ok) return;
+        }
+
+        // Nuevo + varios locales → un pedido por local (mismo detalle). Compatible con IdLocal único.
+        if (!id && locales.length > 1) {
+            let ok = 0;
+            let lastMsg = '';
+            for (const idLocal of locales) {
+                const r = await pdFetch('/Pedidos/Guardar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.assign(payload(idLocal), { Id: 0 }))
+                });
+                const data = await r.json();
+                if (!r.ok || data.valor === false) {
+                    lastMsg = data.mensaje || 'No se pudo guardar.';
+                    continue;
+                }
+                ok++;
+            }
+            if (ok === 0) return errorModal(lastMsg || 'No se pudo guardar ningún pedido.');
+            exitoModal(ok === locales.length
+                ? `Se crearon ${ok} pedidos (uno por local).`
+                : `Se crearon ${ok} de ${locales.length} pedidos.`);
+            window.location.href = '/Pedidos';
+            return;
+        }
+
         const r = await pdFetch('/Pedidos/Guardar', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload())
+            body: JSON.stringify(payload(locales[0]))
         });
         const data = await r.json();
         if (!r.ok || data.valor === false) return errorModal(data.mensaje || 'No se pudo guardar.');
@@ -208,13 +333,21 @@
         root.dataset.id = id;
         document.getElementById('pdTitulo').textContent = 'Pedido #' + id;
         history.replaceState(null, '', '/Pedidos/Editor/' + id);
+        configurarModoLocales(false);
+        const $loc = window.jQuery && jQuery('#pdLocal');
+        if ($loc) $loc.val(String(locales[0])).trigger('change');
+        else document.getElementById('pdLocal').value = String(locales[0]);
         exitoModal(data.mensaje || 'Pedido guardado.');
     }
 
     async function sugerir() {
         if (bloqueado) return advertenciaModal('Este pedido ya no se edita.');
-        const idLocal = document.getElementById('pdLocal').value;
-        if (!idLocal) return advertenciaModal('Elegí el local.');
+        const locales = localesSeleccionados();
+        if (!locales.length) return advertenciaModal('Elegí el local.');
+        if (locales.length > 1) {
+            return advertenciaModal('Para el sugerido elegí un solo local (usa stock y ventas de ese local).');
+        }
+        const idLocal = locales[0];
         const desde = document.getElementById('pdDesde').value;
         const hasta = document.getElementById('pdHasta').value;
         const dias = formatearSinMiles(document.getElementById('pdDias').value) || 7;
@@ -226,13 +359,18 @@
         avisos.innerHTML = textos.map(a => `<div>${esc(a)}</div>`).join('');
         avisos.hidden = textos.length === 0;
         if ((data.Lineas || []).length === 0) return;
-        if (lineas.length && !(await confirmarModal('Esto reemplaza las líneas actuales por el sugerido.', {
-            title: 'Reemplazar líneas',
-            okText: 'Sí, continuar',
+        if (lineas.length && !(await confirmarModal('Esto reemplaza las líneas actuales por el pedido sugerido del ranking.', {
+            title: 'Pedido sugerido',
+            okText: 'Sí, cargar sugerido',
             cancelText: 'Cancelar'
         }))) return;
-        lineas = data.Lineas;
+        lineas = (data.Lineas || []).map(l => Object.assign({}, l, {
+            CantidadSugerida: l.CantidadSugerida != null ? l.CantidadSugerida : l.Cantidad,
+            CantidadPedidoLocal: l.CantidadPedidoLocal != null ? l.CantidadPedidoLocal : null,
+            MotivoAjuste: l.MotivoAjuste || null
+        }));
         pintar();
+        document.getElementById('pdLineas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     async function emitir() {
@@ -271,7 +409,10 @@
         const r = await pdFetch('/Pedidos/Obtener?id=' + id);
         const p = await r.json();
         if (!r.ok) return errorModal(p.mensaje || 'No se pudo abrir el pedido.');
-        document.getElementById('pdLocal').value = p.IdLocal;
+        configurarModoLocales(false);
+        const $loc = window.jQuery && jQuery('#pdLocal');
+        if ($loc) $loc.val(String(p.IdLocal)).trigger('change');
+        else document.getElementById('pdLocal').value = p.IdLocal;
         document.getElementById('pdFecha').value = iso(p.Fecha);
         document.getElementById('pdDias').value = p.DiasCubiertos || 7;
         document.getElementById('pdIva').value = p.IvaPorcentaje ?? 21;
@@ -325,10 +466,13 @@
             UnidadMedida: it.Unidad || '',
             PrecioUnitario: it.PrecioUnitario,
             Cantidad: 1,
+            CantidadPedidoLocal: null,
             DiaEntrega: it.DiaEntrega || '',
             EstadoLinea: 'Pendiente',
             Stock: null,
-            ConsumoTeorico: null
+            ConsumoTeorico: null,
+            CantidadSugerida: null,
+            MotivoAjuste: null
         });
         pintar();
     }
@@ -378,12 +522,24 @@
     wireItemSelect();
 
     document.getElementById('pdLineas').addEventListener('input', e => {
-        if (!e.target.dataset || e.target.dataset.k !== 'Cantidad') return;
+        if (!e.target.dataset) return;
+        if (e.target.dataset.k === 'MotivoAjuste') {
+            leerInputs();
+            return;
+        }
+        if (e.target.dataset.k !== 'Cantidad') return;
         leerInputs();
         const i = Number(e.target.dataset.i);
         const row = e.target.closest('.pd-line');
         const cell = row?.querySelector('.pd-subtotal');
         if (cell && lineas[i]) cell.textContent = money(Number(lineas[i].Cantidad || 0) * Number(lineas[i].PrecioUnitario || 0));
+        if (lineas[i]) {
+            const ped = lineas[i].CantidadPedidoLocal;
+            const aj = ped != null && Math.abs(Number(lineas[i].Cantidad || 0) - Number(ped)) > 0.0001;
+            row?.classList.toggle('pd-line--ajustado', aj);
+            const lab = row?.querySelector('.pd-motivo');
+            lab?.classList.toggle('pd-motivo--req', aj);
+        }
         pintarPago();
     });
     document.getElementById('pdLineas').addEventListener('click', e => {
@@ -395,6 +551,10 @@
     });
 
     document.getElementById('pdIva').addEventListener('input', pintarPago);
+    document.getElementById('pdVerSugerido')?.addEventListener('change', () => {
+        leerInputs();
+        pintar();
+    });
     document.getElementById('pdGuardar').addEventListener('click', () => guardar().catch(e => errorModal(e.message)));
     document.getElementById('pdSugerir').addEventListener('click', () => sugerir().catch(e => errorModal(e.message)));
     document.getElementById('pdEmitir').addEventListener('click', () => emitir().catch(e => errorModal(e.message)));
@@ -406,6 +566,14 @@
     document.getElementById('pdFecha').value = iso(hoy);
     document.getElementById('pdHasta').value = iso(hoy);
     document.getElementById('pdDesde').value = iso(hace);
+
+    const params = new URLSearchParams(window.location.search);
+    const modoSugerido = params.get('sugerido') === '1';
+    if (modoSugerido) {
+        const panel = document.getElementById('pdPanelSugerido');
+        panel?.classList.add('pd-panel-sugerido--focus');
+        setTimeout(() => panel?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+    }
 
     Promise.all([cargarLocales(), cargarEstados('Borrador'), cargarCatalogo()])
         .then(() => { if (id) return abrir(); })

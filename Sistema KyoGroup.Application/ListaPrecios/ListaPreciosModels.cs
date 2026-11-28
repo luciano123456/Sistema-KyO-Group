@@ -42,6 +42,12 @@ public sealed class TablaDetectada
     public decimal? DescuentoFijo { get; set; }
     public string? Nota { get; set; }
     public bool Inferida { get; set; }
+    /// <summary>El mapeo no es seguro: el usuario debe confirmar qué columna es nombre/precio.</summary>
+    public bool RequiereRevision { get; set; }
+    /// <summary>Preguntas/avisos en español para mostrar arriba de la grilla.</summary>
+    public List<string> Dudas { get; set; } = new();
+    /// <summary>Paralelo a <see cref="Roles"/>: true = la asignación es dudosa (encabezado débil o inferido).</summary>
+    public List<bool> RolesDudosos { get; set; } = new();
 }
 
 public sealed class ProveedorSugerido

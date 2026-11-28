@@ -288,6 +288,100 @@
     </div>
 </div>
 
+<!-- Modal Ajuste masivo (descuento / subir-bajar precios) -->
+<div class="modal fade" id="modalAjusteMasivoPI" tabindex="-1" aria-labelledby="modalAjusteMasivoPILabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content pi-ajuste-modal">
+            <div class="modal-header colorEncabezado pi-ajuste-header">
+                <div class="pi-ajuste-header__text">
+                    <h5 class="modal-title fw-bold" id="modalAjusteMasivoPILabel">
+                        <i class="fa fa-percent me-2" aria-hidden="true"></i>Ajuste masivo
+                    </h5>
+                    <p class="pi-ajuste-sel mb-0">
+                        Vas a aplicar el cambio a <strong id="piAjusteCount">0</strong> ítem(s) seleccionado(s).
+                    </p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body pi-ajuste-body">
+                <div class="pi-ajuste-tabs" role="tablist" aria-label="Tipo de ajuste">
+                    <button type="button" class="pi-ajuste-tab is-active" data-modo="descuento" id="piTabDesc">
+                        <i class="fa fa-tag" aria-hidden="true"></i>
+                        <span>Descuento %</span>
+                    </button>
+                    <button type="button" class="pi-ajuste-tab" data-modo="precio" id="piTabPrecio">
+                        <i class="fa fa-line-chart" aria-hidden="true"></i>
+                        <span>Subir / bajar precio</span>
+                    </button>
+                </div>
+
+                <div class="pi-ajuste-panel" id="piPanelDesc">
+                    <div class="pi-ajuste-fields">
+                        <div class="pi-ajuste-field">
+                            <label class="form-label" for="piDescAccion">Acción</label>
+                            <select id="piDescAccion" class="form-select">
+                                <option value="fijar" selected>Fijar descuento en</option>
+                                <option value="sumar">Sumar al descuento actual</option>
+                                <option value="restar">Restar del descuento actual</option>
+                            </select>
+                        </div>
+                        <div class="pi-ajuste-field">
+                            <label class="form-label" for="piDescValor">Porcentaje</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="piDescValor" inputmode="decimal" placeholder="0" value="0" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="pi-ajuste-hint mb-0">
+                        Recalcula el costo unitario con el nuevo % de descuento, sin tocar el costo total.
+                    </p>
+                </div>
+
+                <div class="pi-ajuste-panel d-none" id="piPanelPrecio">
+                    <div class="pi-ajuste-fields pi-ajuste-fields--3">
+                        <div class="pi-ajuste-field">
+                            <label class="form-label" for="piPrecioAccion">Dirección</label>
+                            <select id="piPrecioAccion" class="form-select">
+                                <option value="subir" selected>Subir</option>
+                                <option value="bajar">Bajar</option>
+                            </select>
+                        </div>
+                        <div class="pi-ajuste-field">
+                            <label class="form-label" for="piPrecioTipo">Tipo</label>
+                            <select id="piPrecioTipo" class="form-select">
+                                <option value="porcentaje" selected>Porcentaje</option>
+                                <option value="monto">Monto fijo ($)</option>
+                            </select>
+                        </div>
+                        <div class="pi-ajuste-field">
+                            <label class="form-label" for="piPrecioValor">Valor</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="piPrecioValor" inputmode="decimal" placeholder="0" value="0" />
+                                <span class="input-group-text" id="piPrecioUnidad">%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="pi-ajuste-hint mb-0">
+                        Ajusta el costo total y recalcula el unitario manteniendo el % de descuento de cada ítem.
+                    </p>
+                </div>
+
+                <div id="piAjustePreview" class="pi-ajuste-preview" aria-live="polite"></div>
+                <div id="piAjusteError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+            <div class="modal-footer pi-ajuste-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa fa-times"></i> Cancelar
+                </button>
+                <button type="button" class="btn btn-new" id="btnAplicarAjustePI" onclick="aplicarAjusteMasivoPI()">
+                    <i class="fa fa-check"></i> Aplicar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <partial name="~/Views/ProveedoresInsumos/_ImportadorInteligente.cshtml" />
 
 <partial name="~/Views/Utils/Modals.cshtml" />

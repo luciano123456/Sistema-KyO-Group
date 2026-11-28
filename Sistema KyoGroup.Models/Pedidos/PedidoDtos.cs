@@ -55,12 +55,19 @@ public class PedidoLineaDto
     public string? Presentacion { get; set; }
     public string? UnidadMedida { get; set; }
     public decimal PrecioUnitario { get; set; }
+    /// <summary>Cantidad confirmada por Compras (la que se emite en OC).</summary>
     public decimal Cantidad { get; set; }
+    /// <summary>Cantidad pedida por el local.</summary>
+    public decimal? CantidadPedidoLocal { get; set; }
     public string? DiaEntrega { get; set; }
     public string EstadoLinea { get; set; } = "Pendiente";
     public decimal? Stock { get; set; }
     public decimal? ConsumoTeorico { get; set; }
+    /// <summary>Cantidad a pedir calculada desde ranking (se setea al sugerir; no requiere columna propia).</summary>
+    public decimal? CantidadSugerida { get; set; }
     public string? Observaciones { get; set; }
+    /// <summary>Motivo de ajuste de Compras vs pedido del local.</summary>
+    public string? MotivoAjuste { get; set; }
     public int Orden { get; set; }
 }
 
@@ -73,7 +80,51 @@ public class PedidoGuardarDto
     public string? Estado { get; set; }
     public string? Nota { get; set; }
     public decimal IvaPorcentaje { get; set; } = 21m;
+    /// <summary>Si true, el local está cargando: prioriza CantidadPedidoLocal y no pisa ajustes de Compras.</summary>
+    public bool ModoCargaLocal { get; set; }
     public List<PedidoLineaDto> Lineas { get; set; } = new();
+}
+
+public class PedidoComparativaLineaDto
+{
+    public int IdPedido { get; set; }
+    public int IdLinea { get; set; }
+    public int IdLocal { get; set; }
+    public string Local { get; set; } = "";
+    public string EstadoPedido { get; set; } = "";
+    public DateTime Fecha { get; set; }
+    public string Tipo { get; set; } = "Insumo";
+    public int IdInsumo { get; set; }
+    public int? IdReceta { get; set; }
+    public int? IdSubReceta { get; set; }
+    public string Sku { get; set; } = "";
+    public string Insumo { get; set; } = "";
+    public string Proveedor { get; set; } = "";
+    public string? Presentacion { get; set; }
+    public string? UnidadMedida { get; set; }
+    public decimal? Stock { get; set; }
+    public decimal? ConsumoTeorico { get; set; }
+    public decimal? CantidadPedidoLocal { get; set; }
+    public decimal Cantidad { get; set; }
+    public decimal? CantidadSugerida { get; set; }
+    public string? MotivoAjuste { get; set; }
+    public bool Ajustado => CantidadPedidoLocal.HasValue
+        && Math.Abs(Cantidad - CantidadPedidoLocal.Value) > 0.0001m;
+}
+
+public class PedidoAjusteLineaDto
+{
+    public int IdPedido { get; set; }
+    public int IdLinea { get; set; }
+    public decimal Cantidad { get; set; }
+    public string? MotivoAjuste { get; set; }
+}
+
+public class PedidoAjustesDto
+{
+    public List<PedidoAjusteLineaDto> Lineas { get; set; } = new();
+    /// <summary>Si true, marca los pedidos tocados como RevisionCompras.</summary>
+    public bool MarcarRevisionCompras { get; set; } = true;
 }
 
 public class PedidoSugeridoDto

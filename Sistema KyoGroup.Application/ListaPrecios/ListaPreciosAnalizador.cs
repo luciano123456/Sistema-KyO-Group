@@ -28,6 +28,8 @@ public static class ListaPreciosAnalizador
 
         foreach (var t in res.Tablas.Where(t => t.Inferida))
             res.Avisos.Add($"«{t.Titulo}»: sin encabezados claros, revisá el mapeo de columnas.");
+        foreach (var t in res.Tablas.Where(t => t.RequiereRevision && !t.Inferida))
+            res.Avisos.Add($"«{t.Titulo}»: el mapeo de columnas requiere confirmación (nombre del producto y precio).");
 
         var sug = SugerirProveedores(nombreArchivo, res.TextosCabecera, proveedores);
         res.ProveedorSugerido = sug.Principal;

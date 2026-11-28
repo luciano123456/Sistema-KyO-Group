@@ -783,6 +783,53 @@ namespace SistemaKyoGroup.Application.Controllers
         }
 
         [HttpPost]
+        public async Task<IActionResult> AjustarMasivo([FromBody] VMAjusteMasivoProveedoresInsumos payload)
+        {
+            if (payload == null || payload.Ids == null || payload.Ids.Count == 0)
+                return BadRequest(new { valor = false, mensaje = "Seleccioná al menos un ítem." });
+
+            var userId = User.GetUserId() ?? 0;
+            if (userId <= 0)
+                return Unauthorized(new { valor = false, mensaje = "Sesión inválida." });
+
+            try
+            {
+                var r = await _ProveedoresInsumosService.AjustarMasivo(
+                    payload.Ids,
+                    payload.Modo,
+                    payload.Accion,
+                    payload.TipoValor,
+                    payload.Valor,
+                    userId);
+
+                const int maxDetalle = 12;
+                var fallidos = r.Fallidos.Take(maxDetalle)
+                    .Select(f => new { id = f.Id, etiqueta = f.Etiqueta, motivo = f.Motivo })
+                    .ToList();
+
+                string? mensaje = null;
+                if (r.Actualizados == 0 && r.Fallidos.Count > 0)
+                    mensaje = r.Fallidos[0].Motivo;
+                else if (r.Actualizados == 0 && r.SinCambio > 0)
+                    mensaje = "Ningún ítem cambió con esos valores.";
+
+                return Ok(new
+                {
+                    valor = r.Actualizados > 0,
+                    actualizados = r.Actualizados,
+                    sinCambio = r.SinCambio,
+                    totalFallidos = r.Fallidos.Count,
+                    fallidos,
+                    mensaje
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { valor = false, mensaje = ex.Message });
+            }
+        }
+
+        [HttpPost]
         public async Task<IActionResult> EliminarMasivo([FromBody] VMProveedoresInsumosMasivo payload)
         {
             if (payload == null || payload.ids == null || payload.ids.Count == 0)

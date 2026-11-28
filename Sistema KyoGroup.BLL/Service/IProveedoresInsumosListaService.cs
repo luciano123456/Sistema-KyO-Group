@@ -1,4 +1,4 @@
-using SistemaKyoGroup.DAL.Grid;
+﻿using SistemaKyoGroup.DAL.Grid;
 using SistemaKyoGroup.Models;
 using SistemaKyoGroup.Models.Common;
 
@@ -15,6 +15,13 @@ namespace SistemaKyoGroup.BLL.Service
         Task<bool> ImportarDesdeLista(int idProveedor, List<ProveedoresInsumosLista> lista);
         Task<bool> EliminarMasivo(List<int> ids);
         Task<EliminacionMasivaResult> EliminarMasivoDetallado(List<int> ids, bool cascade = false);
+        Task<AjusteMasivoResult> AjustarMasivo(
+            List<int> ids,
+            string modo,
+            string accion,
+            string tipoValor,
+            decimal valor,
+            int idUsuario);
         Task<GridResult<ProveedoresInsumosLista>> ListarPaginado(int idProveedor, GridQuery query);
     }
 }

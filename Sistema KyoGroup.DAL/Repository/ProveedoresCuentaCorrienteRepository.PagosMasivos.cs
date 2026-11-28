@@ -24,11 +24,18 @@ namespace SistemaKyoGroup.DAL.Repository
 
             var compras = await _db.Compras.AsNoTracking()
                 .Where(c => idsCompra.Contains(c.Id))
-                .Select(c => new { c.Id, c.Fecha, Local = c.IdLocalNavigation.Nombre })
+                .Select(c => new
+                {
+                    c.Id,
+                    c.Fecha,
+                    Local = c.IdLocalNavigation.Nombre,
+                    c.TipoFactura,
+                    c.NroFactura
+                })
                 .ToListAsync();
             var compraPorId = compras.ToDictionary(
                 c => c.Id,
-                c => (Fecha: c.Fecha, Local: (string?)c.Local));
+                c => (Fecha: c.Fecha, Local: (string?)c.Local, TipoFactura: c.TipoFactura, NroFactura: c.NroFactura));
 
             var items = await _db.ComprasInsumos.AsNoTracking()
                 .Where(d => idsCompra.Contains(d.IdCompra))
@@ -83,6 +90,8 @@ namespace SistemaKyoGroup.DAL.Repository
                             IdCompra = x.IdCompra,
                             Fecha = cab.Fecha == default ? x.Fecha : cab.Fecha,
                             Local = cab.Local,
+                            TipoFactura = cab.TipoFactura,
+                            NroFactura = cab.NroFactura,
                             Importe = x.Importe,
                             Pagado = x.Pagado,
                             Pendiente = x.Pendiente,

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SistemaKyoGroup.Application.Extensions;
 using SistemaKyoGroup.BLL.Service;
 using SistemaKyoGroup.Models;
+using SistemaKyoGroup.Models.Common;
 
 namespace SistemaKyoGroup.Application.Controllers
 {
@@ -33,15 +34,49 @@ namespace SistemaKyoGroup.Application.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Movimientos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? tipoMov, string? texto)
+        public async Task<IActionResult> Movimientos(int idProveedor = 0, DateTime? fechaDesde = null, DateTime? fechaHasta = null, string? tipoMov = null, string? texto = null)
         {
+            // idProveedor <= 0 = todos los proveedores (vista consolidada)
             var movs = await _service.Movimientos(idProveedor, fechaDesde, fechaHasta, tipoMov, texto);
-            return Ok(movs);
+            var idsCompra = movs
+                .Where(m => string.Equals(m.TipoMov, CuentaCorrienteTipoMov.Compra, StringComparison.OrdinalIgnoreCase) && m.IdMov > 0)
+                .Select(m => m.IdMov)
+                .Distinct()
+                .ToList();
+            var facturas = await _service.FacturasDeCompras(idsCompra);
+
+            return Ok(movs.Select(m =>
+            {
+                string? tipoFactura = null;
+                string? nroFactura = null;
+                if (string.Equals(m.TipoMov, CuentaCorrienteTipoMov.Compra, StringComparison.OrdinalIgnoreCase)
+                    && facturas.TryGetValue(m.IdMov, out var fac))
+                {
+                    tipoFactura = fac.TipoFactura;
+                    nroFactura = fac.NroFactura;
+                }
+
+                return new
+                {
+                    m.Id,
+                    m.IdProveedor,
+                    ProveedorNombre = m.IdProveedorNavigation?.Nombre,
+                    m.Fecha,
+                    m.TipoMov,
+                    m.IdMov,
+                    m.Concepto,
+                    m.Debe,
+                    m.Haber,
+                    TipoFactura = tipoFactura,
+                    NroFactura = nroFactura
+                };
+            }));
         }
 
         [HttpGet]
-        public async Task<IActionResult> Resumen(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? tipoMov, string? texto)
+        public async Task<IActionResult> Resumen(int idProveedor = 0, DateTime? fechaDesde = null, DateTime? fechaHasta = null, string? tipoMov = null, string? texto = null)
         {
+            // idProveedor <= 0 = resumen consolidado de todos
             var res = await _service.ResumenCompleto(idProveedor, fechaDesde, fechaHasta, tipoMov, texto);
             return Ok(res);
         }

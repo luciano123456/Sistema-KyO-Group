@@ -162,7 +162,9 @@ namespace SistemaKyoGroup.DAL.Repository
                     model.IdProveedor,
                     model.Id,
                     model.SubtotalFinal,
-                    model.Fecha);
+                    model.Fecha,
+                    model.NroFactura,
+                    model.TipoFactura);
 
                 await _costoPropagacion.PropagarDesdeCompra(model, model.IdUsuarioRegistra);
 
@@ -177,11 +179,14 @@ namespace SistemaKyoGroup.DAL.Repository
                     var nombre = await EntidadHistorialHelper.NombreUsuarioAsync(_db, uid);
                     var cant = model.ComprasInsumos?.Count ?? 0;
                     var provNom = await EntidadHistorialHelper.NombreFkAsync(_db, "Proveedor", model.IdProveedor);
+                    var fac = string.IsNullOrWhiteSpace(model.NroFactura)
+                        ? ""
+                        : $" Factura: {(string.IsNullOrWhiteSpace(model.TipoFactura) ? "" : model.TipoFactura + " ")}{model.NroFactura.Trim()}.";
                     EntidadHistorialHelper.Agregar(
                         _db, EntidadHistorialHelper.Compra, model.Id,
                         EntidadHistorialHelper.AccionCreacion,
                         $"Alta de compra #{model.Id}",
-                        $"Proveedor: {provNom}. Total: {EntidadHistorialHelper.S(model.SubtotalFinal)}. Ítems: {cant}. OC: {model.IdOrdenCompra}.",
+                        $"Proveedor: {provNom}. Total: {EntidadHistorialHelper.S(model.SubtotalFinal)}. Ítems: {cant}. OC: {model.IdOrdenCompra}.{fac}",
                         uid, nombre);
                     await _db.SaveChangesAsync();
                 }
@@ -294,14 +299,18 @@ namespace SistemaKyoGroup.DAL.Repository
                         existente.IdProveedor,
                         existente.Id,
                         existente.SubtotalFinal,
-                        existente.Fecha);
+                        existente.Fecha,
+                        existente.NroFactura,
+                        existente.TipoFactura);
                 }
                 else
                 {
                     await _cuentaCorriente.ActualizarMovimientoCompra(
                         existente.Id,
                         existente.SubtotalFinal,
-                        existente.Fecha);
+                        existente.Fecha,
+                        existente.NroFactura,
+                        existente.TipoFactura);
                 }
 
                 await _costoPropagacion.PropagarDesdeCompra(existente, idUsuario);
@@ -324,7 +333,9 @@ namespace SistemaKyoGroup.DAL.Repository
                     var despues = EntidadHistorialHelper.Snapshot(
                         ("Proveedor", provDespues),
                         ("Total", existente.SubtotalFinal),
-                        ("Ítems", itemsNuevos));
+                        ("Ítems", itemsNuevos),
+                        ("NroFactura", existente.NroFactura ?? ""),
+                        ("TipoFactura", existente.TipoFactura ?? ""));
                     EntidadHistorialHelper.AgregarSiCambio(
                         _db, EntidadHistorialHelper.Compra, existente.Id,
                         $"compra #{existente.Id}", antes, despues, idUsuario, nombre);
@@ -371,6 +382,11 @@ namespace SistemaKyoGroup.DAL.Repository
                 await _costoPropagacion.RevertirDesdeCompra(id, idUsuario);
                 await _cuentaCorriente.EliminarMovimientosCompra(id);
                 await _stock.RevertirCompraAsync(id, idUsuario);
+
+                var adj = await _db.ComprasAdjuntos
+                    .Where(x => x.IdCompra == id)
+                    .ToListAsync();
+                if (adj.Count > 0) _db.ComprasAdjuntos.RemoveRange(adj);
 
                 var det = await _db.ComprasInsumos
                     .Where(x => x.IdCompra == id)

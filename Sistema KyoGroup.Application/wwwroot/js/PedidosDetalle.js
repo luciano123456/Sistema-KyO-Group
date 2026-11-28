@@ -16,24 +16,43 @@
 
     function tablaLineas(lineas) {
         const hayStock = lineas.some((l) => l.Stock !== null && l.Stock !== undefined || l.ConsumoTeorico !== null && l.ConsumoTeorico !== undefined);
+        const hayPedidoLocal = lineas.some((l) => l.CantidadPedidoLocal !== null && l.CantidadPedidoLocal !== undefined);
         const cols = [
             {
                 t: 'Ítem', celda: (l) => {
                     const detalle = [l.Marca, l.Presentacion].filter(Boolean).map(esc).join(' · ');
-                    return `<span class="rd-tipo" title="${esc(ETIQUETA_TIPO[l.Tipo] || l.Tipo)}"><i class="fa fa-${ICONO_TIPO[l.Tipo] || 'cube'}"></i></span><span class="rd-nombre">${esc(l.Insumo)}</span>${l.Sku ? `<span class="rd-sku">${esc(l.Sku)}</span>` : ''}${detalle ? `<span class="rd-sub-txt">${detalle}</span>` : ''}${l.Observaciones ? `<span class="rd-sub-txt"><i class="fa fa-sticky-note-o"></i> ${esc(l.Observaciones)}</span>` : ''}`;
+                    const motivo = l.MotivoAjuste ? `<span class="rd-sub-txt"><i class="fa fa-commenting-o"></i> ${esc(l.MotivoAjuste)}</span>` : '';
+                    return `<span class="rd-tipo" title="${esc(ETIQUETA_TIPO[l.Tipo] || l.Tipo)}"><i class="fa fa-${ICONO_TIPO[l.Tipo] || 'cube'}"></i></span><span class="rd-nombre">${esc(l.Insumo)}</span>${l.Sku ? `<span class="rd-sku">${esc(l.Sku)}</span>` : ''}${detalle ? `<span class="rd-sub-txt">${detalle}</span>` : ''}${l.Observaciones ? `<span class="rd-sub-txt"><i class="fa fa-sticky-note-o"></i> ${esc(l.Observaciones)}</span>` : ''}${motivo}`;
                 }
             },
-            { t: 'Cantidad', num: true, celda: (l) => `<span class="rd-qty">${fmtQty(l.Cantidad)}</span>${l.UnidadMedida ? ` <span class="rd-um">${esc(l.UnidadMedida)}</span>` : ''}` },
-            { t: 'Precio unit.', num: true, celda: (l) => num(l.PrecioUnitario) === 0 ? '<span class="rd-pill rd-pill-warn" title="Sin precio"><i class="fa fa-exclamation-triangle"></i> sin precio</span>' : fmtMoney(l.PrecioUnitario) },
+            { t: 'A pedir (Compras)', num: true, celda: (l) => `<span class="rd-qty">${fmtQty(l.Cantidad)}</span>${l.UnidadMedida ? ` <span class="rd-um">${esc(l.UnidadMedida)}</span>` : ''}` },
+            { t: 'Precio por presentación', num: true, celda: (l) => num(l.PrecioUnitario) === 0 ? '<span class="rd-pill rd-pill-warn" title="Sin precio"><i class="fa fa-exclamation-triangle"></i> sin precio</span>' : fmtMoney(l.PrecioUnitario) },
             { t: 'Subtotal', num: true, celda: (l) => `<span class="rd-strong">${fmtMoney(subtotalLinea(l))}</span>` },
             { t: 'Entrega', celda: (l) => l.DiaEntrega ? esc(l.DiaEntrega) : '<span class="rd-um">—</span>' }
         ];
+        if (hayPedidoLocal) {
+            cols.splice(1, 0, {
+                t: 'Pedido local', num: true,
+                celda: (l) => l.CantidadPedidoLocal === null || l.CantidadPedidoLocal === undefined
+                    ? '<span class="rd-um">—</span>'
+                    : `<span class="rd-strong">${fmtQty(l.CantidadPedidoLocal)}</span>`
+            });
+        }
         if (hayStock) {
-            cols.push({ t: 'Stock', num: true, celda: (l) => l.Stock === null || l.Stock === undefined ? '<span class="rd-um">—</span>' : fmtQty(l.Stock) });
+            cols.push({ t: 'Stock del local', num: true, celda: (l) => l.Stock === null || l.Stock === undefined ? '<span class="rd-um">—</span>' : `<span class="rd-strong">${fmtQty(l.Stock)}</span>` });
             cols.push({ t: 'Consumo teórico', num: true, celda: (l) => l.ConsumoTeorico === null || l.ConsumoTeorico === undefined ? '<span class="rd-um">—</span>' : fmtQty(l.ConsumoTeorico) });
+            cols.push({ t: 'Sugerido', num: true, celda: (l) => l.CantidadSugerida === null || l.CantidadSugerida === undefined ? '<span class="rd-um">—</span>' : fmtQty(l.CantidadSugerida) });
         }
         cols.push({ t: 'Estado', celda: (l) => ui.pill(l.EstadoLinea) });
-        return ui.tabla(cols, lineas, { claseFila: (l) => num(l.PrecioUnitario) === 0 ? 'rd-row-warn' : '' });
+        return ui.tabla(cols, lineas, {
+            claseFila: (l) => {
+                const clases = [];
+                if (num(l.PrecioUnitario) === 0) clases.push('rd-row-warn');
+                if (l.CantidadPedidoLocal != null && Math.abs(num(l.Cantidad) - num(l.CantidadPedidoLocal)) > 0.0001)
+                    clases.push('rd-row-ajustado');
+                return clases.join(' ');
+            }
+        });
     }
 
     function html(d) {

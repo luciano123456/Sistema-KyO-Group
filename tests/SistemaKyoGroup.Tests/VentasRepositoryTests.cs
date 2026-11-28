@@ -124,6 +124,41 @@ public class VentasRepositoryTests
     }
 
     [Fact]
+    public async Task ControlDiario_SoloResumen_ComparaContraCierreZ()
+    {
+        await using var db = NuevoContexto();
+        db.Locales.Add(new Local { Id = 12, Nombre = "Local de prueba" });
+        await db.SaveChangesAsync();
+        var repository = new VentasRepository(db);
+        var resumen = new VentaImportacion
+        {
+            IdLocal = 12, NombreArchivo = "resumen.xlsm", HashSHA256 = new string('c', 64), Formato = "KyoDailyConsolidatedV1",
+            TipoFuente = VentaTipoFuente.FuenteConsolidada, Estado = "Confirmada",
+            PeriodoDesde = new DateTime(2026, 8, 1), PeriodoHasta = new DateTime(2026, 8, 1), FechaImportacion = DateTime.Now
+        };
+        db.VentasImportaciones.Add(resumen);
+        await db.SaveChangesAsync();
+        db.VentasSnapshotsDiarios.Add(new VentaSnapshotDiario
+        {
+            IdImportacion = resumen.Id, IdLocal = 12, Fecha = new DateTime(2026, 8, 1),
+            VentaNeta = 500m, CierreZNeto = 500m, EstadoCompletitud = "FuenteConsolidada", HojaOrigen = "HISTORICO"
+        });
+        await db.SaveChangesAsync();
+
+        var result = await repository.ConciliacionesAsync(12, new DateTime(2026, 8, 1), new DateTime(2026, 8, 31));
+
+        Assert.True(result.HayResumenDiario);
+        var dia = Assert.Single(result.Items);
+        Assert.Null(dia.TotalDetalle);
+        Assert.Equal(500m, dia.TotalSnapshot);
+        Assert.Equal(500m, dia.TotalCierreZ);
+        Assert.Equal("Conciliado", dia.Estado);
+        Assert.Equal(1, result.DiasCoinciden);
+        Assert.Equal(1, result.DiasSinTickets);
+        Assert.Equal(0, result.DiasSinResumen);
+    }
+
+    [Fact]
     public async Task DiferenciasDeCobro_SalenDelExcelPorTicket()
     {
         await using var db = NuevoContexto();
@@ -336,12 +371,20 @@ public class VentasRepositoryTests
         var porTotal = await repository.OperacionesGridAsync(Pedido(q => { q.OrderColumn = 10; q.OrderDesc = true; }), null, null, null, locales);
         Assert.Equal(3, porTotal.Total);
         Assert.Equal(new[] { "V-3", "V-1", "V-2" }, porTotal.Items.Select(x => x.IdVenta));
+        Assert.Equal(3, porTotal.Resumen.Cantidad);
+        Assert.Equal(350m, porTotal.Resumen.TotalVendido);
+        Assert.Equal(350m, porTotal.Resumen.TotalCobrado);
+        Assert.Equal(Math.Round(350m / 3m, 10), Math.Round(porTotal.Resumen.TicketPromedio, 10));
 
         var mayores = await repository.OperacionesGridAsync(Pedido(q => q.ColumnSearches[10] = ">=100"), null, null, null, locales);
         Assert.Equal(3, mayores.Total);
         Assert.Equal(2, mayores.Filtered);
+        Assert.Equal(2, mayores.Resumen.Cantidad);
+        Assert.Equal(350m, mayores.Resumen.TotalVendido); // V-1 (100) + V-3 (250); el resumen sigue el filtro de columna
         var exacto = await repository.OperacionesGridAsync(Pedido(q => q.ColumnSearches[10] = "250,00"), null, null, null, locales);
         Assert.Equal("V-3", Assert.Single(exacto.Items).IdVenta);
+        Assert.Equal(250m, exacto.Resumen.TotalVendido);
+        Assert.Equal(1, exacto.Resumen.CantidadActivas);
 
         var porVenta = await repository.OperacionesGridAsync(Pedido(q => q.ColumnSearches[3] = "V-2"), null, null, null, locales);
         Assert.Equal("V-2", Assert.Single(porVenta.Items).IdVenta);
@@ -458,6 +501,59 @@ public class VentasRepositoryTests
         Assert.False(await db.VentasImportaciones.AnyAsync(x => x.IdLocal == 11));
         Assert.Equal(0, await db.VentasOperaciones.CountAsync(x => x.IdLocal == 11));
         Assert.Equal(2, await db.VentasOperaciones.CountAsync(x => x.IdLocal == 12));
+    }
+
+    [Fact]
+    public async Task RankingClientes_AgrupaPorCliente_OrdenaPorMonto_YPermiteDrillDown()
+    {
+        await using var db = NuevoContexto();
+        db.Locales.Add(new Local { Id = 11, Nombre = "Charcas" });
+        await db.SaveChangesAsync();
+        var repository = new VentasRepository(db);
+        var preview = Preview();
+        preview.Operaciones = new()
+        {
+            Operacion("A-1", new DateTime(2026, 7, 1, 20, 0, 0), 400m, "Efectivo-$"),
+            Operacion("A-2", new DateTime(2026, 7, 2, 21, 0, 0), 100m, "Efectivo-$"),
+            Operacion("B-1", new DateTime(2026, 7, 1, 22, 0, 0), 250m, "Tarjeta-$"),
+            Operacion("C-1", new DateTime(2026, 7, 3, 12, 0, 0), 50m, "Efectivo-$")
+        };
+        preview.Operaciones[0].Cliente = "Cliente Top";
+        preview.Operaciones[0].RazonSocial = "Cliente Top";
+        preview.Operaciones[1].Cliente = "Cliente Top";
+        preview.Operaciones[1].RazonSocial = "Cliente Top";
+        preview.Operaciones[2].Cliente = "Cliente Medio";
+        preview.Operaciones[2].RazonSocial = "Cliente Medio";
+        // C-1 queda sin cliente: no debe entrar al ranking.
+        preview.CantidadOperaciones = 4;
+        preview.TotalCalculado = 800m;
+        preview.PeriodoDesde = new DateTime(2026, 7, 1);
+        preview.PeriodoHasta = new DateTime(2026, 7, 3);
+        await repository.ConfirmarDetalleAsync(preview, 11, 1, reemplazar: false);
+
+        var ranking = await repository.RankingClientesAsync(
+            1, 25, 11, new DateTime(2026, 7, 1), new DateTime(2026, 7, 3), null, "monto", new[] { 11 });
+
+        Assert.Equal(2, ranking.ClientesDistintos);
+        Assert.Equal(3, ranking.VentasConCliente);
+        Assert.Equal(750m, ranking.MontoTotalClientes);
+        Assert.Equal(2, ranking.Items.Count);
+        Assert.Equal("Cliente Top", ranking.Items[0].Nombre);
+        Assert.Equal(2, ranking.Items[0].CantidadVentas);
+        Assert.Equal(500m, ranking.Items[0].MontoTotal);
+        Assert.Equal(1, ranking.Items[0].Posicion);
+        Assert.StartsWith("nom|", ranking.Items[0].Clave);
+
+        var ventas = await repository.RankingClienteVentasAsync(
+            ranking.Items[0].Clave, 1, 25, 11, new DateTime(2026, 7, 1), new DateTime(2026, 7, 3), new[] { 11 });
+        Assert.Equal(2, ventas.Total);
+        Assert.Equal(2, ventas.Items.Count);
+        Assert.All(ventas.Items, x => Assert.Equal(11, x.IdLocal));
+
+        var porCantidad = await repository.RankingClientesAsync(
+            1, 25, 11, new DateTime(2026, 7, 1), new DateTime(2026, 7, 3), "Top", "cantidad", new[] { 11 });
+        Assert.Equal(1, porCantidad.ClientesDistintos);
+        Assert.Equal("Cliente Top", Assert.Single(porCantidad.Items).Nombre);
     }
 
     private static SistemaKyoGroupContext NuevoContexto() =>

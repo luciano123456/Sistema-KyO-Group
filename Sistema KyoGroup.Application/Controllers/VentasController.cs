@@ -55,6 +55,8 @@ public class VentasController : Controller
     public IActionResult Calidad() => RedirectToAction(nameof(Index), new { sec = "calidad" });
     [AllowAnonymous]
     public IActionResult Analisis() => RedirectToAction(nameof(Index), new { sec = "analisis" });
+    [AllowAnonymous]
+    public IActionResult Clientes() => RedirectToAction(nameof(Index), new { sec = "clientes" });
 
     [HttpPost]
     [RequestSizeLimit(MaximoSolicitud)]
@@ -323,7 +325,7 @@ public class VentasController : Controller
         }
     }
 
-    /// <summary>Ventas para la grilla (protocolo DataTables).</summary>
+    /// <summary>Ventas cargadas para la grilla (protocolo DataTables) + resumen con los mismos filtros en «resumen».</summary>
     [HttpGet]
     public async Task<IActionResult> OperacionesGrid(int? idLocal = null, DateTime? desde = null, DateTime? hasta = null)
     {
@@ -333,7 +335,7 @@ public class VentasController : Controller
         try
         {
             var result = await _service.OperacionesGridAsync(PedidoGrilla(), idLocal, desde, hasta, locales);
-            return Ok(new { draw, recordsTotal = result.Total, recordsFiltered = result.Filtered, data = result.Items });
+            return Ok(new { draw, recordsTotal = result.Total, recordsFiltered = result.Filtered, data = result.Items, resumen = result.Resumen });
         }
         catch (Exception ex)
         {
@@ -529,6 +531,32 @@ public class VentasController : Controller
         if (error is not null) return error;
         var rango = Rango(desde, hasta);
         return Ok(await _service.LocalesAsync(rango.Desde, rango.Hasta, locales));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RankingClientes(
+        int pagina = 1, int tamano = 25, int? idLocal = null, DateTime? desde = null,
+        DateTime? hasta = null, string? buscar = null, string? orden = "monto")
+    {
+        var (locales, error) = await Alcance(idLocal);
+        if (error is not null) return error;
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.RankingClientesAsync(
+            pagina, tamano, idLocal, rango.Desde, rango.Hasta, buscar, orden, locales));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RankingClienteVentas(
+        string clave, int pagina = 1, int tamano = 25, int? idLocal = null,
+        DateTime? desde = null, DateTime? hasta = null)
+    {
+        if (string.IsNullOrWhiteSpace(clave))
+            return BadRequest(new { mensaje = "Falta el cliente." });
+        var (locales, error) = await Alcance(idLocal);
+        if (error is not null) return error;
+        var rango = Rango(desde, hasta);
+        return Ok(await _service.RankingClienteVentasAsync(
+            clave, pagina, tamano, idLocal, rango.Desde, rango.Hasta, locales));
     }
 
     [HttpGet]

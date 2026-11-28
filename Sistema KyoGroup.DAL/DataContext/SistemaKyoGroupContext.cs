@@ -44,6 +44,8 @@ public partial class SistemaKyoGroupContext : DbContext
 
     public virtual DbSet<ComprasInsumo> ComprasInsumos { get; set; }
 
+    public virtual DbSet<CompraAdjunto> ComprasAdjuntos { get; set; }
+
     public virtual DbSet<Cuenta> Cuentas { get; set; }
 
     public virtual DbSet<CuentasTipo> CuentasTipos { get; set; }
@@ -385,6 +387,12 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.Fecha).HasColumnType("datetime");
             entity.Property(e => e.FechaModifica).HasColumnType("datetime");
             entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+            entity.Property(e => e.TipoFactura)
+                .HasMaxLength(40)
+                .IsUnicode(false);
+            entity.Property(e => e.NroFactura)
+                .HasMaxLength(50)
+                .IsUnicode(false);
             entity.Property(e => e.NotaInterna)
                 .HasMaxLength(500)
                 .IsUnicode(false);
@@ -419,6 +427,32 @@ public partial class SistemaKyoGroupContext : DbContext
                 .HasForeignKey(d => d.IdUsuarioRegistra)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Compras_UsuarioRegistra");
+        });
+
+        modelBuilder.Entity<CompraAdjunto>(entity =>
+        {
+            entity.ToTable("ComprasAdjuntos");
+            entity.Property(e => e.NombreOriginal)
+                .HasMaxLength(260)
+                .IsUnicode(false);
+            entity.Property(e => e.RutaRelativa)
+                .HasMaxLength(500)
+                .IsUnicode(false);
+            entity.Property(e => e.ContentType)
+                .HasMaxLength(120)
+                .IsUnicode(false);
+            entity.Property(e => e.FechaRegistra).HasColumnType("datetime");
+            entity.HasIndex(e => e.IdCompra).HasDatabaseName("IX_ComprasAdjuntos_Compra");
+
+            entity.HasOne(d => d.IdCompraNavigation).WithMany(p => p.ComprasAdjuntos)
+                .HasForeignKey(d => d.IdCompra)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ComprasAdjuntos_Compras");
+
+            entity.HasOne(d => d.IdUsuarioRegistraNavigation).WithMany()
+                .HasForeignKey(d => d.IdUsuarioRegistra)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ComprasAdjuntos_Usuario");
         });
 
         modelBuilder.Entity<ComprasInsumo>(entity =>
@@ -805,6 +839,10 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.CodRubro).HasMaxLength(20).IsUnicode(false);
             entity.Property(e => e.CodProducto).HasMaxLength(40).IsUnicode(false);
             entity.Property(e => e.IvaPorc).HasColumnType("decimal(9, 4)");
+            entity.Property(e => e.Rendimiento)
+                .HasColumnType("decimal(9, 4)")
+                .HasDefaultValue(1m);
+            entity.Property(e => e.TipoRendimiento).HasDefaultValue((byte)0);
             entity.Property(e => e.Activo).HasDefaultValue(true);
             entity.Ignore(e => e.Presentacion);
             entity.Ignore(e => e.ActualizarPresentacion);
@@ -1900,6 +1938,7 @@ public partial class SistemaKyoGroupContext : DbContext
         {
             entity.ToTable("PedidosLineas");
             entity.Property(e => e.Cantidad).HasColumnType("decimal(18, 6)");
+            entity.Property(e => e.CantidadPedidoLocal).HasColumnType("decimal(18, 6)");
             entity.Property(e => e.PrecioUnitario).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.Stock).HasColumnType("decimal(18, 4)");
             entity.Property(e => e.ConsumoTeorico).HasColumnType("decimal(18, 6)");
@@ -1910,6 +1949,7 @@ public partial class SistemaKyoGroupContext : DbContext
             entity.Property(e => e.EstadoLinea).HasMaxLength(20).IsUnicode(false);
             entity.Property(e => e.TipoItem).HasMaxLength(20).IsUnicode(false);
             entity.Property(e => e.Observaciones).HasMaxLength(300);
+            entity.Property(e => e.MotivoAjuste).HasMaxLength(300);
             entity.HasOne(e => e.Insumo).WithMany()
                 .HasForeignKey(e => e.IdInsumo)
                 .IsRequired(false)

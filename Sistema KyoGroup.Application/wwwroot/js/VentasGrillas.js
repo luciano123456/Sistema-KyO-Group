@@ -15,6 +15,10 @@
     const fmtInt = n => Number(n || 0).toLocaleString('es-AR');
     const money = (v, type) => (type === 'display' ? C.money(v) : v);
     const dateCell = (v, type) => (type === 'display' ? (v ? C.date(v) : '') : v);
+    const muted = '<span class="vx-muted">—</span>';
+    const amount = v => (v == null ? muted : C.money(v));
+    const chip = (label, value, cls) => `<div class="vx-sum-item${cls ? ' ' + cls : ''}"><small>${C.esc(label)}</small><strong>${value}</strong></div>`;
+    const plural = (n, one, many) => `${Number(n).toLocaleString('es-AR')} ${Number(n) === 1 ? one : many}`;
 
     function clearState(host) {
         if (!host) return;
@@ -198,6 +202,29 @@
         } catch { /* sin almacenamiento: quedan todas visibles */ }
     }
 
+    /** Totales de lo filtrado (mismas fechas/local/columnas que la grilla; no solo la página). */
+    function opsSummaryHtml(r) {
+        const chips = [
+            chip('Ventas', plural(r.Cantidad || 0, 'ticket', 'tickets')),
+            chip('Total vendido', C.money(r.TotalVendido || 0)),
+            chip('Cobrado', C.money(r.TotalCobrado || 0)),
+            chip('Ticket promedio', C.money(r.TicketPromedio || 0)),
+            chip('Cubiertos', Number(r.Cubiertos || 0).toLocaleString('es-AR'))
+        ];
+        if (Number(r.TotalDescuentos) > 0) chips.push(chip('Descuentos', C.money(r.TotalDescuentos)));
+        if (Number(r.CantidadAnuladas) > 0) chips.push(chip('Anuladas', plural(r.CantidadAnuladas, 'venta', 'ventas'), 'is-warn'));
+        if (Number(r.CantidadNotasCredito) > 0) chips.push(chip('Notas de crédito', plural(r.CantidadNotasCredito, 'venta', 'ventas'), 'is-warn'));
+        return `<div class="vx-sum">${chips.join('')}</div>`;
+    }
+
+    function pintarOperaciones(json) {
+        const host = el('vxOperacionesSummary');
+        if (!host) return;
+        const r = json && json.resumen;
+        // Si el período tiene datos, mostramos el resumen aunque el filtro de columna no deje filas.
+        host.innerHTML = r && json.recordsTotal ? opsSummaryHtml(r) : '';
+    }
+
     function initOperaciones() {
         if (gridOps) return gridOps;
         const table = el('grd_VentasOperaciones');
@@ -227,7 +254,7 @@
             columnDefs: [{ targets: 0, className: 'rp-col-acciones', width: '1%', orderable: false }],
             kyoColumnFilterSkip: [0],
             kyoColumnFilterColumns: filtros,
-            ajax: gridAjax('/Ventas/OperacionesGrid', opsParams, el('vxOperacionesState')),
+            ajax: gridAjax('/Ventas/OperacionesGrid', opsParams, el('vxOperacionesState'), pintarOperaciones),
             columns: [
                 columnaGridAcciones(null, null, id =>
                     `<div class="rp-row-actions" data-id="${id}">
@@ -393,11 +420,6 @@
         hasta: panelField(name, 'hasta')?.value || ''
     });
 
-    const muted = '<span class="vx-muted">—</span>';
-    const amount = v => (v == null ? muted : C.money(v));
-    const chip = (label, value, cls) => `<div class="vx-sum-item${cls ? ' ' + cls : ''}"><small>${C.esc(label)}</small><strong>${value}</strong></div>`;
-    const plural = (n, one, many) => `${Number(n).toLocaleString('es-AR')} ${Number(n) === 1 ? one : many}`;
-
     /** Primera vez que se entra a la pestaña: filtros guardados, locales y recién ahí se arma la grilla. */
     async function ensurePanel(name, init, rangoPorDefecto) {
         const root = panelRoot(name);
@@ -406,7 +428,10 @@
             const g = panelGrids[name];
             if (g) {
                 adjustLater(g);
-                if (panelStale[name]) { panelStale[name] = false; reload(g); }
+                // Siempre recargar al volver a entrar: una carga en segundo plano puede haber
+                // terminado sin marcar la pestaña como «stale» (p. ej. si terminó muy rápido).
+                panelStale[name] = false;
+                reload(g);
             }
             return;
         }
@@ -448,11 +473,11 @@
         let notice = '';
         if (!r.HayResumenDiario) {
             notice = `<div class="vx-notice" role="status"><i class="fa fa-info-circle" aria-hidden="true"></i>
-                <div><strong>Todavía no cargaste el resumen diario.</strong> Cargalo en «Cargar Excel» para comparar. Mientras tanto te mostramos lo que suman los tickets de cada día.</div>
+                <div><strong>Todavía no hay resumen diario cargado.</strong> Con los tickets ya podés ver el control día a día. Cuando cargues el Excel de resumen diario en «Cargar Excel», también comparamos contra ese total y el cierre Z.</div>
                 <button type="button" class="btn btn-sm btn-outline-primary" data-vx-goto="importar">Ir a «Cargar Excel»</button></div>`;
         } else if (!r.DiasConResumen) {
             notice = `<div class="vx-notice" role="status"><i class="fa fa-info-circle" aria-hidden="true"></i>
-                <div><strong>No hay resumen diario cargado para estas fechas${C.localId(panelField('conciliacion', 'local')) ? ' y este local' : ''}.</strong> Probá con otras fechas o cargá el resumen diario en «Cargar Excel».</div></div>`;
+                <div><strong>No hay resumen diario para estas fechas${C.localId(panelField('conciliacion', 'local')) ? ' y este local' : ''}.</strong> Se muestran los tickets igual. Probá con otras fechas o cargá otro período del resumen.</div></div>`;
         }
         return notice + `<div class="vx-sum">
             ${chip('Días con datos', plural(r.Total || 0, 'día', 'días'))}

@@ -66,6 +66,46 @@ public static class TextoProducto
     /// <summary>Clave para detectar "la misma" descripción aunque cambie el orden de espacios/mayúsculas.</summary>
     public static string ClaveDescripcion(string? s) => Limpiar(s);
 
+    /// <summary>
+    /// Junta descripción + presentación para buscar/vincular, sin duplicar si la presentación
+    /// ya está escrita en el nombre (p. ej. "Aceite 5 lt" + "5 lt").
+    /// </summary>
+    public static string Combinar(string? descripcion, string? presentacion)
+    {
+        var d = (descripcion ?? "").Replace('\u00A0', ' ').Trim();
+        d = Regex.Replace(d, @"\s+", " ");
+        var p = (presentacion ?? "").Replace('\u00A0', ' ').Trim();
+        p = Regex.Replace(p, @"\s+", " ");
+        if (p.Length == 0) return d;
+        if (d.Length == 0) return p;
+        if (d.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) return d;
+        return (d + " " + p).Trim();
+    }
+
+    /// <summary>
+    /// Arma la descripción a persistir (máx. <paramref name="max"/>): si hay presentación, se prioriza
+    /// conservarla al recortar (el nombre puede acortarse antes que el formato/envase).
+    /// </summary>
+    public static string ComponerParaGuardar(string? descripcion, string? presentacion, int max = 150)
+    {
+        if (max < 1) return string.Empty;
+        var d = (descripcion ?? "").Replace('\u00A0', ' ').Trim();
+        d = Regex.Replace(d, @"\s+", " ");
+        var p = (presentacion ?? "").Replace('\u00A0', ' ').Trim();
+        p = Regex.Replace(p, @"\s+", " ");
+        if (p.Length == 0) return d.Length <= max ? d : d[..max].TrimEnd();
+        if (p.Length > max) p = p[..max].TrimEnd();
+        if (d.Length == 0) return p;
+        if (d.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0)
+            return d.Length <= max ? d : d[..max].TrimEnd();
+
+        var sep = " ";
+        var room = max - p.Length - sep.Length;
+        if (room < 1) return p;
+        if (d.Length > room) d = d[..room].TrimEnd();
+        return (d + sep + p).Trim();
+    }
+
     public static List<Medida> ExtraerMedidas(string? s)
     {
         var res = new List<Medida>();

@@ -20,9 +20,10 @@ const columnConfig = [
     { index: 12, filterType: 'text' },
     { index: 13, filterType: 'text' },
     { index: 14, filterType: 'text' },
-    { index: 16, filterType: 'text' },
+    { index: 15, filterType: 'text' },
     { index: 17, filterType: 'text' },
     { index: 18, filterType: 'text' },
+    { index: 19, filterType: 'text' },
 ];
 
 let unidadesNegocioSeleccionados = [];
@@ -127,6 +128,13 @@ function guardarCambios() {
             StockDely: $("#chkStockDely").is(":checked"),
             StockSalon: $("#chkStockSalon").is(":checked"),
             IvaPorc: numeroOpcional("#txtIva"),
+            TipoRendimiento: parseInt($("#cboTipoRendimiento").val() || '0', 10) || 0,
+            Rendimiento: (() => {
+                const tipo = parseInt($("#cboTipoRendimiento").val() || '0', 10) || 0;
+                if (tipo === 0) return 1;
+                const n = parseFloat(String($("#txtRendimiento").val() || '').replace(',', '.'));
+                return Number.isFinite(n) && n > 0 ? n : 1;
+            })(),
             IdUnidadMedida: parseInt($("#UnidadesMedida").val()),
             IdCategoria: parseInt($("#Categorias").val()),
             InsumosUnidadesNegocios: unidadesNegocioSeleccionados.map(id => ({ IdUnidadNegocio: id })),
@@ -222,6 +230,11 @@ async function mostrarModal(modelo) {
         $("#txtCodRubro").val(modelo?.CodRubro ?? "");
         $("#txtCodProducto").val(modelo?.CodProducto ?? "");
         $("#txtIva").val(modelo?.IvaPorc ?? "");
+        const tipoRend = Number(modelo?.TipoRendimiento);
+        $("#cboTipoRendimiento").val(Number.isFinite(tipoRend) ? String(tipoRend) : '0');
+        const rend = Number(modelo?.Rendimiento);
+        $("#txtRendimiento").val(Number.isFinite(rend) && rend > 0 ? rend : 1);
+        actualizarUiRendimientoInsumo();
         const chkActivo = document.getElementById("chkActivo");
         const chkDely = document.getElementById("chkStockDely");
         const chkSalon = document.getElementById("chkStockSalon");
@@ -496,6 +509,24 @@ async function initInsumosGrid() {
                 { data: 'StockDely', render: (d, t) => t === 'sort' || t === 'type' ? (d === true ? 1 : d === false ? 0 : -1) : insSiNo(d) },
                 { data: 'StockSalon', render: (d, t) => t === 'sort' || t === 'type' ? (d === true ? 1 : d === false ? 0 : -1) : insSiNo(d) },
                 { data: 'IvaPorc', render: (d, t) => t === 'sort' || t === 'type' ? (d ?? '') : insIva(d) },
+                {
+                    data: 'Rendimiento',
+                    defaultContent: '1',
+                    render: (d, t, row) => {
+                        const n = Number(d);
+                        const v = Number.isFinite(n) && n > 0 ? n : 1;
+                        const tipo = Number(row?.TipoRendimiento ?? 0);
+                        if (t === 'sort' || t === 'type') return v;
+                        if (tipo === 1 && v < 1) {
+                            const merma = Math.round((1 - v) * 100);
+                            return `<span title="Aprovechamiento">Merma ${merma}%</span> <small class="text-muted">(${v})</small>`;
+                        }
+                        if (tipo === 2) {
+                            return `<span title="Conversión">Conv. ${v}</span>`;
+                        }
+                        return '<span class="text-muted">—</span>';
+                    }
+                },
                 { data: 'Stock', title: 'Stock', orderable: false, render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'FechaActualizacion' },
                 { data: 'ProveedorDestacado' },
@@ -519,7 +550,7 @@ async function initInsumosGrid() {
                     text: 'Exportar Excel',
                     filename: 'Reporte Insumos',
                     title: '',
-                    exportOptions: { columns: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14] },
+                    exportOptions: { columns: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15] },
                     className: 'btn-exportar-excel',
                 },
                 {
@@ -551,13 +582,13 @@ async function initInsumosGrid() {
                         }
                         return '';
                     },
-                    targets: [16]
+                    targets: [17]
                 },
                 {
                     render: function (data) {
                         return formatNumber(data);
                     },
-                    targets: [18]
+                    targets: [19]
                 }
             ],
 
@@ -566,10 +597,10 @@ async function initInsumosGrid() {
 
                 await kyoBindColumnFilters(api, {
                     columns: columnConfig,
-                    skipIndexes: [0, 1, 19]
+                    skipIndexes: [0, 1, 20]
                 });
 
-                bindFiltroAsociado(api, 19);
+                bindFiltroAsociado(api, 20);
 
                 configurarOpcionesColumnas();
 
@@ -1071,6 +1102,12 @@ function limpiarModal() {
         el.classList.remove("is-invalid", "is-valid");
     });
 
+    const cboTipo = document.getElementById("cboTipoRendimiento");
+    if (cboTipo) cboTipo.value = "0";
+    const txtRend = document.getElementById("txtRendimiento");
+    if (txtRend) txtRend.value = "1";
+    actualizarUiRendimientoInsumo();
+
     const el = document.getElementById('lblUltimaModif');
     if (el) el.textContent = "";
 
@@ -1098,6 +1135,47 @@ function numeroOpcional(sel) {
     const n = Number(raw);
     return Number.isFinite(n) ? n : null;
 }
+
+/** 0 Ninguno · 1 Aprovechamiento/merma · 2 Conversion */
+function actualizarUiRendimientoInsumo() {
+    const cbo = document.getElementById('cboTipoRendimiento');
+    const tipo = parseInt(cbo?.value || '0', 10);
+    const tipoN = Number.isFinite(tipo) ? tipo : 0;
+    const wrap = document.getElementById('wrapRendimientoFactor');
+    const lbl = document.getElementById('lblRendimientoFactor');
+    const help = document.getElementById('helpRendimientoFactor');
+    const txt = document.getElementById('txtRendimiento');
+    if (!wrap || !lbl || !help || !txt) return;
+
+    if (tipoN === 0) {
+        wrap.classList.add('opacity-50');
+        txt.readOnly = true;
+        txt.value = '1';
+        lbl.textContent = 'Factor';
+        help.textContent = 'No hace falta. La receta ya dice cuánto comprar.';
+        return;
+    }
+
+    wrap.classList.remove('opacity-50');
+    txt.readOnly = false;
+    if (tipoN === 1) {
+        lbl.textContent = 'Cuánto se aprovecha (0 a 1)';
+        help.textContent = 'Ej. salmón 0,60: de 1 kg comprado usás 600 g → 40% se pierde (piel, grasa, etc.).';
+        const n = parseFloat(String(txt.value || '').replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0 || n > 1) txt.value = '0.70';
+        txt.max = '1';
+        txt.step = '0.01';
+    } else {
+        lbl.textContent = 'Cuántas unidades salen de 1 compra';
+        help.textContent = 'Ej. alga nori 100: 1 paquete = 100 láminas. Huevo 12: 1 maple = 12 unidades.';
+        const n = parseFloat(String(txt.value || '').replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0 || n === 1) txt.value = '100';
+        txt.removeAttribute('max');
+        txt.step = '1';
+    }
+}
+
+$(document).on('change', '#cboTipoRendimiento', actualizarUiRendimientoInsumo);
 
 function insSiNo(v) {
     if (v === true || v === 1 || v === "true") return "Sí";

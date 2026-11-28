@@ -771,8 +771,8 @@ table.dataTable.display tbody tr:nth-child(even) td {
     }
 }
 
-/* FAB eliminación masiva — píldora, no círculo */
-.kyo-bulk-fab {
+/* Barra de acciones masivas — Ajustar (izq) + Eliminar (der) */
+.kyo-bulk-bar {
     position: fixed;
     right: 24px;
     bottom: 24px;
@@ -780,19 +780,49 @@ table.dataTable.display tbody tr:nth-child(even) td {
     display: none;
     align-items: center;
     gap: 0.5rem;
-    min-height: 48px;
-    padding: 0.65rem 1.15rem;
+    padding: 0.4rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(90, 70, 90, 0.12);
+    box-shadow: 0 12px 32px rgba(36, 28, 48, 0.18), 0 2px 8px rgba(36, 28, 48, 0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    pointer-events: none;
+}
+.kyo-bulk-bar.is-active,
+.kyo-bulk-bar:has(.kyo-bulk-fab.is-visible),
+.kyo-bulk-bar:has(#fabEliminarPI.show-fab) {
+    display: inline-flex;
+    pointer-events: auto;
+}
+html[data-theme="dark"] .kyo-bulk-bar {
+    background: rgba(12, 22, 40, 0.92);
+    border-color: rgba(110, 186, 255, 0.18);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(62, 197, 255, 0.08);
+}
+
+/* FAB eliminación masiva — píldora, no círculo */
+.kyo-bulk-fab {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 42px;
+    padding: 0.55rem 1.05rem;
     border: none;
     border-radius: 999px;
-    background: linear-gradient(135deg, #e57373, #ef5350);
+    background: #e25555;
     color: #fff;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     font-weight: 600;
     letter-spacing: 0.01em;
-    box-shadow: 0 8px 24px rgba(229, 115, 115, 0.42);
+    box-shadow: 0 4px 14px rgba(226, 85, 85, 0.35);
     cursor: pointer;
     white-space: nowrap;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background 0.15s ease;
 }
 
 .kyo-bulk-fab.is-visible {
@@ -807,45 +837,71 @@ table.dataTable.display tbody tr:nth-child(even) td {
 }
 
 .kyo-bulk-fab:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(229, 115, 115, 0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(226, 85, 85, 0.42);
+    background: #d94848;
     color: #fff;
 }
 
 .kyo-bulk-fab:focus-visible {
     outline: 2px solid #fff;
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 
 .kyo-bulk-fab .fa {
-    font-size: 1rem;
+    font-size: 0.95rem;
 }
 
 .kyo-bulk-fab__count {
     font-variant-numeric: tabular-nums;
-    opacity: 0.95;
+    opacity: 0.92;
+    font-weight: 700;
+}
+
+.kyo-bulk-fab.kyo-bulk-fab--ajuste {
+    background: #3d6fd8;
+    box-shadow: 0 4px 14px rgba(61, 111, 216, 0.35);
+}
+.kyo-bulk-fab.kyo-bulk-fab--ajuste:hover {
+    background: #335fc4;
+    box-shadow: 0 8px 20px rgba(61, 111, 216, 0.42);
+    color: #fff;
+}
+
+html[data-theme="dark"] .kyo-bulk-fab {
+    background: #c94a52;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .kyo-bulk-fab:hover {
+    background: #d4555d;
+}
+html[data-theme="dark"] .kyo-bulk-fab.kyo-bulk-fab--ajuste {
+    background: #3b82f6;
+}
+html[data-theme="dark"] .kyo-bulk-fab.kyo-bulk-fab--ajuste:hover {
+    background: #4b91ff;
 }
 
 /* Legacy FAB ProveedoresInsumos → misma píldora */
 #fabEliminarPI {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    z-index: 1080;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
     display: none !important;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     width: auto !important;
     height: auto !important;
-    min-height: 48px;
-    padding: 0.65rem 1.15rem !important;
+    min-height: 42px;
+    padding: 0.55rem 1.05rem !important;
     border: none;
     border-radius: 999px !important;
-    background: linear-gradient(135deg, #e57373, #ef5350);
+    background: #e25555;
     color: #fff;
-    font-size: 0.95rem;
+    font-size: 0.9rem;
     font-weight: 600;
-    box-shadow: 0 8px 24px rgba(229, 115, 115, 0.42);
+    box-shadow: 0 4px 14px rgba(226, 85, 85, 0.35);
     white-space: nowrap;
 }
 
@@ -854,11 +910,24 @@ table.dataTable.display tbody tr:nth-child(even) td {
 }
 
 @media (max-width: 575.98px) {
-    .kyo-bulk-fab,
-    #fabEliminarPI.show-fab {
+    .kyo-bulk-bar {
         right: 12px;
         bottom: 12px;
-        padding: 0.55rem 0.95rem;
-        font-size: 0.875rem;
+        gap: 0.35rem;
+        padding: 0.3rem;
+        max-width: calc(100vw - 24px);
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    .kyo-bulk-fab,
+    #fabEliminarPI.show-fab {
+        padding: 0.5rem 0.85rem;
+        font-size: 0.825rem;
+        min-height: 38px;
+    }
+    .kyo-bulk-fab__label {
+        max-width: 9.5rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 }

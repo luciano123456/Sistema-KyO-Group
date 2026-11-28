@@ -12,6 +12,9 @@ public interface IPedidosRepository
     Task<PedidoResult> Eliminar(int id, int idUsuario);
     Task<PedidoSugeridoDto> Sugerir(int idLocal, DateTime desde, DateTime hasta, int diasCubiertos);
     Task<PedidoResult> EmitirOrdenes(int idPedido, int idUsuario);
+    Task<List<PedidoComparativaLineaDto>> Comparativa(int idLocal, bool soloAbiertos);
+    Task<PedidoResult> GuardarAjustes(PedidoAjustesDto dto, int idUsuario);
+    Task<PedidoDetalleDto?> ObtenerAbiertoLocal(int idLocal);
     Task<List<InsumoCompraDto>> BuscarInsumos(string texto);
     Task<List<PedidoItemBusquedaDto>> Buscar(string texto, string? tipo);
     Task<List<PedidoItemBusquedaDto>> ListarCatalogo();

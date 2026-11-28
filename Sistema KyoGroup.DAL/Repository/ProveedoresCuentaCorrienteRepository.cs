@@ -23,6 +23,7 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<bool> EliminarMovimiento(int idMovimiento);
         Task<List<DeudaProveedorVista>> ListarDeudaCompras();
         Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra();
+        Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra);
         Task<(bool ok, string mensaje)> RegistrarPagoMasivo(
             DateTime fecha, int idCuenta, string? concepto, string? nota, int idUsuario,
             IReadOnlyList<PagoMasivoItem> items);
@@ -70,8 +71,16 @@ namespace SistemaKyoGroup.DAL.Repository
             return lista;
         }
 
+        /// <summary>idProveedor &lt;= 0 = todos los proveedores.</summary>
         private IQueryable<ProveedoresCuentaCorriente> QueryMovimientos(int idProveedor)
-            => _db.ProveedoresCuentaCorrientes.AsNoTracking().Where(x => x.IdProveedor == idProveedor);
+        {
+            IQueryable<ProveedoresCuentaCorriente> q = _db.ProveedoresCuentaCorrientes
+                .AsNoTracking()
+                .Include(x => x.IdProveedorNavigation);
+            if (idProveedor > 0)
+                q = q.Where(x => x.IdProveedor == idProveedor);
+            return q;
+        }
 
         public async Task<List<ProveedoresCuentaCorriente>> Movimientos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? tipoMov, string? texto)
         {
@@ -87,9 +96,27 @@ namespace SistemaKyoGroup.DAL.Repository
             if (!string.IsNullOrWhiteSpace(tipoMov))
                 query = query.Where(x => x.TipoMov == tipoMov);
             if (!string.IsNullOrWhiteSpace(texto))
-                query = query.Where(x => x.Concepto.Contains(texto));
+            {
+                query = query.Where(x =>
+                    x.Concepto.Contains(texto)
+                    || (x.IdProveedorNavigation != null && x.IdProveedorNavigation.Nombre.Contains(texto)));
+            }
 
             return await query.OrderBy(x => x.Fecha).ThenBy(x => x.Id).ToListAsync();
+        }
+
+        public async Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra)
+        {
+            var ids = (idsCompra ?? Enumerable.Empty<int>()).Where(x => x > 0).Distinct().ToList();
+            if (ids.Count == 0)
+                return new Dictionary<int, (string? TipoFactura, string? NroFactura)>();
+
+            var rows = await _db.Compras.AsNoTracking()
+                .Where(c => ids.Contains(c.Id))
+                .Select(c => new { c.Id, c.TipoFactura, c.NroFactura })
+                .ToListAsync();
+
+            return rows.ToDictionary(x => x.Id, x => (x.TipoFactura, x.NroFactura));
         }
 
         public async Task<decimal> Saldo(int idProveedor)
@@ -124,7 +151,11 @@ namespace SistemaKyoGroup.DAL.Repository
             if (!string.IsNullOrWhiteSpace(tipoMov))
                 query = query.Where(x => x.TipoMov == tipoMov);
             if (!string.IsNullOrWhiteSpace(texto))
-                query = query.Where(x => x.Concepto.Contains(texto));
+            {
+                query = query.Where(x =>
+                    x.Concepto.Contains(texto)
+                    || (x.IdProveedorNavigation != null && x.IdProveedorNavigation.Nombre.Contains(texto)));
+            }
 
             var debe = await query.SumAsync(x => x.Debe);
             var haber = await query.SumAsync(x => x.Haber);

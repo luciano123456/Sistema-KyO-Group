@@ -28,12 +28,13 @@ public static class ListaPreciosDetector
     private static readonly Regex RxCantidad = new(@"^(?:cant|cantidad|uxb|u x b|ux b|un x b\w*|unid\w* x b\w*|und x b\w*|unidades por \w+|u por \w+|pack|x caja|un x caja|x bulto|cant bulto|cantidad bulto|cantidad por bulto)$", RegexOptions.Compiled);
     private static readonly Regex RxCodigo = new(@"^(?:cod|codigo|cod art\w*|cod prod\w*|codigo art\w*|codigo prod\w*|cod interno|codigo interno|sku|ref|referencia|id|nro|numero|n|n°|art|cod\.?)$", RegexOptions.Compiled);
     private static readonly Regex RxAmbiguoCodDesc = new(@"^(?:articulo|articulos|item|items)$", RegexOptions.Compiled);
-    private static readonly Regex RxDesc = new(@"^(?:descripcion|descripcion \w+|detalle|nombre|nombre \w+|producto|productos|denominacion|insumo|insumos|mercaderia|concepto|detalle producto|descripcion del producto|descripcion de articulo)$", RegexOptions.Compiled);
-    private static readonly Regex RxPres = new(@"^(?:presentacion|presentac\w*|pres|formato|envase|contenido|medida|u m|um|unidad de medida|unidad medida|u medida|und medida|tamano|peso|cont|embalaje)$", RegexOptions.Compiled);
+    private static readonly Regex RxDesc = new(@"^(?:descripcion|descripcion \w+|detalle|nombre|nombre \w+|producto|productos|denominacion|insumo|insumos|mercaderia|concepto|detalle producto|descripcion del producto|descripcion de articulo|descrip|articulo descripcion)$", RegexOptions.Compiled);
+    private static readonly Regex RxPres = new(@"^(?:presentacion|presentac\w*|pres|pres comercial|presentacion comercial|formato|formato venta|envase|contenido|medida|u m|um|unidad de medida|unidad medida|u medida|und medida|u de medida|unidad venta|unidad de venta|tamano|tamaño|peso|cont|embalaje|packing|pack size|capacidad)$", RegexOptions.Compiled);
     private static readonly Regex RxCat = new(@"^(?:categoria|categorias|rubro|familia|linea|grupo|bodega|bodegas|seccion|tipo|clase|subrubro|sub rubro|marca|subfamilia|sub categoria|subcategoria)$", RegexOptions.Compiled);
     // Frase corta (hasta 5 palabras) que contiene una palabra típica de precio: evita confundir descripciones largas con encabezados.
-    private static readonly Regex RxPrecio = new(@"^(?:\w+\s+){0,2}(?:precio|precios|prec|s iva|c iva|sin iva|con iva|neto|importe|costo|pvp|lista|valor|mayorista|final|total|bulto|caja|cajon)(?:\s+\w+){0,3}$", RegexOptions.Compiled);
-    private static readonly Regex RxPrecioUnit = new(@"^(?:unidad|unidades|unitario|unit|precio unitario|precio unit|p unit|p unitario|punit|precio x unidad|precio por unidad|x unidad|por unidad|precio x u|pu)$", RegexOptions.Compiled);
+    // Incluye formas de verdulería/mayorista: bolsa, cajón, paq, bulto, caja (sin "precio" delante).
+    private static readonly Regex RxPrecio = new(@"^(?:\w+\s+){0,2}(?:precio|precios|prec|s iva|c iva|sin iva|con iva|neto|importe|costo|pvp|lista|valor|mayorista|final|total|bulto|caja|cajon|bolsa|paq|paquete|pack)(?:\s+\w+){0,3}$", RegexOptions.Compiled);
+    private static readonly Regex RxPrecioUnit = new(@"^(?:unidad|unidades|unitario|unit|precio unitario|precio unit|p unit|p unitario|punit|precio x unidad|precio por unidad|x unidad|por unidad|precio x u|pu|un kg|u kg|x kg|por kg|precio kg|precio por kg|precio por kilo|kg|kilo|x kilo|por kilo)$", RegexOptions.Compiled);
     private static readonly Regex RxIgn = new(@"^(?:stock|fecha|obs\w*|vencimiento|ean|ean13|codigo de barras|cod barras|origen|disponible|comentarios?|iva|pct iva|alicuota|iva pct|variacion|var|pct var|diferencia|imagen|foto|marca)$", RegexOptions.Compiled);
 
     private static Enc ClasificarEncabezado(string? texto)
@@ -103,6 +104,10 @@ public static class ListaPreciosDetector
         public string Rol = RolColumna.Ignorar;
         public string? Seccion;
         public bool EsSeccionDesc;
+        /// <summary>Asignación poco segura (encabezado raro, inferido, etc.).</summary>
+        public bool Dudoso;
+        /// <summary>Se inventó el rol sin encabezado típico.</summary>
+        public bool Inferido;
     }
 
     private sealed class Grupo
@@ -114,6 +119,7 @@ public static class ListaPreciosDetector
         public string? SeccionInicial;
         public decimal? DescuentoFijo;
         public int LimiteDerecho = int.MaxValue;
+        public List<string> AlternativasPrecio = new();
     }
 
     // ------------------------------------------------------------------ API
@@ -123,8 +129,13 @@ public static class ListaPreciosDetector
         var salida = new List<TablaDetectada>();
         var contador = 0;
 
+        // Evita clasificaciones viejas si el proceso de encabezados cambió en caliente.
+        lock (LockEnc) CacheEnc.Clear();
+
         foreach (var hoja in hojas)
         {
+            // PDFs (y algunos Excel) parten el encabezado en 2-3 filas: "PRECIO"+"BASE", "COD"+"ARTIC", etc.
+            FusionarEncabezadosMultilinea(hoja);
             var grupos = EncontrarGrupos(hoja);
             var tablasHoja = new List<TablaDetectada>();
 
@@ -141,6 +152,7 @@ public static class ListaPreciosDetector
                 }
 
                 var porFirma = new Dictionary<string, TablaDetectada>(StringComparer.Ordinal);
+                var esquemaPorFirma = new Dictionary<string, Grupo>(StringComparer.Ordinal);
                 foreach (var g in grupos.OrderBy(g => g.FilaHeader).ThenBy(g => g.Min))
                 {
                     var firma = Firma(g);
@@ -148,7 +160,22 @@ public static class ListaPreciosDetector
                     {
                         tabla = NuevaTabla(hoja, g, ++contador);
                         porFirma[firma] = tabla;
+                        esquemaPorFirma[firma] = g;
                         tablasHoja.Add(tabla);
+                    }
+                    else if (g.Cols.Count > esquemaPorFirma[firma].Cols.Count)
+                    {
+                        // Preferir el bloque con más columnas como esquema (ej. izq con BOLSA).
+                        // Si el primero fue el angosto, rearmamos encabezados/roles y re-proyectamos filas ya cargadas.
+                        var prev = esquemaPorFirma[firma];
+                        var filasPrev = tabla.Filas.ToList();
+                        var secPrev = tabla.FilaSeccion.ToList();
+                        tablasHoja.Remove(tabla);
+                        tabla = NuevaTabla(hoja, g, contador);
+                        porFirma[firma] = tabla;
+                        esquemaPorFirma[firma] = g;
+                        tablasHoja.Add(tabla);
+                        ReproyectarFilas(filasPrev, secPrev, prev, tabla);
                     }
                     CargarFilas(hoja, g, tabla);
                 }
@@ -177,6 +204,83 @@ public static class ListaPreciosDetector
             avisos.Add("No se encontró ninguna tabla de precios en el archivo.");
 
         return salida;
+    }
+
+    // ------------------------------------------------------------------ encabezados multilínea (PDF)
+
+    /// <summary>
+    /// Une 2-3 filas consecutivas de encabezado partido ("COD"+"ARTIC", "PRECIO"+"BASE") en la última fila.
+    /// Solo actúa si cada fila parece encabezado (textos cortos, sin precios) y juntas clasifican mejor.
+    /// </summary>
+    private static void FusionarEncabezadosMultilinea(HojaCruda hoja)
+    {
+        var filas = hoja.Filas;
+        if (filas.Count < 4) return;
+
+        bool PareceFilaEncabezado(object?[] fila, bool exigirVarios)
+        {
+            var textos = 0;
+            var nums = 0;
+            foreach (var c in fila)
+            {
+                if (c == null) continue;
+                if (EsNumero(c)) nums++;
+                else if (EsTextoConLetras(c))
+                {
+                    var s = (string)c!;
+                    if (s.Length > 28) return false;
+                    textos++;
+                }
+            }
+            if (nums > 0 || textos == 0 || textos > 10) return false;
+            return !exigirVarios || textos >= 2;
+        }
+
+        // Buscamos en las primeras ~25 filas (cabecera de lista).
+        var tope = Math.Min(filas.Count - 1, 25);
+        for (var r = 0; r < tope; r++)
+        {
+            // La primera fila del bloque debe tener varios textos; las siguientes pueden ser
+            // "continuaciones" de una sola palabra ("DESCRIP", "ARTIC", "BASE").
+            if (!PareceFilaEncabezado(filas[r], exigirVarios: true)) continue;
+            var largo = 1;
+            for (var k = 1; k <= 2 && r + k < filas.Count; k++)
+            {
+                if (!PareceFilaEncabezado(filas[r + k], exigirVarios: false)) break;
+                largo = k + 1;
+            }
+            if (largo < 2) continue;
+
+            var cols = 0;
+            for (var k = 0; k < largo; k++) cols = Math.Max(cols, filas[r + k].Length);
+            var fusion = new object?[cols];
+            var piezas = new string[cols];
+            for (var c = 0; c < cols; c++)
+            {
+                var partes = new List<string>();
+                for (var k = 0; k < largo; k++)
+                {
+                    var v = Celda(filas[r + k], c);
+                    if (v is string s && s.Trim().Length > 0) partes.Add(s.Trim());
+                }
+                if (partes.Count == 0) continue;
+                var joined = string.Join(" ", partes);
+                fusion[c] = joined;
+                piezas[c] = joined;
+            }
+
+            // ¿Mejora la clasificación? Al menos un precio + (código o descripción).
+            var encs = piezas.Where(p => p != null).Select(ClasificarEncabezado).ToList();
+            var hayPrecio = encs.Any(e => e.Cand is Cand.Precio or Cand.PrecioUnitario or Cand.PrecioDescontado);
+            var hayId = encs.Any(e => e.Cand is Cand.Codigo or Cand.Descripcion or Cand.AmbiguoCodDesc);
+            if (!hayPrecio || !hayId) continue;
+
+            // Reemplazamos la última fila del bloque por la fusión y vaciamos las anteriores.
+            filas[r + largo - 1] = fusion;
+            for (var k = 0; k < largo - 1; k++)
+                filas[r + k] = new object?[0];
+            r += largo - 1;
+        }
     }
 
     // ------------------------------------------------------------------ búsqueda de encabezados
@@ -347,22 +451,51 @@ public static class ListaPreciosDetector
         var cur = new List<ColInfo>();
         var tieneCod = false;
         var tieneDesc = false;
+        var idxUltimoPrecio = -1;
+
+        static bool EsCandPrecio(Cand c) =>
+            c is Cand.Precio or Cand.PrecioUnitario or Cand.PrecioDescontado;
 
         foreach (var ci in info.OrderBy(i => i.Col))
         {
             var esCod = ci.Cand is Cand.Codigo or Cand.AmbiguoCodDesc;
             var esDesc = ci.Cand == Cand.Descripcion;
-            // Un código o descripción que se repite empieza otro bloque
-            var repite = (ci.Cand == Cand.Codigo && tieneCod) || (esDesc && tieneDesc);
-            if (repite && cur.Count > 0)
+            var esPrecio = EsCandPrecio(ci.Cand);
+
+            // Código o descripción que se repite → otro bloque lado a lado.
+            var repiteId = (ci.Cand == Cand.Codigo && tieneCod) || (esDesc && tieneDesc);
+            // Precio que se repite SOLO parte bloque si entre medias hay un título/desc/código
+            // (p. ej. "Cortes vacunos | Precio | Cortes de Pollo | Precio"). Varias columnas de
+            // precio del mismo producto (BOLSA/CAJÓN/KG) NO se parten.
+            var repitePrecio = false;
+            if (esPrecio && idxUltimoPrecio >= 0)
             {
-                res.Add(cur);
-                cur = new List<ColInfo>();
-                tieneCod = false; tieneDesc = false;
+                var entre = cur.Skip(idxUltimoPrecio + 1)
+                    .Any(x => x.Cand is Cand.Ninguno or Cand.Descripcion or Cand.Codigo or Cand.AmbiguoCodDesc);
+                repitePrecio = entre;
+            }
+
+            if ((repiteId || repitePrecio) && cur.Count > 0)
+            {
+                if (repitePrecio && !repiteId)
+                {
+                    // El texto suelto entre precios pertenece al nuevo bloque.
+                    var cabeza = cur.Take(idxUltimoPrecio + 1).ToList();
+                    var cola = cur.Skip(idxUltimoPrecio + 1).ToList();
+                    if (cabeza.Count > 0) res.Add(cabeza);
+                    cur = cola;
+                }
+                else
+                {
+                    res.Add(cur);
+                    cur = new List<ColInfo>();
+                }
+                tieneCod = false; tieneDesc = false; idxUltimoPrecio = -1;
             }
             cur.Add(ci);
             if (esCod && ci.Cand == Cand.Codigo) tieneCod = true;
             if (esDesc) tieneDesc = true;
+            if (esPrecio) idxUltimoPrecio = cur.Count - 1;
         }
         if (cur.Count > 0) res.Add(cur);
         return res;
@@ -389,6 +522,7 @@ public static class ListaPreciosDetector
                 var s = sueltos.OrderBy(c => c.Col).First();
                 s.Cand = Cand.Descripcion;
                 s.EsSeccionDesc = true;
+                s.Dudoso = true;
                 s.Seccion = s.Header;
                 g.SeccionInicial = s.Header;
                 roles.Add(s);
@@ -492,6 +626,21 @@ public static class ListaPreciosDetector
             return tot >= 2 && (double)cod / tot >= 0.7;
         }
 
+        bool PareceColumnaCodigoFlexible(int col)
+        {
+            int tot = 0, cod = 0;
+            for (var r = g.FilaHeader + 1; r < tope; r++)
+            {
+                var v = NumeroLista.Texto(Celda(filas[r], col));
+                if (v == null) continue;
+                tot++;
+                if (v.Length is >= 2 and <= 24 && !v.Contains(' ') && v.Any(char.IsLetterOrDigit)
+                    && (v.Any(char.IsDigit) || Regex.IsMatch(v, @"[.\-_/]")))
+                    cod++;
+            }
+            return tot >= 2 && (double)cod / tot >= 0.7;
+        }
+
         var hayDescExplicita = g.Cols.Any(c => c.Cand == Cand.Descripcion);
 
         foreach (var c in g.Cols)
@@ -531,15 +680,61 @@ public static class ListaPreciosDetector
                 }
                 if (n >= 2 && suma / n > mejorLen) { mejorLen = suma / n; mejor = c; }
             }
-            if (mejor != null) mejor.Rol = RolColumna.Descripcion;
+            if (mejor != null)
+            {
+                mejor.Rol = RolColumna.Descripcion;
+                mejor.Inferido = true;
+                mejor.Dudoso = true;
+            }
         }
 
-        // Precios: elegimos uno principal
+        // Si hay columnas "KG"/"un kg" clasificadas como Precio, promover la mejor a PrecioUnitario.
+        if (!g.Cols.Any(c => c.Rol == RolColumna.PrecioUnitario))
+        {
+            var candidataKg = g.Cols
+                .Where(c => c.Rol == RolColumna.Precio && ParecePrecioUnitario(c.Header))
+                .OrderByDescending(c => PuntajePrecio(c.Header))
+                .ThenBy(c => c.Col)
+                .FirstOrDefault();
+            if (candidataKg != null) candidataKg.Rol = RolColumna.PrecioUnitario;
+        }
+
+        // Varias columnas de precio:
+        // - Si son "presentación" (BOLSA/CAJÓN/PAQ/bulto): se dejan todas como Precio para
+        //   tomar el primer valor positivo por fila (FrutosPao, verdulería).
+        // - Si compiten precios "de libro" (precio/base/neto…): se elige uno y el resto a Ignorar.
         var precios = g.Cols.Where(c => c.Rol == RolColumna.Precio).ToList();
         if (precios.Count > 1)
         {
-            var elegido = precios.OrderByDescending(c => PuntajePrecio(c.Header)).ThenBy(c => c.Col).First();
-            foreach (var p in precios.Where(p => p != elegido)) p.Rol = RolColumna.Ignorar;
+            var fuertes = precios.Where(c => EncabezadoPrecioFuerte(c.Header)).ToList();
+            var debiles = precios.Where(c => !EncabezadoPrecioFuerte(c.Header)).ToList();
+            g.AlternativasPrecio.Clear();
+
+            if (fuertes.Count == 0)
+            {
+                // FrutosPao / verdulería: BOLSA+CAJÓN+PAQ → conservar todas.
+                foreach (var p in debiles)
+                {
+                    if (PuntajePrecio(p.Header) <= -2) { p.Rol = RolColumna.Ignorar; continue; }
+                    p.Dudoso = true;
+                    g.AlternativasPrecio.Add(string.IsNullOrWhiteSpace(p.Header) ? "(sin título)" : p.Header.Trim());
+                }
+            }
+            else
+            {
+                var ordenados = precios.OrderByDescending(c => PuntajePrecio(c.Header)).ThenBy(c => c.Col).ToList();
+                var elegido = ordenados[0];
+                foreach (var p in ordenados.Skip(1))
+                {
+                    var score = PuntajePrecio(p.Header);
+                    if (score <= -2) { p.Rol = RolColumna.Ignorar; continue; }
+                    g.AlternativasPrecio.Add(string.IsNullOrWhiteSpace(p.Header) ? "(sin título)" : p.Header.Trim());
+                    p.Rol = RolColumna.Ignorar;
+                    p.Dudoso = true;
+                }
+                if (g.AlternativasPrecio.Count > 0 || !EncabezadoPrecioFuerte(elegido.Header))
+                    elegido.Dudoso = true;
+            }
         }
         // Si solo hay precio descontado ("Descuento 10%") y no hay precio base, usamos esa columna como precio.
         if (!g.Cols.Any(c => c.Rol is RolColumna.Precio or RolColumna.PrecioUnitario))
@@ -548,12 +743,16 @@ public static class ListaPreciosDetector
             if (pd != null) { pd.Rol = RolColumna.Precio; g.DescuentoFijo = null; }
         }
 
-        // Una sola descripción / categoría / código
+        // Una sola descripción / categoría / código / unitario
         foreach (var rol in new[] { RolColumna.Descripcion, RolColumna.Categoria, RolColumna.Codigo, RolColumna.Cantidad, RolColumna.Descuento, RolColumna.PrecioUnitario })
         {
             var l = g.Cols.Where(c => c.Rol == rol).ToList();
             foreach (var extra in l.Skip(1)) extra.Rol = RolColumna.Ignorar;
         }
+
+        // Columna de códigos sin encabezado (p. ej. SUSHICLUB: ARR.C.SUS | descripción | precio)
+        if (!g.Cols.Any(c => c.Rol == RolColumna.Codigo))
+            InferirColumnaCodigo(hoja, g);
 
         // Extensión a la derecha: columnas numéricas sin título (ej.: precio con IVA)
         var maxActual = g.Cols.Max(c => c.Col);
@@ -567,23 +766,146 @@ public static class ListaPreciosDetector
             }
             else break;
         }
+
+        // Extensión a la izquierda: códigos sin encabezado pegados a la descripción (SUSHICLUB, etc.).
+        // No robar columnas del bloque vecino (BOLSA/PAQ/precio) ni columnas ya muy numéricas.
+        if (!g.Cols.Any(c => c.Rol == RolColumna.Codigo))
+        {
+            var minActual = g.Cols.Min(c => c.Col);
+            for (var col = minActual - 1; col >= Math.Max(0, minActual - 2); col--)
+            {
+                if (g.Cols.Any(c => c.Col == col)) continue;
+                var ht = NumeroLista.Texto(Celda(filas[g.FilaHeader], col));
+                if (!string.IsNullOrWhiteSpace(ht))
+                {
+                    var cand = ClasificarEncabezado(ht).Cand;
+                    // Encabezado de precio/desc/categoría del bloque de la izquierda: no tocar.
+                    if (cand is not (Cand.Ninguno or Cand.Ignorar or Cand.Codigo or Cand.AmbiguoCodDesc))
+                        break;
+                }
+                if (RatioNumerico(col) >= 0.85) break; // casi seguro es precio del bloque vecino
+                if (!PareceColumnaCodigoFlexible(col)) break;
+                g.Cols.Add(new ColInfo
+                {
+                    Col = col,
+                    Cand = Cand.Codigo,
+                    Header = string.IsNullOrWhiteSpace(ht) ? "Código" : ht,
+                    Rol = RolColumna.Codigo,
+                    Inferido = true,
+                    Dudoso = true
+                });
+                break;
+            }
+        }
+
+        // Marcar columnas con encabezado débil / inferido para pedirle confirmación al usuario.
+        foreach (var c in g.Cols.Where(c => c.Rol != RolColumna.Ignorar))
+        {
+            if (c.EsSeccionDesc || c.Inferido) c.Dudoso = true;
+            else if (c.Rol is RolColumna.Precio or RolColumna.PrecioUnitario && !EncabezadoPrecioFuerte(c.Header))
+                c.Dudoso = true;
+            else if (c.Rol == RolColumna.Descripcion && !EncabezadoDescFuerte(c.Header))
+                c.Dudoso = true;
+            else if (c.Rol == RolColumna.Codigo && !EncabezadoCodigoFuerte(c.Header))
+                c.Dudoso = true;
+        }
+
         g.Cols = g.Cols.OrderBy(c => c.Col).ToList();
+        g.Min = g.Cols.Min(c => c.Col);
         g.Max = g.Cols.Max(c => c.Col);
+    }
+
+    private static bool EncabezadoPrecioFuerte(string header)
+    {
+        var n = TextoProducto.Limpiar(header);
+        return Regex.IsMatch(n, @"\b(precio|precios|prec|costo|importe|neto|pvp|lista|valor|unitario|sin iva|s iva)\b");
+    }
+
+    private static bool EncabezadoDescFuerte(string header)
+    {
+        var n = TextoProducto.Limpiar(header);
+        return Regex.IsMatch(n, @"^(?:descripcion|descrip|producto|productos|nombre|detalle|denominacion|insumo|concepto)(?:\b|$)")
+            || n.StartsWith("descripcion") || n.StartsWith("nombre") || n.StartsWith("producto");
+    }
+
+    private static bool EncabezadoCodigoFuerte(string header)
+    {
+        var n = TextoProducto.Limpiar(header);
+        return Regex.IsMatch(n, @"^(?:cod|codigo|sku|ref|referencia|art|nro|numero)\b")
+            || n.StartsWith("cod ");
+    }
+
+    private static bool ParecePrecioUnitario(string header)
+    {
+        var n = TextoProducto.Limpiar(header);
+        return Regex.IsMatch(n, @"\b(un kg|u kg|x kg|por kg|precio kg|kg|kilo|por kilo|unitario|por unidad|x unidad|pu)\b");
     }
 
     private static int PuntajePrecio(string header)
     {
         var n = TextoProducto.Limpiar(header);
         var p = 1;
-        if (Regex.IsMatch(n, @"\b(actual|nuevo|vigente|lista|neto|s iva|sin iva)\b")) p += 2;
+        if (Regex.IsMatch(n, @"\b(actual|nuevo|vigente|lista|neto|base|s iva|sin iva)\b")) p += 3;
+        if (Regex.IsMatch(n, @"\b(cajon|caja|bulto)\b")) p += 1;
+        if (Regex.IsMatch(n, @"\b(bolsa|paq|paquete)\b")) p += 0;
         if (Regex.IsMatch(n, @"\b(c iva|con iva|final|publico|venta)\b")) p -= 3;
+        // Columna "IVA" suelta (importe de impuesto, no precio): muy baja.
+        if (Regex.IsMatch(n, @"^(?:pct\s*)?iva(?:\s+pct)?$") || n is "iva") p -= 5;
         if (Regex.IsMatch(n, @"\b(pvp)\b")) p -= 1;
         return p;
     }
 
-    /// <summary>Dos bloques con la misma estructura (roles y descuento fijo) son la misma tabla aunque cambien los títulos.</summary>
-    private static string Firma(Grupo g) =>
-        string.Join("|", g.Cols.Select(c => c.Rol)) + "#" + (g.DescuentoFijo?.ToString("0.##", CultureInfo.InvariantCulture) ?? "");
+    /// <summary>Si a la izquierda de la descripción hay una columna de códigos cortos sin rol, la marca como código.</summary>
+    private static void InferirColumnaCodigo(HojaCruda hoja, Grupo g)
+    {
+        var iDesc = g.Cols.FindIndex(c => c.Rol == RolColumna.Descripcion);
+        if (iDesc <= 0) return;
+        var filas = hoja.Filas;
+        var tope = Math.Min(g.FilaFin, g.FilaHeader + 40);
+
+        for (var i = 0; i < iDesc; i++)
+        {
+            var c = g.Cols[i];
+            if (c.Rol != RolColumna.Ignorar) continue;
+            int tot = 0, cod = 0;
+            for (var r = g.FilaHeader + 1; r < tope; r++)
+            {
+                var v = NumeroLista.Texto(Celda(filas[r], c.Col));
+                if (v == null) continue;
+                tot++;
+                // Códigos alfanuméricos cortos (ARR.C.SUS, MF5, 010004) sin espacios.
+                if (v.Length is >= 2 and <= 20 && !v.Contains(' ') && v.Any(char.IsLetterOrDigit)
+                    && (v.Any(char.IsDigit) || v.Contains('.') || v.Contains('-') || v.Count(char.IsLetter) <= 8))
+                    cod++;
+            }
+            if (tot >= 2 && (double)cod / tot >= 0.7)
+            {
+                c.Rol = RolColumna.Codigo;
+                c.Inferido = true;
+                c.Dudoso = true;
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Firma "compatible" para consolidar bloques lado a lado aunque falte una columna
+    /// (ej. izq PRODUCTO|BOLSA|CAJÓN|KG|PAQ y der PRODUCTO|CAJÓN|KG|PAQ sin BOLSA).
+    /// Usa presencia de roles, no la secuencia exacta con Ignorar.
+    /// </summary>
+    private static string Firma(Grupo g)
+    {
+        var roles = g.Cols.Select(c => c.Rol).Where(r => r != RolColumna.Ignorar).ToHashSet(StringComparer.Ordinal);
+        var partes = new List<string>();
+        if (roles.Contains(RolColumna.Codigo)) partes.Add("C");
+        if (roles.Contains(RolColumna.Descripcion)) partes.Add("D");
+        if (roles.Contains(RolColumna.Presentacion)) partes.Add("Pres");
+        if (roles.Contains(RolColumna.Cantidad)) partes.Add("Q");
+        if (roles.Contains(RolColumna.Descuento)) partes.Add("Dto");
+        if (roles.Contains(RolColumna.Precio) || roles.Contains(RolColumna.PrecioUnitario)) partes.Add("P");
+        if (roles.Contains(RolColumna.Categoria)) partes.Add("Cat");
+        return string.Join("|", partes) + "#" + (g.DescuentoFijo?.ToString("0.##", CultureInfo.InvariantCulture) ?? "");
+    }
 
     // ------------------------------------------------------------------ armado de tablas
 
@@ -600,10 +922,135 @@ public static class ListaPreciosDetector
         {
             t.Encabezados.Add(c.EsSeccionDesc ? "Descripción" : c.Header);
             t.Roles.Add(c.Rol);
+            t.RolesDudosos.Add(c.Dudoso && c.Rol != RolColumna.Ignorar);
         }
         if (g.DescuentoFijo is > 0)
             t.Nota = $"El encabezado indica un descuento fijo de {g.DescuentoFijo.Value.ToString("0.##", CultureInfo.InvariantCulture)}%: se carga como % Desc sobre el precio base.";
+
+        EvaluarConfianza(t, g);
         return t;
+    }
+
+    /// <summary>
+    /// Pedimos confirmación solo cuando el nombre o el precio no están claros
+    /// (encabezados raros, varias columnas de precio, o todo inferido).
+    /// </summary>
+    private static void EvaluarConfianza(TablaDetectada t, Grupo g)
+    {
+        bool DudosoDe(string rol)
+        {
+            for (var i = 0; i < t.Roles.Count; i++)
+                if (t.Roles[i] == rol && i < t.RolesDudosos.Count && t.RolesDudosos[i])
+                    return true;
+            return false;
+        }
+
+        if (t.Inferida)
+        {
+            t.RequiereRevision = true;
+            t.Dudas.Add("No se encontraron encabezados claros. Indique cuál columna es el nombre del producto y cuál es el precio.");
+            for (var i = 0; i < t.RolesDudosos.Count; i++)
+                if (t.Roles[i] != RolColumna.Ignorar) t.RolesDudosos[i] = true;
+            return;
+        }
+
+        if (g.AlternativasPrecio.Count > 0)
+        {
+            t.RequiereRevision = true;
+            t.Dudas.Add("Hay varias columnas que podrían ser precio («"
+                + string.Join("», «", g.AlternativasPrecio.Take(4))
+                + "»). Se sugirió una; si corresponde otra, cámbiela en el desplegable y deje el resto en «Ignorar».");
+        }
+
+        var hayDesc = t.Roles.Contains(RolColumna.Descripcion);
+        var hayCod = t.Roles.Contains(RolColumna.Codigo);
+        var hayPrecio = t.Roles.Any(r => r is RolColumna.Precio or RolColumna.PrecioUnitario);
+        var precioDudoso = DudosoDe(RolColumna.Precio) || DudosoDe(RolColumna.PrecioUnitario);
+        var descDudosa = DudosoDe(RolColumna.Descripcion);
+        var codDudoso = DudosoDe(RolColumna.Codigo);
+
+        // Precio con encabezado raro (BOLSA/CAJÓN/$ BULTO…) → preguntar.
+        if (precioDudoso)
+        {
+            t.RequiereRevision = true;
+            if (!t.Dudas.Any(d => d.Contains("precio", StringComparison.OrdinalIgnoreCase)))
+                t.Dudas.Add("No se pudo determinar con certeza la columna de precio. Confírmela en el desplegable (marcadas en amarillo).");
+        }
+
+        // Sin nombre claro ni código confiable → preguntar.
+        if (descDudosa && (!hayCod || codDudoso))
+        {
+            t.RequiereRevision = true;
+            if (!t.Dudas.Any(d => d.Contains("nombre", StringComparison.OrdinalIgnoreCase)))
+                t.Dudas.Insert(0, "No se pudo determinar con certeza la columna del nombre del producto. Indíquela en el desplegable.");
+        }
+
+        if (!hayDesc && !hayCod)
+        {
+            t.RequiereRevision = true;
+            t.Dudas.Add("No se identificó la columna de nombre o código. Selecciónela en el desplegable.");
+        }
+        if (!hayPrecio)
+        {
+            t.RequiereRevision = true;
+            t.Dudas.Add("No se identificó la columna de precio. Selecciónela en el desplegable.");
+        }
+    }
+
+    private static bool MismoEncabezado(string? a, string? b) =>
+        string.Equals(TextoProducto.Limpiar(a), TextoProducto.Limpiar(b), StringComparison.Ordinal);
+
+    /// <summary>Proyecta valores del grupo origen al esquema de la tabla (por encabezado+rol, luego por rol).</summary>
+    private static object?[] ProyectarFila(object?[]? srcPorGrupo, Grupo origen, TablaDetectada tabla)
+    {
+        var slice = new object?[tabla.Roles.Count];
+        if (srcPorGrupo == null) return slice;
+
+        // Caso idéntico: copiar directo.
+        if (origen.Cols.Count == tabla.Roles.Count
+            && origen.Cols.Zip(tabla.Roles, (c, r) => c.Rol == r).All(x => x))
+        {
+            for (var i = 0; i < slice.Length && i < srcPorGrupo.Length; i++)
+                slice[i] = srcPorGrupo[i];
+            return slice;
+        }
+
+        var usados = new bool[origen.Cols.Count];
+        for (var i = 0; i < tabla.Roles.Count; i++)
+        {
+            var rol = tabla.Roles[i];
+            if (rol == RolColumna.Ignorar) continue;
+            var header = i < tabla.Encabezados.Count ? tabla.Encabezados[i] : null;
+            var match = -1;
+            for (var k = 0; k < origen.Cols.Count; k++)
+            {
+                if (usados[k] || origen.Cols[k].Rol != rol) continue;
+                if (MismoEncabezado(origen.Cols[k].Header, header)) { match = k; break; }
+            }
+            if (match < 0)
+            {
+                for (var k = 0; k < origen.Cols.Count; k++)
+                {
+                    if (usados[k] || origen.Cols[k].Rol != rol) continue;
+                    match = k; break;
+                }
+            }
+            if (match >= 0)
+            {
+                usados[match] = true;
+                slice[i] = match < srcPorGrupo.Length ? srcPorGrupo[match] : null;
+            }
+        }
+        return slice;
+    }
+
+    private static void ReproyectarFilas(List<object?[]> filasPrev, List<int> secPrev, Grupo origen, TablaDetectada tabla)
+    {
+        for (var i = 0; i < filasPrev.Count; i++)
+        {
+            tabla.Filas.Add(ProyectarFila(filasPrev[i], origen, tabla));
+            tabla.FilaSeccion.Add(i < secPrev.Count ? secPrev[i] : -1);
+        }
     }
 
     private static void CargarFilas(HojaCruda hoja, Grupo g, TablaDetectada tabla)
@@ -629,24 +1076,24 @@ public static class ListaPreciosDetector
         for (var r = g.FilaHeader + 1; r < g.FilaFin; r++)
         {
             var src = filas[r];
-            var slice = new object?[g.Cols.Count];
+            var raw = new object?[g.Cols.Count];
             var noVacias = 0;
             for (var i = 0; i < g.Cols.Count; i++)
             {
                 var v = Celda(src, g.Cols[i].Col);
-                slice[i] = v;
+                raw[i] = v;
                 if (v != null) noVacias++;
             }
             if (noVacias == 0) continue;
 
-            var desc = iDesc >= 0 ? NumeroLista.Texto(slice[iDesc]) : null;
-            var codigo = iCodigo >= 0 ? NumeroLista.Texto(slice[iCodigo]) : null;
-            var tienePrecio = iPrecios.Any(i => EsNumero(slice[i]));
+            var desc = iDesc >= 0 ? NumeroLista.Texto(raw[iDesc]) : null;
+            var codigo = iCodigo >= 0 ? NumeroLista.Texto(raw[iCodigo]) : null;
+            var tienePrecio = iPrecios.Any(i => EsNumero(raw[i]));
 
             // Fila de sección: un único texto, sin precio
             if (!tienePrecio && noVacias == 1)
             {
-                var unico = slice.First(v => v != null);
+                var unico = raw.First(v => v != null);
                 if (unico is string s && s.Any(char.IsLetter) && s.Length <= 80)
                 {
                     seccionActual = s.Trim().TrimEnd(':').Trim();
@@ -656,7 +1103,7 @@ public static class ListaPreciosDetector
 
             if (string.IsNullOrWhiteSpace(desc) && string.IsNullOrWhiteSpace(codigo)) continue;
 
-            tabla.Filas.Add(slice);
+            tabla.Filas.Add(ProyectarFila(raw, g, tabla));
             tabla.FilaSeccion.Add(IdxSeccion(seccionActual));
         }
     }
@@ -697,11 +1144,22 @@ public static class ListaPreciosDetector
             }
         if (colDesc < 0) return null;
 
-        int colPrecio = -1; double mejorScore = 0;
+        // Si las primeras filas parecen encabezado, preferir "base/neto/sin IVA" y evitar "IVA"/"final".
+        var bonusHeader = new double[cols];
+        foreach (var f in filas.Take(5))
+        {
+            for (var c = 0; c < Math.Min(cols, f.Length); c++)
+            {
+                if (f[c] is not string s || !s.Any(char.IsLetter)) continue;
+                bonusHeader[c] += PuntajePrecio(s);
+            }
+        }
+
+        int colPrecio = -1; double mejorScore = double.MinValue;
         for (var c = 0; c < cols; c++)
         {
             if (c == colDesc || stats[c].num < filas.Count * 0.4) continue;
-            var score = stats[c].num + stats[c].dec * 0.5 + c * 0.01;
+            var score = stats[c].num + stats[c].dec * 0.5 + c * 0.01 + bonusHeader[c] * 3;
             if (score > mejorScore) { mejorScore = score; colPrecio = c; }
         }
         if (colPrecio < 0) return null;
@@ -717,15 +1175,19 @@ public static class ListaPreciosDetector
             Hoja = hoja.Nombre,
             Titulo = hoja.Nombre,
             Inferida = true,
+            RequiereRevision = true,
             Nota = "No se encontraron encabezados claros: las columnas se infirieron por el contenido. Revisá el mapeo."
         };
+        t.Dudas.Add("No se reconocieron los encabezados. Indique cuál columna es el nombre del producto y cuál es el precio.");
         for (var c = 0; c < cols; c++)
         {
             t.Encabezados.Add("Columna " + ColumnaLetra(c));
-            t.Roles.Add(c == colDesc ? RolColumna.Descripcion
+            var rol = c == colDesc ? RolColumna.Descripcion
                 : c == colPrecio ? RolColumna.Precio
                 : c == colCodigo ? RolColumna.Codigo
-                : RolColumna.Ignorar);
+                : RolColumna.Ignorar;
+            t.Roles.Add(rol);
+            t.RolesDudosos.Add(rol != RolColumna.Ignorar);
         }
         foreach (var f in hoja.Filas)
         {

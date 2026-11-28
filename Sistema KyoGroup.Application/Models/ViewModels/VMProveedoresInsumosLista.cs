@@ -51,6 +51,30 @@ namespace KyoGroup.Application.Models.ViewModels
         public bool cascade { get; set; }
     }
 
+    /// <summary>
+    /// Ajuste masivo sobre ítems seleccionados de lista de proveedor.
+    /// Modo "descuento": cambia PorcDesc (fijar / sumar / restar).
+    /// Modo "precio": sube o baja el Costo por monto fijo o porcentaje.
+    /// </summary>
+    public class VMAjusteMasivoProveedoresInsumos
+    {
+        public List<int> Ids { get; set; } = new();
+
+        /// <summary>"descuento" | "precio"</summary>
+        public string Modo { get; set; } = "descuento";
+
+        /// <summary>
+        /// Descuento: "fijar" | "sumar" | "restar".
+        /// Precio: "subir" | "bajar".
+        /// </summary>
+        public string Accion { get; set; } = "fijar";
+
+        /// <summary>Para precio: "monto" | "porcentaje". Para descuento se ignora (siempre %).</summary>
+        public string TipoValor { get; set; } = "porcentaje";
+
+        public decimal Valor { get; set; }
+    }
+
     public class VMCrearProveedorRapido
     {
         public string? Nombre { get; set; }
