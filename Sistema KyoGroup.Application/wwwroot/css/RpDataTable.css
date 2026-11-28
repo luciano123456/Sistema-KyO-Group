@@ -758,6 +758,34 @@ table.dataTable.display tbody tr:nth-child(even) td {
     border-radius: 999px !important;
 }
 
+/* Notebooks / pantallas intermedias: la barra de DT no se pisa con el contenido */
+@media (max-width: 1400px) {
+    .dataTables_wrapper .dt-buttons,
+    .dataTables_wrapper .dt-buttons.btn-group {
+        float: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        max-width: 100%;
+    }
+
+    .tabla-controles-top,
+    .cc-header .d-flex,
+    .cc-header .ms-auto {
+        max-width: 100%;
+    }
+
+    .cc-header .ms-auto.d-flex {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    /* Fila hija (detalle): el panel no desborda el wrap del grid */
+    table.dataTable td.rd-child {
+        max-width: 0; /* fuerza al child a respetar el ancho de la tabla visible */
+    }
+}
+
 @media (max-width: 767.98px) {
     .dt-dark-wrap > .dataTables_wrapper,
     .dt-dark-wrap .dataTables_wrapper {

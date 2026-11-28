@@ -22,10 +22,20 @@ table.dataTable td.rd-child {
     text-align: left;
     background: transparent !important;
     border-bottom: 1px solid var(--rd-line, rgba(90, 70, 90, 0.14));
+    overflow: visible;
 }
 /* como la tabla es más ancha que la pantalla, el panel se queda pegado a la izquierda al hacer scroll horizontal */
 /* el ancho real (el visible del grid) lo fija site-row-detail.js; este es solo el valor de respaldo */
-.rd-host { position: sticky; left: 0.75rem; width: calc(100vw - 6rem); box-sizing: border-box; }
+.rd-host {
+    position: sticky; left: 0.75rem;
+    width: 100%; max-width: 100%;
+    box-sizing: border-box;
+    container-type: inline-size;
+    container-name: rd;
+    overflow-x: auto;
+    overflow-y: visible;
+    -webkit-overflow-scrolling: touch;
+}
 
 /* ---------- Tokens (tema claro) ---------- */
 .rd {
@@ -52,6 +62,10 @@ table.dataTable td.rd-child {
     box-shadow: var(--rd-shadow);
     font-size: 0.82rem;
     animation: rd-in 0.18s ease-out;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 html[data-theme="dark"] .rd {
     --rd-bg: #0c1829;
@@ -125,8 +139,12 @@ html[data-theme="dark"] .rd-btn-primary:hover { color: #06223a; }
 .rd-dot-sub { background: var(--rd-sub); }
 
 /* ---------- Dos columnas: insumos | subrecetas ---------- */
-.rd-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0.9rem; align-items: start; }
-.rd-sec { background: var(--rd-card); border: 1px solid var(--rd-line); border-radius: 12px; padding: 0.6rem 0.75rem 0.7rem; min-width: 0; }
+.rd-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0.9rem; align-items: start; min-width: 0; }
+.rd-sec {
+    background: var(--rd-card); border: 1px solid var(--rd-line); border-radius: 12px;
+    padding: 0.6rem 0.75rem 0.7rem; min-width: 0; overflow-x: auto;
+    container-type: inline-size;
+}
 .rd-sec-title { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 800; color: var(--rd-text); }
 .rd-sec-title > i { color: var(--rd-accent); }
 .rd-count { margin-left: 0.15rem; padding: 0 0.45rem; border-radius: 999px; background: var(--rd-accent-soft); color: var(--rd-accent); font-size: 0.7rem; }
@@ -148,7 +166,10 @@ html[data-theme="dark"] .rd-btn-primary:hover { color: #06223a; }
 
 /* ---------- Árbol de subrecetas ---------- */
 .rd-sub-head, .rd-sub-row {
-    display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) 6.2rem 6rem 6.2rem; align-items: center; gap: 0.3rem;
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) minmax(4.2rem, 6.2rem) minmax(4rem, 6rem) minmax(4.5rem, 6.2rem);
+    align-items: center; gap: 0.3rem;
+    min-width: 0;
 }
 .rd-sub-head { color: var(--rd-muted); font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0.4rem 0.25rem; border-bottom: 1px solid var(--rd-line); }
 .rd-sub { border-bottom: 1px dashed var(--rd-line); }
@@ -190,11 +211,39 @@ html[data-theme="dark"] .rd-btn-primary:hover { color: #06223a; }
 @keyframes rd-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rd-spin { animation-duration: 2s; } }
 
-/* ---------- Pantallas angostas ---------- */
-@media (max-width: 1100px) {
+/* ---------- Pantallas / paneles angostos ---------- */
+/* Viewport: notebooks (~1366) con sidebar todavía pasan de 1100px; subimos el corte */
+@media (max-width: 1400px) {
     .rd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .rd-kpi-bar { grid-column: 1 / -1; }
     .rd-cols { grid-template-columns: minmax(0, 1fr); }
+}
+/* Contenedor real del panel (sidebar reduce el ancho útil sin achicar el viewport) */
+@container rd (max-width: 980px) {
+    .rd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rd-kpi-bar { grid-column: 1 / -1; }
+    .rd-cols { grid-template-columns: minmax(0, 1fr); }
+    .rd-kpis.rd-kpis-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container rd (max-width: 560px) {
+    .rd-kpis, .rd-kpis.rd-kpis-auto { grid-template-columns: minmax(0, 1fr); }
+    .rd-head { flex-direction: column; align-items: flex-start; }
+}
+/* Sección angosta: reacomoda cantidad/costo/subtotal para que no se pisen */
+@container (max-width: 520px) {
+    .rd-sub-head, .rd-sub-row {
+        grid-template-columns: 1.4rem minmax(0, 1fr);
+        grid-auto-rows: auto;
+    }
+    .rd-sub-head > :nth-child(n+3),
+    .rd-sub-row > .rd-sub-qty,
+    .rd-sub-row > .rd-sub-cu,
+    .rd-sub-row > .rd-sub-total {
+        grid-column: 2;
+        justify-self: start;
+    }
+    .rd-sub-row > .rd-sub-total { justify-self: stretch; }
+    .rd-table-wrap { overflow-x: auto; }
 }
 
 /* =========================================================
@@ -378,7 +427,7 @@ html[data-theme="dark"] .rd { --rd-ok: #4ade9a; --rd-bad: #ff7b7b; --rd-info: #6
 
 .rd-seccion-unica { margin-top: 0; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1400px) {
     .rd-kpis.rd-kpis-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

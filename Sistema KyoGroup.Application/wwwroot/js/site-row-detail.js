@@ -156,7 +156,10 @@
         const cont = td ? contenedorScroll(td.closest('table')) : null;
         if (!cont) return;
         // clientWidth no incluye la barra de scroll vertical; se descuenta el padding del td (0.75rem a cada lado)
-        host.style.width = Math.max(320, cont.clientWidth - 24) + 'px';
+        // Nunca superar el ancho útil del contenedor (notebooks con sidebar).
+        const w = Math.max(280, Math.min(cont.clientWidth - 24, cont.clientWidth));
+        host.style.width = w + 'px';
+        host.style.maxWidth = w + 'px';
     }
     let _t;
     window.addEventListener('resize', () => {

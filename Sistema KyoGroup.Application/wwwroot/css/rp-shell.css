@@ -62,8 +62,10 @@ body.rp-app > .container {
     margin-right: var(--rp-inset-right) !important;
     width: calc(100% - var(--rp-inset-left) - var(--rp-inset-right)) !important;
     max-width: none !important;
+    min-width: 0;
     padding-top: calc(var(--rp-top) + var(--rp-nav-h) + 12px) !important;
     box-sizing: border-box;
+    overflow-x: clip;
     transition: margin-left .2s ease, margin-right .2s ease, width .2s ease, padding-top .2s ease;
 }
 body.rp-resizing > .layout-modulo-content,

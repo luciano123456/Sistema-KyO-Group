@@ -230,7 +230,15 @@ async function configurarDataTable(data) {
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' }),
+                columnaGridAcciones(
+                    { editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' },
+                    null,
+                    (id) => {
+                        const botones = renderAccionesGrid(id, { editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' });
+                        return window.SubRecetaDetalle
+                            ? botones.replace('<div class="rp-row-actions" data-id="' + id + '">', '<div class="rp-row-actions" data-id="' + id + '">' + SubRecetaDetalle.boton())
+                            : botones;
+                    }),
                 columnaGridId(),
                 { data: 'Descripcion', title: 'Descripción' },
                 { data: 'Sku', title: 'SKU' },
@@ -276,6 +284,9 @@ async function configurarDataTable(data) {
                 });
 
                 configurarOpcionesColumnas();
+
+                // Flecha de cada fila: despliega insumos y subrecetas hijas
+                if (window.SubRecetaDetalle) SubRecetaDetalle.enlazar('#grd_SubRecetas', () => gridSubRecetas);
 
                 setTimeout(() => gridSubRecetas.columns.adjust(), 10);
 
