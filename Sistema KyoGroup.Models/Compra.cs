@@ -17,6 +17,12 @@ public partial class Compra
 
     public int IdProveedor { get; set; }
 
+    /// <summary>Tipo de comprobante del proveedor (Factura A/B/C, etc.).</summary>
+    public string? TipoFactura { get; set; }
+
+    /// <summary>Número de factura del proveedor; clave visible de relación con cuenta corriente.</summary>
+    public string? NroFactura { get; set; }
+
     public decimal Subtotal { get; set; }
 
     public decimal Descuentos { get; set; }
@@ -34,6 +40,8 @@ public partial class Compra
     public DateTime? FechaModifica { get; set; }
 
     public virtual ICollection<ComprasInsumo> ComprasInsumos { get; set; } = new List<ComprasInsumo>();
+
+    public virtual ICollection<CompraAdjunto> ComprasAdjuntos { get; set; } = new List<CompraAdjunto>();
 
     public virtual Local IdLocalNavigation { get; set; } = null!;
 

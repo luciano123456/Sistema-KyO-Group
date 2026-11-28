@@ -11,7 +11,10 @@
     <link href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css" rel="stylesheet" />
 
     <!-- Tus estilos -->
-    <link href="~/css/ProveedoresInsumos.css" rel="stylesheet" />
+    <link href="~/css/ProveedoresInsumos.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/Stock.css" asp-append-version="true" rel="stylesheet" />
+    <link href="~/css/RecetasImportar.css" asp-append-version="true" rel="stylesheet" />
+    <link href="~/css/site-row-detail.css" asp-append-version="true" rel="stylesheet" />
 }
 
 <div class="container page-99">
@@ -51,6 +54,10 @@
                 <div class="tabla-wrap position-relative">
                     <!-- Controles top -->
                     <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center">
+                        <button type="button" class="btn btn-outline-primary d-flex align-items-center px-3 py-2"
+                                data-bs-toggle="modal" data-bs-target="#modalImportarRecetas">
+                            <i class="fa fa-file-excel-o me-2"></i> Importar Excel
+                        </button>
                         <button class="btn btn-new d-flex align-items-center px-3 py-2" onclick="nuevoSubReceta()">
                             <i class="fa fa-plus-square me-2"></i> Nuevo
                         </button>
@@ -97,6 +104,7 @@
                                     <th>Unidad Negocio</th>
                                     <th>Unidad Medida</th>
                                     <th>Categoría</th>
+                                    <th>Stock</th>
                                     <th>Costo SubRecetas</th>
                                     <th>Costo Insumos</th>
                                     <th>Creado</th>
@@ -165,9 +173,15 @@
     </div>
 </div>
 
+<partial name="~/Views/Shared/Partials/_ImportarRecetasModal.cshtml" model='"subrecetas"' />
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/stock-core.js" asp-append-version="true"></script>
+    <script src="~/js/site-row-detail.js" asp-append-version="true" defer></script>
+    <script src="~/js/SubRecetasDetalle.js" asp-append-version="true" defer></script>
     <script src="~/js/SubRecetas.js" asp-append-version="true" defer></script>
+    <script src="~/js/RecetasImportar.js" asp-append-version="true" defer></script>
 }

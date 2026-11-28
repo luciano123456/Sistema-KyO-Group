@@ -231,8 +231,7 @@ namespace SistemaKyoGroup.DAL.Repository
             var items = await filteredQuery
                 .Include(c => c.IdEstadoNavigation)
                 .Include(c => c.IdRolNavigation)
-                .Skip(q.Skip)
-                .Take(q.Take)
+                .Paginar(q.Skip, q.Take)
                 .ToListAsync();
 
             return new GridResult<User> { Total = total, Filtered = filtered, Items = items };

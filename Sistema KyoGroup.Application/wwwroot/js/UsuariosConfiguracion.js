@@ -248,7 +248,7 @@ function actualizarNombreNavbar(nombre, apellido) {
 }
 
 function obtenerPrefVistaPerfil() {
-    const active = document.querySelector(".rp-perfil-pill.is-active");
+    const active = document.querySelector("#rpPerfilViewPills .rp-perfil-pill.is-active");
     if (active?.dataset.view) return active.dataset.view;
     if (window.RpGridView?.getPref) return RpGridView.getPref();
     return "auto";
@@ -256,8 +256,10 @@ function obtenerPrefVistaPerfil() {
 
 function syncPillsVistaPerfil(valor) {
     const val = ["auto", "table", "cards"].includes(valor) ? valor : "auto";
-    document.querySelectorAll(".rp-perfil-pill").forEach(btn => {
-        btn.classList.toggle("is-active", btn.dataset.view === val);
+    document.querySelectorAll("#rpPerfilViewPills .rp-perfil-pill").forEach(btn => {
+        const on = btn.dataset.view === val;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
 }
 
@@ -279,6 +281,98 @@ function initPillsVistaPerfil() {
                 RpGridView.setPref(val, { skipAdjust: true });
             }
         });
+    });
+}
+
+function leerPreferenciaNav() {
+    if (window.RpNavPlace?.get) return RpNavPlace.get();
+    try {
+        const pref = localStorage.getItem("rp_nav_place");
+        if (pref === "left" || pref === "top" || pref === "right") return pref;
+    } catch { /* ignore */ }
+    return "left";
+}
+
+function aplicarPreferenciaNav(val) {
+    const modo = val === "top" || val === "right" ? val : "left";
+    if (window.RpNavPlace) {
+        RpNavPlace.set(modo);
+        return;
+    }
+    try { localStorage.setItem("rp_nav_place", modo); } catch { /* ignore */ }
+    document.body.dataset.nav = modo;
+}
+
+function syncPillsNav(valor) {
+    const val = valor === "top" || valor === "right" ? valor : "left";
+    document.querySelectorAll("#rpPerfilNavPills [data-nav-place]").forEach(btn => {
+        const on = btn.dataset.navPlace === val;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+}
+
+function initPillsNavPerfil() {
+    const pillsWrap = document.getElementById("rpPerfilNavPills");
+    if (!pillsWrap) return;
+
+    syncPillsNav(leerPreferenciaNav());
+    pillsWrap.querySelectorAll("[data-nav-place]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const val = btn.dataset.navPlace || "left";
+            syncPillsNav(val);
+            aplicarPreferenciaNav(val);
+        });
+    });
+}
+
+function leerPreferenciaModal() {
+    if (window.KyoModalPlace?.get) return KyoModalPlace.get();
+    try {
+        const pref = localStorage.getItem("kyo_modal_place");
+        if (pref === "left" || pref === "center" || pref === "right") return pref;
+    } catch { /* ignore */ }
+    return "right";
+}
+
+function aplicarPreferenciaModal(val) {
+    const modo = val === "left" || val === "center" || val === "right" ? val : "right";
+    if (window.KyoModalPlace) {
+        KyoModalPlace.set(modo);
+        return;
+    }
+    try { localStorage.setItem("kyo_modal_place", modo); } catch { /* ignore */ }
+    if (modo === "right") delete document.documentElement.dataset.kyoModal;
+    else document.documentElement.dataset.kyoModal = modo;
+}
+
+function syncPillsModal(valor) {
+    const val = valor === "left" || valor === "center" || valor === "right" ? valor : "right";
+    document.querySelectorAll("[data-modal-place]").forEach(btn => {
+        const on = btn.dataset.modalPlace === val;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+}
+
+function initPillsModalPerfil() {
+    const pillsWrap = document.getElementById("rpPerfilModalPills");
+    if (!pillsWrap) return;
+
+    syncPillsModal(leerPreferenciaModal());
+
+    document.querySelectorAll("[data-modal-place]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const val = btn.dataset.modalPlace || "right";
+            syncPillsModal(val);
+            aplicarPreferenciaModal(val);
+        });
+    });
+
+    document.getElementById("rpModalPreviewBtn")?.addEventListener("click", () => {
+        const el = document.getElementById("rpModalPreview");
+        if (!el || !window.bootstrap?.Modal) return;
+        window.bootstrap.Modal.getOrCreateInstance(el).show();
     });
 }
 
@@ -325,6 +419,8 @@ document.addEventListener("DOMContentLoaded", function () {
         RpGridView.initConfigPanel();
     }
     initPillsVistaPerfil();
+    initPillsNavPerfil();
+    initPillsModalPerfil();
     initAvatarEditor();
     cargarPerfilUsuario();
 });

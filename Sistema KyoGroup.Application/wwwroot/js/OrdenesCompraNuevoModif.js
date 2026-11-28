@@ -1,4 +1,4 @@
-﻿/********************  OrdenesComprasNuevoModif.js (COMPLETO)  ********************/
+/********************  OrdenesComprasNuevoModif.js (COMPLETO)  ********************/
 let gridDetalleOC = null;
 let detalleOC = []; // líneas de OrdenesComprasInsumo
 
@@ -18,29 +18,46 @@ const fmtARS = v => new Intl.NumberFormat('es-AR', {
     maximumFractionDigits: 2
 }).format(_num(v));
 const fmtDec = v => new Intl.NumberFormat('es-AR', {
+    minimumFractionDigits: 0,
     maximumFractionDigits: 4
 }).format(_num(v));
 
-/** Convierte "$ 12.000,00" / "12000,5" / "12000.50" a Number */
-function parseMoneda(v) {
-    if (v == null) return 0;
-    let s = String(v).trim();
-    if (!s) return 0;
-
-    // dejamos sólo dígitos, coma, punto y signo menos
-    s = s.replace(/[^\d,.,,-]/g, '');
-
-    // Caso "12.000,50" (., miles / , decimal)
-    if (s.includes('.') && s.includes(',')) {
-        s = s.replace(/\./g, '').replace(',', '.');
-    } else if (s.includes(',') && !s.includes('.')) {
-        // "12000,50" -> "12000.50"
-        s = s.replace(',', '.');
+/**
+ * Parseo es-AR / mixto: "$ 12.000,00" | "1.234" | "12000,5" | "12,50" | "12000.50"
+ * Usa parseNumeroLoose / formatearSinMiles de site.js cuando están disponibles.
+ */
+function parseNumeroOC(v) {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (v == null || v === '') return 0;
+    if (typeof formatearSinMiles === 'function') {
+        const n = formatearSinMiles(v);
+        return Number.isFinite(n) ? n : 0;
     }
-
+    if (typeof parseNumeroLoose === 'function') {
+        const n = parseNumeroLoose(v);
+        return Number.isFinite(n) ? n : 0;
+    }
+    let s = String(v).trim().replace(/\s+/g, '');
+    if (!s) return 0;
+    s = s.replace(/(?:USD|ARS|\$|%)/gi, '').replace(/[^\d.,-]/g, '');
+    if (!s || s === '-' || s === ',' || s === '.') return 0;
+    const lastComma = s.lastIndexOf(',');
+    const lastDot = s.lastIndexOf('.');
+    if (lastComma !== -1 && lastDot !== -1) {
+        const decSep = lastComma > lastDot ? ',' : '.';
+        const thouSep = decSep === ',' ? '.' : ',';
+        s = s.split(thouSep).join('').replace(decSep, '.');
+    } else if (lastComma !== -1) {
+        s = s.replace(/\./g, '').replace(',', '.');
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+        s = s.replace(/\./g, '');
+    }
     const n = Number(s);
-    return Number.isNaN(n) ? 0 : n;
+    return Number.isFinite(n) ? n : 0;
 }
+
+const parseMoneda = parseNumeroOC;
+const parseCantidad = parseNumeroOC;
 
 /* ================== AUTH / FETCH HELPERS ================== */
 function authHeaders(extra = {}) {
@@ -101,12 +118,13 @@ $(document).ready(async () => {
             actualizarEstadoBotonDetalle();
         });
 
-        // recalcular subtotal modal + formato moneda en blur
+        // recalcular subtotal modal + formato es-AR en blur (coma decimal / punto miles)
         $('#PrecioUnitario')
             .on('input', function () {
                 if (suspendValidacionDetalleChange) return;
                 validarCampoDetalleIndividual(this);
                 actualizarEstadoAlertDetalleModal();
+                recalcularSubTotalModal();
             })
             .on('blur', function () {
                 const n = parseMoneda(this.value);
@@ -114,12 +132,20 @@ $(document).ready(async () => {
                 recalcularSubTotalModal();
             });
 
-        $('#Cantidad').on('input', function () {
-            if (suspendValidacionDetalleChange) return;
-            validarCampoDetalleIndividual(this);
-            actualizarEstadoAlertDetalleModal();
-            recalcularSubTotalModal();
-        });
+        $('#Cantidad')
+            .on('input', function () {
+                if (suspendValidacionDetalleChange) return;
+                validarCampoDetalleIndividual(this);
+                actualizarEstadoAlertDetalleModal();
+                recalcularSubTotalModal();
+            })
+            .on('blur', function () {
+                const n = parseCantidad(this.value);
+                this.value = n ? fmtDec(n) : '';
+                recalcularSubTotalModal();
+            });
+
+        configurarModoLocales(esOcNueva());
 
         actualizarEstadoBotonDetalle();
         actualizarVisibilidadPanelDetalle();
@@ -273,14 +299,72 @@ async function cargarCombosCabecera() {
     }
 }
 
+function esOcNueva() {
+    return !(_num($('#IdOC').val()) > 0);
+}
+
+function localesSeleccionados() {
+    const raw = $('#Locales').val();
+    if (Array.isArray(raw)) return raw.map(Number).filter(n => n > 0);
+    const n = Number(raw || 0);
+    return n > 0 ? [n] : [];
+}
+
+/** Modo multi-local solo en alta/duplicar: 1 OC por local. En edición, un solo local. */
+function configurarModoLocales(multi) {
+    const sel = document.getElementById('Locales');
+    if (!sel) return;
+
+    const $sel = $('#Locales');
+    const prev = localesSeleccionados();
+    const hadS2 = !!$sel.data('select2');
+    if (hadS2) $sel.select2('destroy');
+
+    if (multi) {
+        sel.setAttribute('multiple', 'multiple');
+        sel.setAttribute('data-s2-allow-clear', '');
+    } else {
+        sel.removeAttribute('multiple');
+        sel.removeAttribute('data-s2-allow-clear');
+    }
+
+    const lbl = document.getElementById('LocalesLabel');
+    const hint = document.getElementById('LocalesHint');
+    if (lbl) lbl.textContent = multi ? 'Locales' : 'Local';
+    if (hint) hint.classList.toggle('d-none', !multi);
+
+    if (window.KyoSelect2) window.KyoSelect2.init(sel);
+    else $sel.select2({
+        width: '100%',
+        placeholder: multi ? 'Seleccioná uno o más locales' : 'Seleccionar...',
+        allowClear: !!multi
+    });
+
+    if (prev.length) {
+        $sel.val(multi ? prev.map(String) : String(prev[0])).trigger('change');
+    }
+}
+
 async function poblarLocales(idUnidadNegocio) {
     const selLoc = document.getElementById('Locales');
     if (!selLoc) return;
 
     suspendValidacionCabeceraChange = true;
 
+    const multi = selLoc.hasAttribute('multiple');
+    const placeholder = multi ? 'Seleccioná uno o más locales' : 'Seleccionar...';
+
     if (!(idUnidadNegocio > 0)) {
-        selLoc.innerHTML = '<option value="" disabled selected>Seleccione UN...</option>';
+        selLoc.innerHTML = multi
+            ? ''
+            : '<option value="" disabled selected>Seleccione UN...</option>';
+        if (multi) {
+            const o = document.createElement('option');
+            o.value = '';
+            o.disabled = true;
+            o.textContent = 'Seleccione UN...';
+            selLoc.appendChild(o);
+        }
         selLoc.disabled = true;
         $('#Locales').val(null).trigger('change');
         suspendValidacionCabeceraChange = false;
@@ -289,7 +373,15 @@ async function poblarLocales(idUnidadNegocio) {
 
     const locales = await listaLocalesFilter(idUnidadNegocio);
     selLoc.disabled = false;
-    selLoc.innerHTML = '<option value="" disabled selected>Seleccionar...</option>';
+    selLoc.innerHTML = '';
+    if (!multi) {
+        const ph = document.createElement('option');
+        ph.value = '';
+        ph.disabled = true;
+        ph.selected = true;
+        ph.textContent = placeholder;
+        selLoc.appendChild(ph);
+    }
     locales.forEach(l => {
         const o = document.createElement('option');
         o.value = l.Id;
@@ -305,49 +397,61 @@ async function poblarLocales(idUnidadNegocio) {
 async function inicializarTablaDetalle() {
     gridDetalleOC = $('#grd_Detalle').DataTable({
         data: [],
-        language: {
-            sLengthMenu: "Mostrar MENU registros",
-            url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-        },
+        // tabla chica de detalle: sin filtros por columna ni ordenamiento (no aportan y ensucian el encabezado)
+        kyoColumnFilters: false,
+        ordering: false,
+        language: Object.assign({}, window.kyoDtLanguageEs || {}, {
+            emptyTable: '<div class="oc-det-vacio"><i class="fa fa-inbox"></i><b>Todavía no cargaste insumos</b><span>Tocá «Añadir» para agregar el primero.</span></div>'
+        }),
         paging: false,
         searching: false,
         info: false,
         columns: [
-            { data: 'nombreInsumo', title: 'Insumo' },
+            {
+                data: 'nombreInsumo',
+                title: 'Insumo',
+                className: 'oc-col-insumo',
+                render: d => `<span class="oc-insumo-nombre">${escHtmlOC(d)}</span>`
+            },
             {
                 data: 'precioUnitario',
-                title: 'Precio Unitario',
+                title: 'Precio unitario',
+                className: 'text-end oc-col-num',
                 render: d => fmtARS(d)
             },
             {
                 data: 'cantidad',
                 title: 'Cantidad',
-                render: d => fmtDec(d)
+                className: 'text-end oc-col-num',
+                render: d => `<span class="oc-qty-chip">${fmtDec(d)}</span>`
             },
             {
                 data: 'subTotal',
-                title: 'SubTotal',
+                title: 'Subtotal',
+                className: 'text-end oc-col-num oc-col-subtotal',
                 render: d => fmtARS(d)
             },
             {
                 data: null,
-                title: 'Acciones',
+                title: '',
+                className: 'text-center oc-col-acc',
                 orderable: false,
                 searchable: false,
                 render: function (data, type, row, meta) {
                     const idx = meta.row;
 
                     if (OC_BLOQUEADA) {
-                        return `<span class="badge bg-secondary">Bloqueado</span>`;
+                        return `<span class="oc-lock" title="Tiene compras asociadas: no se puede modificar el detalle"><i class="fa fa-lock"></i> Bloqueado</span>`;
                     }
 
-                    return `
-                        <button class="btn btn-sm btn-outline-light me-1" type="button" onclick="editarDetalle(${idx})" title="Editar">
-                            <i class="fa fa-pencil"></i>
+                    return `<div class="rp-row-actions">
+                        <button class="btn btn-sm rp-act rp-act-edit" type="button" onclick="editarDetalle(${idx})" title="Editar">
+                            <i class="fa fa-pencil-square-o"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-danger" type="button" onclick="eliminarDetalle(${idx})" title="Eliminar">
-                            <i class="fa fa-trash"></i>
-                        </button>`;
+                        <button class="btn btn-sm rp-act rp-act-del" type="button" onclick="eliminarDetalle(${idx})" title="Eliminar">
+                            <i class="fa fa-trash-o"></i>
+                        </button>
+                    </div>`;
                 }
             }
         ]
@@ -361,9 +465,24 @@ function refrescarTablaDetalle() {
     recalcularCostoTotal();
 }
 
+function escHtmlOC(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function recalcularCostoTotal() {
     const total = detalleOC.reduce((a, r) => a + _num(r.subTotal), 0);
     $('#CostoTotal').val(fmtARS(total));
+
+    // resúmenes visibles (cabecera de la pantalla, detalle y barra de guardar)
+    const n = detalleOC.length;
+    const txtItems = n === 1 ? '1 insumo' : n + ' insumos';
+    const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    set('ocHeroTotal', fmtARS(total));
+    set('ocHeroItems', txtItems);
+    set('ocResTotal', fmtARS(total));
+    set('ocResItems', String(n));
+    set('ocBarTotal', fmtARS(total));
+    set('ocDetCount', String(n));
 }
 
 /* ================== MODAL DETALLE ================== */
@@ -419,7 +538,7 @@ async function abrirModalDetalle(indice = null) {
             $('#InsumoSelect').val(item.idInsumo).trigger('change');
 
             $('#PrecioUnitario').val(item.precioUnitario ? fmtARS(item.precioUnitario) : '');
-            $('#Cantidad').val(item.cantidad || 1);
+            $('#Cantidad').val(item.cantidad ? fmtDec(item.cantidad) : '1');
             $('#SubTotal').val(item.subTotal ? fmtARS(item.subTotal) : '');
             $('#insumoSinVinculoAlertOC').addClass('d-none');
             $('#btnGuardarDetalle').prop('disabled', false);
@@ -529,7 +648,7 @@ async function poblarInsumosModal(idUnidadNegocio, idProveedor) {
 
 function recalcularSubTotalModal() {
     const precio = parseMoneda($('#PrecioUnitario').val());
-    const cant = _num($('#Cantidad').val());
+    const cant = parseCantidad($('#Cantidad').val());
     const sub = precio * cant;
     $('#SubTotal').val(sub ? fmtARS(sub) : '');
 }
@@ -547,6 +666,14 @@ function inicializarValidacionEnVivoDetalleModal() {
     });
 }
 
+function valorNumericoDetalle(el) {
+    const val = (el.value ?? '').trim();
+    if (!val) return NaN;
+    if (el.id === 'PrecioUnitario' || el.id === 'Cantidad' || el.id === 'SubTotal')
+        return parseNumeroOC(val);
+    return Number(val);
+}
+
 function validarCampoDetalleIndividual(el) {
     const val = (el.value ?? '').trim();
     const fb = el.parentElement.querySelector('.invalid-feedback');
@@ -556,9 +683,8 @@ function validarCampoDetalleIndividual(el) {
     if (!val)
         msg = 'Campo requerido';
     else if (!Number.isNaN(min) && min > 0) {
-        let numericVal = Number(val);
-        if (el.id === 'PrecioUnitario') numericVal = parseMoneda(val);
-        if (numericVal <= 0) msg = 'Debe ser mayor que 0';
+        const numericVal = valorNumericoDetalle(el);
+        if (!Number.isFinite(numericVal) || numericVal <= 0) msg = 'Debe ser mayor que 0';
     }
 
     if (msg) {
@@ -576,13 +702,12 @@ function camposDetalleModalValidos() {
     let ok = true;
     $('#formDetalle [data-required="true"]').each(function () {
         const el = this;
-        let v = (el.value ?? '').trim();
-        let min = parseFloat(el.getAttribute('data-min') || '0');
+        const v = (el.value ?? '').trim();
+        const min = parseFloat(el.getAttribute('data-min') || '0');
 
         if (!v) { ok = false; return false; }
-        let n = Number(v);
-        if (el.id === 'PrecioUnitario') n = parseMoneda(v);
-        if (!Number.isNaN(min) && min > 0 && n <= 0) { ok = false; return false; }
+        const n = valorNumericoDetalle(el);
+        if (!Number.isNaN(min) && min > 0 && (!Number.isFinite(n) || n <= 0)) { ok = false; return false; }
     });
     return ok;
 }
@@ -668,7 +793,7 @@ function guardarDetalle() {
 
         const nombreInsumo = $('#InsumoSelect option:selected').text();
         const precio = parseMoneda($('#PrecioUnitario').val());
-        const cant = _num($('#Cantidad').val());
+        const cant = parseCantidad($('#Cantidad').val());
         const sub = precio * cant;
 
         if (!idProveedorLista && idx !== '' && detalleOC[idx])
@@ -725,12 +850,22 @@ async function eliminarDetalle(i) {
 }
 
 /* ================== VALIDACIÓN CABECERA ================== */
-function validarCampoCabeceraIndividual(el) {
+function valorCabeceraOk(el) {
+    if (el.id === 'Locales') return localesSeleccionados().length > 0;
     const val = (el.value ?? '').trim();
+    if (!val) return false;
+    const min = parseFloat(el.getAttribute('data-min') || '0');
+    if (!Number.isNaN(min) && min > 0 && Number(val) <= 0) return false;
+    return true;
+}
+
+function validarCampoCabeceraIndividual(el) {
     const fb = el.parentElement.querySelector('.invalid-feedback');
     let msg = '';
 
-    if (!val) msg = 'Campo requerido';
+    if (!valorCabeceraOk(el)) {
+        msg = el.id === 'Locales' ? 'Elegí al menos un local' : 'Campo requerido';
+    }
 
     if (msg) {
         el.classList.add('is-invalid');
@@ -744,11 +879,7 @@ function validarCampoCabeceraIndividual(el) {
 }
 
 function campoCabeceraLogicamenteValido(el) {
-    const val = (el.value ?? '').trim();
-    if (!val) return false;
-    const min = parseFloat(el.getAttribute('data-min') || '0');
-    if (!Number.isNaN(min) && min > 0 && Number(val) <= 0) return false;
-    return true;
+    return valorCabeceraOk(el);
 }
 
 function camposCabeceraValidos() {
@@ -891,18 +1022,15 @@ async function cargarDesdeOrdenCompraData() {
         const idProv = _num(cab.IdProveedor);
         const idEst = _num(cab.IdEstado);
 
+        configurarModoLocales(false);
+
         if (idUN) {
-            $('#UnidadesNegocio').val(idUN);
+            $('#UnidadesNegocio').val(idUN).trigger('change.select2');
             await poblarLocales(idUN);
         }
-        if (idLocal) $('#Locales').val(idLocal);
-        if (idProv) $('#Proveedores').val(idProv);
-        if (idEst) $('#Estados').val(idEst);
-
-        $('#UnidadesNegocio').trigger('change');
-        $('#Locales').trigger('change');
-        $('#Proveedores').trigger('change');
-        $('#Estados').trigger('change');
+        if (idLocal) $('#Locales').val(String(idLocal)).trigger('change');
+        if (idProv) $('#Proveedores').val(idProv).trigger('change');
+        if (idEst) $('#Estados').val(idEst).trigger('change');
 
         $('#Estados').prop('disabled', true);
 
@@ -946,6 +1074,7 @@ async function cargarDesdeOrdenCompraData() {
     } else {
         $('#tituloOC').text('Nueva Orden de Compra');
         $('#btnNuevoModificarOC').html(`<i class="fa fa-save me-1"></i> Registrar`);
+        configurarModoLocales(true);
 
         const hoy = new Date();
         $('#FechaEmision').val(hoy.toISOString().split('T')[0]);
@@ -972,6 +1101,7 @@ function aplicarModoDuplicarOC() {
     $('#tituloOC').text('Duplicar Orden de Compra');
     $('#btnNuevoModificarOC').html(`<i class="fa fa-save me-1"></i> Registrar`);
     $('#btnNuevoModificarOC').removeClass('d-none');
+    configurarModoLocales(true);
 
     OC_BLOQUEADA = false;
     OC_ResumenCompras = [];
@@ -999,6 +1129,44 @@ function aplicarModoDuplicarOC() {
 }
 
 /* ================== GUARDAR (Insertar / Actualizar) ================== */
+function armarModeloOC(id, idLocal) {
+    const totalCalc = detalleOC.reduce((a, r) => a + parseNumeroOC(r.subTotal), 0);
+    return {
+        Id: id,
+        IdUnidadNegocio: _num($('#UnidadesNegocio').val()),
+        IdLocal: idLocal,
+        IdProveedor: _num($('#Proveedores').val()),
+        FechaEmision: $('#FechaEmision').val(),
+        FechaEntrega: $('#FechaEntrega').val() || null,
+        CostoTotal: totalCalc,
+        IdEstado: _num($('#Estados').val()),
+        NotaInterna: $('#NotaInterna').val() || '',
+        OrdenesComprasInsumos: detalleOC.map(d => ({
+            Id: id === 0 ? 0 : d.id,
+            IdOrdenCompra: id,
+            IdInsumo: d.idInsumo,
+            IdProveedorLista: d.idProveedorLista,
+            CantidadPedida: parseNumeroOC(d.cantidad),
+            CantidadEntregada: parseNumeroOC(d.cantidadEntregada),
+            CantidadRestante: parseNumeroOC(d.cantidadRestante),
+            PrecioLista: parseNumeroOC(d.precioUnitario),
+            Subtotal: parseNumeroOC(d.subTotal),
+            IdEstado: d.idEstado,
+            NotaInterna: d.nota
+        }))
+    };
+}
+
+async function postOC(url, method, modelo) {
+    const r = await fetch(url, {
+        method,
+        headers: authHeaders({ 'Content-Type': 'application/json;charset=utf-8' }),
+        body: JSON.stringify(modelo)
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return await r.json();
+}
+
 async function guardarOC() {
     if (OC_BLOQUEADA) return;
     if (!validarCabeceraOC()) return;
@@ -1007,52 +1175,37 @@ async function guardarOC() {
     return withBusy("#btnNuevoModificarOC", async () => {
         try {
             const id = Number($('#IdOC').val() || 0);
-            const idUN = _num($('#UnidadesNegocio').val());
-            const idLocal = _num($('#Locales').val());
-            const idProv = _num($('#Proveedores').val());
-            const idEstado = _num($('#Estados').val());
-            const fechaEmision = $('#FechaEmision').val();
-            const fechaEntrega = $('#FechaEntrega').val() || null;
-            const notaInterna = $('#NotaInterna').val() || '';
+            const idsLocal = localesSeleccionados();
+            if (!idsLocal.length) {
+                advertenciaModal?.('Elegí al menos un local.');
+                return;
+            }
 
-            const totalCalc = detalleOC.reduce((a, r) => a + _num(r.subTotal), 0);
+            // Alta / duplicar con varios locales → N OCs (mismo detalle, un IdLocal cada una).
+            // Edición sigue siendo 1 local (modelo OrdenesCompra.IdLocal).
+            if (id === 0 && idsLocal.length > 1) {
+                let ok = 0;
+                const errores = [];
+                for (const idLocal of idsLocal) {
+                    const j = await postOC('/OrdenesCompras/Insertar', 'POST', armarModeloOC(0, idLocal));
+                    if (j.valor === false) errores.push(j.mensaje || `Local ${idLocal}`);
+                    else ok++;
+                }
+                if (ok === 0) {
+                    advertenciaModal?.(errores[0] || 'No se pudo guardar ninguna orden.');
+                    return;
+                }
+                const msg = ok === idsLocal.length
+                    ? `Se registraron ${ok} órdenes de compra (una por local).`
+                    : `Se registraron ${ok} de ${idsLocal.length} órdenes. ${errores[0] || ''}`.trim();
+                exitoModal?.(msg);
+                window.location.href = '/OrdenesCompras';
+                return;
+            }
 
-            const modelo = {
-                Id: id,
-                IdUnidadNegocio: idUN,
-                IdLocal: idLocal,
-                IdProveedor: idProv,
-                FechaEmision: fechaEmision,
-                FechaEntrega: fechaEntrega,
-                CostoTotal: totalCalc,
-                IdEstado: idEstado,
-                NotaInterna: notaInterna,
-                OrdenesComprasInsumos: detalleOC.map(d => ({
-                    Id: d.id,
-                    IdOrdenCompra: id,
-                    IdInsumo: d.idInsumo,
-                    IdProveedorLista: d.idProveedorLista,
-                    CantidadPedida: d.cantidad,
-                    CantidadEntregada: d.cantidadEntregada,
-                    CantidadRestante: d.cantidadRestante,
-                    PrecioLista: d.precioUnitario,
-                    Subtotal: d.subTotal,
-                    IdEstado: d.idEstado,
-                    NotaInterna: d.nota
-                }))
-            };
-
-            const url = id === 0 ? "/OrdenesCompras/Insertar" : "/OrdenesCompras/Actualizar";
-            const method = id === 0 ? "POST" : "PUT";
-
-            const r = await fetch(url, {
-                method,
-                headers: authHeaders({ 'Content-Type': 'application/json;charset=utf-8' }),
-                body: JSON.stringify(modelo)
-            });
-
-            if (!r.ok) throw new Error(await r.text());
-            const j = await r.json();
+            const url = id === 0 ? '/OrdenesCompras/Insertar' : '/OrdenesCompras/Actualizar';
+            const method = id === 0 ? 'POST' : 'PUT';
+            const j = await postOC(url, method, armarModeloOC(id, idsLocal[0]));
 
             if (j.valor === false) {
                 advertenciaModal?.(j.mensaje || 'No se pudo guardar');
@@ -1060,7 +1213,7 @@ async function guardarOC() {
             }
 
             exitoModal?.(j.mensaje || 'Guardado correctamente');
-            window.location.href = "/OrdenesCompras";
+            window.location.href = '/OrdenesCompras';
 
         } catch (e) {
             console.error('Error guardando OC:', e);

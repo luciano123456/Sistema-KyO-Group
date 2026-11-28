@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
     <!-- Base -->
     @* <link rel="stylesheet" href="~/css/usuarios.css" /> *@
+    <link rel="stylesheet" href="~/css/Proveedores.css" asp-append-version="true" />
 }
 
 <div class="container page-99">
@@ -55,7 +56,15 @@
 
                     <!-- Controles top -->
                     <div class="tabla-contRoles-top d-flex gap-2 flex-wrap align-items-center mb-2">
-                        <button class="btn btn-new d-flex align-items-center px-3 py-2 ms-auto"
+                        <button type="button" class="btn btn-outline-primary d-flex align-items-center px-3 py-2"
+                                onclick="descargarMaquetaProveedores()">
+                            <i class="fa fa-download me-2"></i> Descargar maqueta
+                        </button>
+                        <button type="button" class="btn btn-new d-flex align-items-center px-3 py-2"
+                                data-bs-toggle="modal" data-bs-target="#modalImportarProveedores">
+                            <i class="fa fa-file-excel-o me-2"></i> Importar Excel
+                        </button>
+                        <button class="btn btn-new d-flex align-items-center px-3 py-2"
                                 onclick="nuevoProveedor()">
                             <i class="fa fa-plus-square me-2"></i> Nuevo Proveedor
                         </button>
@@ -74,12 +83,24 @@
                                 <tr>
                                     <th></th>
                                     <th>Id</th>
-                                    <th>Nombre</th>
-                                    <th>Apodo</th>
-                                    <th>Ubicacion</th>
-                                    <th>Telefono</th>
-                                    <th>CBU</th>
+                                    <th>Proveedor</th>
+                                    <th>Fantasía</th>
+                                    <th>Rubro</th>
+                                    <th>Subrubro</th>
                                     <th>CUIT</th>
+                                    <th>Forma de pago</th>
+                                    <th>Plazo días</th>
+                                    <th>Condición de pago</th>
+                                    <th>Ubicación</th>
+                                    <th>Teléfono</th>
+                                    <th>Perc. IIBB %</th>
+                                    <th>Perc. IVA %</th>
+                                    <th>Otros imp. %</th>
+                                    <th>Ret. IIBB %</th>
+                                    <th>Ret. ganancias %</th>
+                                    <th>Ret. IVA %</th>
+                                    <th>Apodo</th>
+                                    <th>CBU</th>
                                 </tr>
                             </thead>
                             <tbody></tbody>
@@ -94,7 +115,7 @@
 
 <!-- Modal Proveedores -->
 <div class="modal fade" id="modalProveedor" tabindex="-1" aria-labelledby="modalProveedorLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-edicion">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-edicion">
         <div class="modal-content cc-modal">
             <div class="modal-header colorEncabezado">
                 <h5 class="modal-title fw-bold" id="modalProveedorLabel">Editar Proveedor</h5>
@@ -109,35 +130,125 @@
                         <small id="lblUltimaModif" class="text-new"></small>
                     </div>
 
+                    <div class="col-12"><div class="small fw-bold text-uppercase text-muted mt-1">Identificación</div></div>
+
                     <div class="col-md-6">
-                        <label for="provNombre" class="form-label">Nombre (*)</label>
+                        <label for="provNombre" class="form-label">Proveedor (*)</label>
                         <input type="text" class="form-control" id="provNombre" required>
                         <div class="invalid-feedback">Campo obligatorio</div>
                     </div>
-
                     <div class="col-md-6">
-                        <label for="provApodo" class="form-label">Apodo</label>
-                        <input type="text" class="form-control" id="provApodo">
+                        <label for="provFantasia" class="form-label">Fantasía</label>
+                        <input type="text" class="form-control" id="provFantasia">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="provCuit" class="form-label">CUIT</label>
+                        <input type="text" class="form-control" id="provCuit">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="provRubro" class="form-label">Rubro</label>
+                        <div class="input-group input-plus">
+                            <select id="provRubro" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Rubro de proveedor"
+                                    data-s2-config-controller="ProveedoresRubros"
+                                    data-s2-config-reload="/ProveedoresRubros/Lista"
+                                    data-s2-config-title="Nuevo rubro">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nuevo rubro">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="provSubrubro" class="form-label">Subrubro</label>
+                        <div class="input-group input-plus">
+                            <select id="provSubrubro" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Subrubro de proveedor"
+                                    data-s2-config-controller="ProveedoresSubrubros"
+                                    data-s2-config-reload="/ProveedoresSubrubros/Lista"
+                                    data-s2-config-title="Nuevo subrubro">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nuevo subrubro">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
                     </div>
 
+                    <div class="col-12"><div class="small fw-bold text-uppercase text-muted mt-2">Condiciones comerciales</div></div>
+                    <div class="col-md-4">
+                        <label for="provFormaPago" class="form-label">Forma de pago</label>
+                        <div class="input-group input-plus">
+                            <select id="provFormaPago" class="form-select"
+                                    data-s2-allow-clear
+                                    data-s2-config-nombre="Forma de pago"
+                                    data-s2-config-controller="ProveedoresFormasPago"
+                                    data-s2-config-reload="/ProveedoresFormasPago/Lista"
+                                    data-s2-config-title="Nueva forma de pago">
+                                <option value="">Seleccionar</option>
+                            </select>
+                            <button type="button" class="btn btn-plus" title="Nueva forma de pago">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provPlazoDias" class="form-label">Plazo días</label>
+                        <input type="number" class="form-control" id="provPlazoDias" min="0" step="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provCondicionPago" class="form-label">Condición de pago</label>
+                        <input type="text" class="form-control" id="provCondicionPago" maxlength="80" autocomplete="off">
+                    </div>
+
+                    <div class="col-12"><div class="small fw-bold text-uppercase text-muted mt-2">Contacto</div></div>
                     <div class="col-md-6">
                         <label for="provUbicacion" class="form-label">Ubicación</label>
                         <input type="text" class="form-control" id="provUbicacion">
                     </div>
-
                     <div class="col-md-6">
                         <label for="provTelefono" class="form-label">Teléfono</label>
                         <input type="text" class="form-control" id="provTelefono">
                     </div>
-
+                    <div class="col-md-6">
+                        <label for="provApodo" class="form-label">Apodo</label>
+                        <input type="text" class="form-control" id="provApodo">
+                    </div>
                     <div class="col-md-6">
                         <label for="provCbu" class="form-label">CBU</label>
                         <input type="text" class="form-control" id="provCbu">
                     </div>
 
-                    <div class="col-md-6">
-                        <label for="provCuit" class="form-label">CUIT</label>
-                        <input type="text" class="form-control" id="provCuit">
+                    <div class="col-12">
+                        <div class="small fw-bold text-uppercase text-muted mt-2">Percepciones y retenciones</div>
+                        <div class="small text-muted">Porcentajes de los parámetros de la lista de precios.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provPercIibb" class="form-label">Percepción IIBB %</label>
+                        <input type="number" class="form-control" id="provPercIibb" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provPercIva" class="form-label">Percepción IVA %</label>
+                        <input type="number" class="form-control" id="provPercIva" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provOtrosImp" class="form-label">Otros impuestos %</label>
+                        <input type="number" class="form-control" id="provOtrosImp" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provRetIibb" class="form-label">Retención IIBB %</label>
+                        <input type="number" class="form-control" id="provRetIibb" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provRetGan" class="form-label">Retención ganancias %</label>
+                        <input type="number" class="form-control" id="provRetGan" min="0" max="100" step="0.01">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="provRetIva" class="form-label">Retención IVA %</label>
+                        <input type="number" class="form-control" id="provRetIva" min="0" max="100" step="0.01">
                     </div>
 
                     <div class="col-12">
@@ -156,10 +267,115 @@
     </div>
 </div>
 
+<!-- Modal importar proveedores -->
+<div class="modal fade" id="modalImportarProveedores" tabindex="-1" aria-labelledby="modalImportarProveedoresLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content cc-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="modalImportarProveedoresLabel">Importar proveedores</h5>
+                <button type="button" class="btn-close custom-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body prov-import-body">
+                <div class="prov-import-toolbar">
+                    <label class="prov-import-file" for="archivoProveedores">
+                        <span class="visually-hidden">Archivo Excel</span>
+                        <input type="file" class="form-control" id="archivoProveedores" accept=".xlsx,.xlsm" />
+                    </label>
+                    <button type="button" class="btn btn-outline-primary prov-import-maqueta" onclick="descargarMaquetaProveedores()">
+                        <i class="fa fa-download"></i> Descargar maqueta
+                    </button>
+                </div>
+                <div id="importProvLoader" class="prov-import-loader d-none">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                    <span>Comparando con los proveedores cargados…</span>
+                </div>
+                <div id="importProvStats" class="prov-import-stats d-none" aria-live="polite"></div>
+                <div id="importProvAviso" class="prov-import-aviso d-none" role="status"></div>
+                <div id="importProvRubros" class="prov-import-rubros d-none"></div>
+                <div id="importProvFiltros" class="prov-import-filters d-none">
+                    <input type="search" id="importProvBuscar" class="form-control form-control-sm" placeholder="Buscar en la vista previa..." />
+                    <select id="importProvEstado" class="form-select form-select-sm" aria-label="Filtrar filas">
+                        <option value="todas" selected>Todas las filas</option>
+                        <option value="alta">Altas</option>
+                        <option value="actualizacion">Actualizaciones</option>
+                        <option value="afuera">Errores / afuera</option>
+                        <option value="error">Errores</option>
+                        <option value="noencontrado">No encontrados</option>
+                        <option value="faltantes">Con campos vacíos</option>
+                    </select>
+                </div>
+                <div class="prov-import-table d-none" id="bloqueTablaProv">
+                    <table id="tablaImportProv">
+                        <thead class="colorEncabezadoTabla"></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="importProvError" class="alert alert-danger d-none mb-0"></div>
+            </div>
+            <div class="modal-footer modal-footer-cc">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="btnConfirmarImportProv" class="btn btn-new" disabled onclick="confirmarImportacionProveedores()">
+                    Importar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditarFilaProv" tabindex="-1" aria-labelledby="modalEditarFilaProvLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content cc-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="modalEditarFilaProvLabel">Editar fila</h5>
+                <button type="button" class="btn-close custom-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formEditarFilaProv" class="prov-edit-grid"></form>
+                <div id="importProvEditError" class="alert alert-danger d-none mb-0 mt-2"></div>
+            </div>
+            <div class="modal-footer modal-footer-cc">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" form="formEditarFilaProv" class="btn btn-new" id="btnGuardarFilaProv">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade kyo-modal-system kyo-modal-system--confirm" id="modalRubrosFaltantes" tabindex="-1" aria-labelledby="modalRubrosFaltantesLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-edicion">
+        <div class="modal-content cc-modal">
+            <div class="modal-header cc-modal-header">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="vt-modal-icon"><i class="fa fa-tags"></i></span>
+                    <div>
+                        <h5 class="modal-title mb-0" id="modalRubrosFaltantesLabel">Catálogos sin alta</h5>
+                        <small class="text-muted" id="modalRubrosFaltantesSub">Hay datos del Excel que no existen en el sistema</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="kyo-modal-msg mb-3" id="modalRubrosFaltantesMsg">
+                    Estos datos no están cargados. Si continuás, se crean y después se importan los proveedores.
+                </p>
+                <div class="vt-rubros-faltantes-list" id="modalRubrosFaltantesList"></div>
+            </div>
+            <div class="modal-footer cc-modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="btnRubrosCancelar">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-new" id="btnRubrosCrearImportar">
+                    <i class="fa fa-plus-circle me-1"></i> Crear e importar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
-    <script src="~/js/Proveedores.js?v=1.3" defer></script>
+    <script src="~/js/Proveedores.js?v=2.5" defer></script>
 }

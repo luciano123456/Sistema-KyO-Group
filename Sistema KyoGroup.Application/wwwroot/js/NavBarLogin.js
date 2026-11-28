@@ -47,7 +47,7 @@ function guardarPrefVistaListados(pref) {
     if (window.RpGridView) {
         RpGridView.setPref(val);
     } else {
-        $('.cg-page, .cl-page, .page-99, .ld-index')
+        $('body, .cg-page, .cl-page, .page-99, .ld-index, .ts-page, .stk-page, .fg-section, .container-fluid')
             .removeClass('rp-view-mode-auto rp-view-mode-table rp-view-mode-cards cg-mode-auto cg-mode-table cg-mode-cards')
             .addClass(`rp-view-mode-${val} cg-mode-${val}`);
         $(document).trigger('rpGridViewChanged', [val]);
@@ -107,25 +107,71 @@ function navPathFromHref(href) {
     }
 }
 
-function navCoincideRuta(href, current) {
-    const link = navPathFromHref(href);
-    if (!link) return false;
-    if (link === current) return true;
+function navPartes(path) {
+    const parts = normalizarNavPath(path).split('/').filter(Boolean);
+    const controller = parts[0] || '';
+    const raw = parts[1] || 'index';
+    const action = /^\d+$/.test(raw) ? 'index' : raw;
+    return { controller, action, parts };
+}
 
-    const linkParts = link.split('/').filter(Boolean);
-    const curParts = current.split('/').filter(Boolean);
-    if (linkParts.length >= 2 && curParts.length >= 2) {
-        return linkParts[0] === curParts[0] && linkParts[1] === curParts[1];
+function pantallaEsEdicion() {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+    if (id && id !== "0") return true;
+    if (params.get("duplicar")) return true;
+    const parts = normalizarNavPath(window.location.pathname).split("/").filter(Boolean);
+    const last = parts[parts.length - 1] || "";
+    return /^\d+$/.test(last) && last !== "0";
+}
+
+function puntajeNav(href, current, el) {
+    const link = navPathFromHref(href);
+    if (!link) return -1;
+    if (el && el.classList.contains("rp-side-action")) {
+        if (link !== current || pantallaEsEdicion()) return -1;
+        return 1000;
     }
-    return false;
+    if (link === current) return 1000;
+    const lp = navPartes(link);
+    const cp = navPartes(current);
+    if (!lp.controller || lp.controller !== cp.controller) return -1;
+    if (lp.action === cp.action) return 800 + lp.parts.length;
+    if (current === link || current.indexOf(link + '/') === 0) return 400 + lp.parts.length;
+    if (lp.action === 'index') return 120;
+    return -1;
+}
+
+function navCoincideRuta(href, current) {
+    return puntajeNav(href, current) >= 800;
+}
+
+function marcarLinkActivo(link) {
+    if (!link) return;
+    link.classList.add('active', 'is-active');
+    link.closest('.rp-side-group')?.classList.add('is-module-active');
 }
 
 function activarNavModulo(sectionSelector) {
     const section = document.querySelector(sectionSelector);
     if (!section) return;
     section.classList.add('is-module-active');
-    const toggle = section.querySelector(':scope > .nav-link');
-    if (toggle) toggle.classList.add('active');
+    const links = section.querySelectorAll(':scope > .rp-side-link, :scope > .rp-side-links > .rp-side-link');
+    if (links.length === 1) {
+        links[0].classList.add('active', 'is-active');
+        return;
+    }
+    const current = normalizarNavPath(window.location.pathname);
+    let best = null;
+    let bestScore = -1;
+    links.forEach(link => {
+        const score = puntajeNav(link.getAttribute('href'), current, link);
+        if (score > bestScore) {
+            bestScore = score;
+            best = link;
+        }
+    });
+    if (best && bestScore >= 0) best.classList.add('active', 'is-active');
 }
 
 function initNavbarActiveState() {
@@ -134,32 +180,24 @@ function initNavbarActiveState() {
     const controller = (parts[0] || '').toLowerCase();
     const action = (parts[1] || 'index').toLowerCase();
 
-    document.querySelectorAll('.rp-navbar .rp-nav-link.active, .rp-navbar .dropdown-item.active, .rp-navbar .nav-item.is-module-active')
-        .forEach(el => el.classList.remove('active', 'is-module-active'));
+    document.querySelectorAll('.rp-sidebar .rp-side-link.active, .rp-sidebar .rp-side-link.is-active, .rp-sidebar .rp-side-group.is-module-active')
+        .forEach(el => el.classList.remove('active', 'is-active', 'is-module-active'));
 
     if (controller === 'usuarios' && action === 'configuracion') return;
 
-    let matched = false;
-
-    document.querySelectorAll('.rp-nav-main .dropdown-item[href]').forEach(item => {
-        if (!navCoincideRuta(item.getAttribute('href'), current)) return;
-        item.classList.add('active');
-        matched = true;
-        const dropdown = item.closest('.nav-item.dropdown');
-        if (dropdown) {
-            dropdown.classList.add('is-module-active');
-            dropdown.querySelector('.nav-link.dropdown-toggle')?.classList.add('active');
+    let best = null;
+    let bestScore = -1;
+    document.querySelectorAll('.rp-sidebar .rp-side-link[href]').forEach(item => {
+        const score = puntajeNav(item.getAttribute('href'), current, item);
+        if (score > bestScore) {
+            bestScore = score;
+            best = item;
         }
     });
-
-    document.querySelectorAll('.rp-nav-main > .nav-item:not(.dropdown) .nav-link[href]').forEach(link => {
-        if (!navCoincideRuta(link.getAttribute('href'), current)) return;
-        link.classList.add('active');
-        link.closest('.nav-item')?.classList.add('is-module-active');
-        matched = true;
-    });
-
-    if (matched) return;
+    if (best && bestScore >= 100) {
+        marcarLinkActivo(best);
+        return;
+    }
 
     const moduleByController = {
         dashboard: null,
@@ -168,10 +206,14 @@ function initNavbarActiveState() {
         proveedoresinsumos: '#seccionProveedores',
         compras: '#seccionProveedores',
         ordenescompras: '#seccionProveedores',
+        pedidos: '#seccionProveedores',
         recetas: '#seccionRecetas',
         subrecetas: '#seccionRecetas',
         insumos: '#seccionInsumos',
+        insumostipo: '#seccionInsumos',
+        stock: '#seccionStock',
         ventas: '#seccionVentas',
+        rankingventas: '#seccionRankingVentas',
         tesoreria: '#seccionFinanzas',
         finanzas: '#seccionFinanzas',
         cajas: '#seccionFinanzas',
@@ -243,33 +285,24 @@ function isNavbarExpanded() {
     return window.matchMedia(RP_NAV_EXPAND_MQ).matches;
 }
 
-/** Dropdowns del navbar: Popper fixed en desktop, static en menú colapsado. */
+/** Menú del usuario: siempre flotante, el navbar ya no se colapsa arriba. */
 function initNavbarDropdowns() {
     if (!window.bootstrap?.Dropdown) return;
 
-    const expanded = isNavbarExpanded();
-
-    document.querySelectorAll(".rp-navbar [data-bs-toggle='dropdown']").forEach(toggle => {
+    document.querySelectorAll(".rp-top [data-bs-toggle='dropdown']").forEach(toggle => {
         const existing = bootstrap.Dropdown.getInstance(toggle);
         if (existing) existing.dispose();
 
-        // dispose() no cierra el menú: sin esto el .show queda pegado en el toggle
-        // (y el ítem sigue resaltado) si se reinicializa con un dropdown abierto.
         limpiarDropdownNavbar(toggle);
 
-        const options = {
+        bootstrap.Dropdown.getOrCreateInstance(toggle, {
             offset: [0, 4],
             autoClose: "outside",
-            display: expanded ? "dynamic" : "static"
-        };
-
-        if (expanded) {
-            options.popperConfig = function (defaultBootstrapConfig) {
+            display: "dynamic",
+            popperConfig: function (defaultBootstrapConfig) {
                 return Object.assign({}, defaultBootstrapConfig, { strategy: "fixed" });
-            };
-        }
-
-        bootstrap.Dropdown.getOrCreateInstance(toggle, options);
+            }
+        });
     });
 }
 
@@ -283,7 +316,7 @@ function limpiarDropdownNavbar(toggle) {
 
 /** Un solo menú abierto a la vez: cierra los demás dropdowns del navbar. */
 function cerrarOtrosDropdownsNavbar(exceptoToggle) {
-    document.querySelectorAll(".rp-navbar [data-bs-toggle='dropdown'].show").forEach(toggle => {
+    document.querySelectorAll(".rp-top [data-bs-toggle='dropdown'].show").forEach(toggle => {
         if (toggle === exceptoToggle) return;
         bootstrap.Dropdown.getInstance(toggle)?.hide();
         limpiarDropdownNavbar(toggle);

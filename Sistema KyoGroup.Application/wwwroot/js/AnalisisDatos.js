@@ -82,19 +82,27 @@
         if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     }
 
-    const defaultScales = {
-        y: {
-            beginAtZero: true,
-            ticks: { color: '#7a7088', font: CHART_FONT },
-            grid: { color: 'rgba(244,164,184,0.12)' },
-            border: { display: false }
-        },
-        x: {
-            ticks: { color: '#7a7088', font: CHART_FONT, maxRotation: 45 },
-            grid: { display: false },
-            border: { display: false }
-        }
-    };
+    function isDarkChart() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    function chartTick() { return isDarkChart() ? '#b7cbe6' : '#7a7088'; }
+    function chartGrid() { return isDarkChart() ? 'rgba(90,170,255,0.18)' : 'rgba(244,164,184,0.12)'; }
+    function chartPaper() { return isDarkChart() ? '#0e1c36' : '#fff'; }
+    function chartScales() {
+        return {
+            y: {
+                beginAtZero: true,
+                ticks: { color: chartTick(), font: CHART_FONT },
+                grid: { color: chartGrid() },
+                border: { display: false }
+            },
+            x: {
+                ticks: { color: chartTick(), font: CHART_FONT, maxRotation: 45 },
+                grid: { display: false },
+                border: { display: false }
+            }
+        };
+    }
 
     function makeLineChart(canvasId, labels, values, color = '#f4a4b8') {
         const ctx = qs(canvasId);
@@ -112,7 +120,7 @@
                     fill: true,
                     tension: 0.4,
                     pointRadius: 4,
-                    pointBackgroundColor: '#fff',
+                    pointBackgroundColor: chartPaper(),
                     pointBorderColor: color,
                     pointBorderWidth: 2,
                     borderWidth: 2.5
@@ -122,7 +130,7 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: defaultScales
+                scales: chartScales()
             }
         });
     }
@@ -151,10 +159,10 @@
                 plugins: { legend: { display: false } },
                 scales: horizontal
                     ? {
-                        x: { ...defaultScales.y, grid: { color: 'rgba(244,164,184,0.1)' } },
-                        y: { ticks: { color: '#7a7088', font: { size: 11 } }, grid: { display: false }, border: { display: false } }
+                        x: { ...chartScales().y, grid: { color: isDarkChart() ? 'rgba(90,170,255,0.16)' : 'rgba(244,164,184,0.1)' } },
+                        y: { ticks: { color: chartTick(), font: { size: 11 } }, grid: { display: false }, border: { display: false } }
                     }
-                    : defaultScales
+                    : chartScales()
             }
         });
     }
@@ -171,7 +179,7 @@
                     data: values,
                     backgroundColor: PASTEL.slice(0, labels.length),
                     borderWidth: 3,
-                    borderColor: '#fff',
+                    borderColor: chartPaper(),
                     hoverOffset: 6
                 }]
             },
@@ -182,7 +190,7 @@
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { color: '#7a7088', padding: 10, font: { size: 11, weight: '600' }, boxWidth: 12 }
+                        labels: { color: chartTick(), padding: 10, font: { size: 11, weight: '600' }, boxWidth: 12 }
                     }
                 }
             }
@@ -201,7 +209,7 @@
                     data: values,
                     backgroundColor: ['#f4a4b8', '#b5d99c'],
                     borderWidth: 3,
-                    borderColor: '#fff'
+                    borderColor: chartPaper()
                 }]
             },
             options: {
@@ -352,13 +360,70 @@
         renderRanking('rankCc', ranking, x => x.valor);
     }
 
+    function qty(n, dec = 2) {
+        return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec });
+    }
+
+    function renderDesperdicios(data) {
+        const d = data || {};
+        setText('kpiMermaTotal', money(d.TotalMermaValor ?? d.totalMermaValor));
+        setText('kpiMermaCant', num(d.InsumosConfigurados ?? d.insumosConfigurados));
+        setText('kpiMermaPct', qty(d.MermaPctPromedio ?? d.mermaPctPromedio, 1));
+
+        const serie = getSerie(d);
+        const ranking = getRanking(d);
+
+        if (serie.length) {
+            makeDoughnut('chartMermaCat', serie.map(s => s.label), serie.map(s => s.valor > 0 ? s.valor : s.cantidad));
+        } else {
+            destroyChart('chartMermaCat');
+        }
+
+        if (ranking.length) {
+            makeBarChart('chartMermaRank', ranking.map(r => r.label), ranking.map(r => r.valor), true);
+        } else {
+            destroyChart('chartMermaRank');
+        }
+        renderRanking('rankMerma', ranking, x => x.valor);
+
+        const tbody = qs('tblMermaDetalle')?.querySelector('tbody');
+        if (!tbody) return;
+        const detalle = d.Detalle || d.detalle || [];
+        if (!detalle.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Sin insumos con rendimiento &lt; 1, o sin consumo en el período.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = detalle.map(row => {
+            const insumo = row.Insumo || row.insumo || '—';
+            const cat = row.Categoria || row.categoria || '—';
+            const rend = Number(row.Rendimiento ?? row.rendimiento ?? 1);
+            const mermaPct = Number(row.MermaPct ?? row.mermaPct ?? 0);
+            const neto = Number(row.ConsumoNeto ?? row.consumoNeto ?? 0);
+            const ideal = Number(row.ConsumoIdeal ?? row.consumoIdeal ?? 0);
+            const merma = Number(row.MermaCantidad ?? row.mermaCantidad ?? 0);
+            const valor = Number(row.MermaValor ?? row.mermaValor ?? 0);
+            const um = row.Unidad || row.unidad || '';
+            return `<tr>
+                <td>${insumo}</td>
+                <td>${cat}</td>
+                <td class="text-end">${qty(rend, 3)}</td>
+                <td class="text-end">${qty(mermaPct, 1)}%</td>
+                <td class="text-end">${qty(neto, 3)} ${um}</td>
+                <td class="text-end">${qty(ideal, 3)}</td>
+                <td class="text-end">${qty(merma, 3)}</td>
+                <td class="text-end">${money(valor)}</td>
+            </tr>`;
+        }).join('');
+    }
+
     async function cargarTodo() {
         showLoading(true);
         try {
-            const [compras, costos, insumos, recetas, cc] = await Promise.all([
+            const [compras, costos, insumos, desperdicios, recetas, cc] = await Promise.all([
                 fetchReporte('Compras'),
                 fetchReporte('Costos'),
                 fetchReporte('Insumos'),
+                fetchReporte('Desperdicios'),
                 fetchReporte('Recetas'),
                 fetchReporte('CuentaCorriente')
             ]);
@@ -366,6 +431,7 @@
             renderCompras(compras);
             renderCostos(costos);
             renderInsumos(insumos);
+            renderDesperdicios(desperdicios);
             renderRecetas(recetas);
             renderCc(cc);
         } catch (err) {

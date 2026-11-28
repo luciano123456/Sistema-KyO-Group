@@ -11,6 +11,7 @@ namespace SistemaKyoGroup.BLL.Service
         Task<InsumosCategoria> Obtener(int id);
 
         Task<IQueryable<InsumosCategoria>> ObtenerTodos();
+        Task<List<InsumosCategoria>> CrearSiNoExisten(IEnumerable<string> nombres);
     }
 
 }

@@ -1,0 +1,86 @@
+@{
+    Layout = "_LayoutModulo";
+    ViewData["Title"] = "Comparativa de pedidos";
+}
+
+@section Estilos {
+    <link href="~/css/Pedidos.css" rel="stylesheet" asp-append-version="true" />
+}
+
+<div class="container page-99 pd-page pd-comparativa">
+    <div class="cc-header shadow-lg rounded-4 p-4 mb-4">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <a class="btn btn-outline-primary" href="/Pedidos" title="Volver"><i class="fa fa-arrow-left"></i></a>
+            <span class="cc-badge"><i class="fa fa-columns"></i></span>
+            <div>
+                <h2 class="m-0 fw-800">Comparativa multi-local</h2>
+            </div>
+            <div class="ms-auto d-flex gap-2 flex-wrap">
+                <label class="pd-toggle-sug mb-0">
+                    <input type="checkbox" id="pdCmpVerSugerido" />
+                    <span>Ver sugerido</span>
+                </label>
+                <button class="btn btn-new" type="button" id="pdCmpGuardar"><i class="fa fa-check me-1"></i> Guardar ajustes</button>
+            </div>
+        </div>
+    </div>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-form">
+            <div class="pd-field pd-field--wide">
+                <label for="pdCmpLocal">Local</label>
+                <select id="pdCmpLocal" class="form-select">
+                    <option value="0" selected>Todos los locales</option>
+                </select>
+            </div>
+            <div class="pd-field">
+                <label for="pdCmpAbiertos">Alcance</label>
+                <select id="pdCmpAbiertos" class="form-select">
+                    <option value="1" selected>Solo abiertos</option>
+                    <option value="0">Incluir emitidos</option>
+                </select>
+            </div>
+            <div class="pd-field">
+                <label for="pdCmpBuscar">Buscar ítem</label>
+                <input type="search" id="pdCmpBuscar" class="form-control" placeholder="Nombre o SKU" />
+            </div>
+            <div class="pd-field pd-field--action">
+                <label class="pd-label-spacer">&nbsp;</label>
+                <button class="btn btn-primary w-100" type="button" id="pdCmpCargar">
+                    <i class="fa fa-search me-1"></i> Cargar
+                </button>
+            </div>
+        </div>
+        <div class="pd-cmp-kpis mt-3" id="pdCmpKpis"></div>
+    </section>
+
+    <section class="card-glass p-3 mb-3">
+        <div class="pd-table-wrap pd-cmp-scroll">
+            <table class="table dt-dark mb-0 pd-cmp-table" id="pdCmpTabla">
+                <thead>
+                    <tr>
+                        <th>Ítem</th>
+                        <th>Local</th>
+                        <th class="num pd-col-pri">Stock</th>
+                        <th class="num pd-col-pri">Teórico</th>
+                        <th class="num pd-col-pri">Pedido local</th>
+                        <th class="num pd-col-pri">A pedir (Compras)</th>
+                        <th class="num pd-col-sug" hidden>Sugerido</th>
+                        <th>Motivo ajuste</th>
+                        <th>Estado</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="pdCmpBody"></tbody>
+            </table>
+        </div>
+        <div class="pd-empty pd-empty--inset" id="pdCmpVacio">
+            <span class="pd-empty-icon"><i class="fa fa-columns"></i></span>
+            <p>Elegí un local (o todos) y cargá la comparativa.</p>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/PedidosComparativa.js" asp-append-version="true"></script>
+}

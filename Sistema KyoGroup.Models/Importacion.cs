@@ -19,6 +19,24 @@ public partial class Importacion
 
     public string NombreArchivo { get; set; } = null!;
 
+    public DateTime? PeriodoDesde { get; set; }
+
+    public DateTime? PeriodoHasta { get; set; }
+
+    public string? TipoPeriodo { get; set; }
+
+    public string? Moneda { get; set; }
+
+    public string? HashSHA256 { get; set; }
+
+    public string? Estado { get; set; }
+
+    public DateTime? FechaGeneracion { get; set; }
+
+    public decimal? TotalDeclarado { get; set; }
+
+    public decimal? TotalCalculado { get; set; }
+
     public int IdUsuarioRegistra { get; set; }
 
     public DateTime FechaRegistra { get; set; }

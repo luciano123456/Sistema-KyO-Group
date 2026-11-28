@@ -10,11 +10,20 @@ const columnConfig = [
     { index: 2, filterType: 'text' },
     { index: 3, filterType: 'text' },
     { index: 4, filterType: 'text' },
-    { index: 5, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },
-    { index: 6, filterType: 'select', fetchDataFunc: listaInsumosCategoriaFilter },
+    { index: 5, filterType: 'text' },
+    { index: 6, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },
     { index: 7, filterType: 'text' },
-    { index: 8, filterType: 'text' },
+    { index: 8, filterType: 'select', fetchDataFunc: listaInsumosCategoriaFilter },
     { index: 9, filterType: 'text' },
+    { index: 10, filterType: 'text' },
+    { index: 11, filterType: 'text' },
+    { index: 12, filterType: 'text' },
+    { index: 13, filterType: 'text' },
+    { index: 14, filterType: 'text' },
+    { index: 15, filterType: 'text' },
+    { index: 17, filterType: 'text' },
+    { index: 18, filterType: 'text' },
+    { index: 19, filterType: 'text' },
 ];
 
 let unidadesNegocioSeleccionados = [];
@@ -70,6 +79,7 @@ $(document).ready(() => {
         initInsumosGrid();
         cargarKpisInsumos();
     });
+    iniciarImportacionInsumos();
 
     // Inicializar combos, validaciones del form de edición
     document.querySelectorAll("#formInsumo input, #formInsumo select, #formInsumo textarea, #btnUnidadesNegocio").forEach(el => {
@@ -109,6 +119,22 @@ function guardarCambios() {
             Id: esNuevo ? 0 : parseInt(idInsumo),
             Descripcion: $("#txtDescripcion").val(),
             Sku: $("#txtSku").val(),
+            Presentacion: $("#txtPresentacion").val(),
+            IdTipo: idSelectOpcional("#Tipos"),
+            Orden: numeroOpcional("#txtOrden"),
+            Activo: $("#chkActivo").is(":checked"),
+            CodRubro: $("#txtCodRubro").val(),
+            CodProducto: $("#txtCodProducto").val(),
+            StockDely: $("#chkStockDely").is(":checked"),
+            StockSalon: $("#chkStockSalon").is(":checked"),
+            IvaPorc: numeroOpcional("#txtIva"),
+            TipoRendimiento: parseInt($("#cboTipoRendimiento").val() || '0', 10) || 0,
+            Rendimiento: (() => {
+                const tipo = parseInt($("#cboTipoRendimiento").val() || '0', 10) || 0;
+                if (tipo === 0) return 1;
+                const n = parseFloat(String($("#txtRendimiento").val() || '').replace(',', '.'));
+                return Number.isFinite(n) && n > 0 ? n : 1;
+            })(),
             IdUnidadMedida: parseInt($("#UnidadesMedida").val()),
             IdCategoria: parseInt($("#Categorias").val()),
             InsumosUnidadesNegocios: unidadesNegocioSeleccionados.map(id => ({ IdUnidadNegocio: id })),
@@ -167,6 +193,7 @@ async function nuevoInsumo() {
         await listaUnidadesNegocio(true);
         await listaUnidadesMedida();
         await listaInsumosCategoria();
+        await listaInsumosTipo();
 
         if (typeof bsShow === 'function') bsShow('#modalEdicion');
         else $('#modalEdicion').modal('show');
@@ -198,24 +225,46 @@ async function mostrarModal(modelo) {
         $("#txtId").val(idVal);
         $("#txtSku").val(modelo?.Sku ?? "");
         $("#txtDescripcion").val(modelo?.Descripcion ?? "");
+        $("#txtPresentacion").val(modelo?.Presentacion ?? "");
+        $("#txtOrden").val(modelo?.Orden ?? "");
+        $("#txtCodRubro").val(modelo?.CodRubro ?? "");
+        $("#txtCodProducto").val(modelo?.CodProducto ?? "");
+        $("#txtIva").val(modelo?.IvaPorc ?? "");
+        const tipoRend = Number(modelo?.TipoRendimiento);
+        $("#cboTipoRendimiento").val(Number.isFinite(tipoRend) ? String(tipoRend) : '0');
+        const rend = Number(modelo?.Rendimiento);
+        $("#txtRendimiento").val(Number.isFinite(rend) && rend > 0 ? rend : 1);
+        actualizarUiRendimientoInsumo();
+        const chkActivo = document.getElementById("chkActivo");
+        const chkDely = document.getElementById("chkStockDely");
+        const chkSalon = document.getElementById("chkStockSalon");
+        if (chkActivo) chkActivo.checked = modelo?.Activo !== false;
+        if (chkDely) chkDely.checked = modelo?.StockDely === true;
+        if (chkSalon) chkSalon.checked = modelo?.StockSalon === true;
 
         await listaUnidadesNegocio();
         await listaUnidadesMedida();
         await listaInsumosCategoria();
+        await listaInsumosTipo();
         setInfoAuditoria(modelo);
 
         const idCat = modelo?.IdCategoria ?? "";
         const idUm = modelo?.IdUnidadMedida ?? "";
+        const idTipo = modelo?.IdTipo ?? "";
         if (window.KyoSelect2?.setValue) {
             KyoSelect2.setValue(document.getElementById('Categorias'), idCat);
             KyoSelect2.setValue(document.getElementById('UnidadesMedida'), idUm);
+            KyoSelect2.setValue(document.getElementById('Tipos'), idTipo);
         } else {
             const cat = document.getElementById("Categorias");
             const um = document.getElementById("UnidadesMedida");
+            const tipo = document.getElementById("Tipos");
             if (cat) cat.value = String(idCat);
             if (um) um.value = String(idUm);
+            if (tipo) tipo.value = String(idTipo);
             $("#Categorias").trigger('change');
             $("#UnidadesMedida").trigger('change');
+            $("#Tipos").trigger('change');
         }
 
         const unidades = unwrapJsonList(modelo?.InsumosUnidadesNegocios || modelo?.insumosUnidadesNegocios);
@@ -384,6 +433,42 @@ async function eliminarInsumo(id) {
 }
 
 /* ============================================================
+ * Filtro "Asociado" con iconos: Todos / Asociado / Sin asociar
+ * (el servidor lo recibe como columns[idx][search][value] = "1" | "0")
+ * ============================================================ */
+function bindFiltroAsociado(api, idx) {
+    const $thead = $(api.table().header()).closest('thead');
+    const $cell = $thead.find('tr.filters th').eq(idx);
+    if (!$cell.length) return;
+
+    const opciones = [
+        { valor: '', icono: 'fa-list-ul', clase: 'is-all', titulo: 'Todos' },
+        { valor: '1', icono: 'fa-check', clase: 'is-yes', titulo: 'Solo asociados' },
+        { valor: '0', icono: 'fa-times', clase: 'is-no', titulo: 'Solo sin asociar' }
+    ];
+
+    const $grupo = $('<div class="ins-asoc-filter" role="group" aria-label="Filtrar por asociado"></div>');
+    opciones.forEach(function (o) {
+        $('<button type="button" class="ins-asoc-btn"></button>')
+            .addClass(o.clase)
+            .toggleClass('active', o.valor === '')
+            .attr({ title: o.titulo, 'aria-label': o.titulo, 'data-valor': o.valor })
+            .html('<i class="fa ' + o.icono + '"></i>')
+            .appendTo($grupo);
+    });
+
+    $grupo.on('click', '.ins-asoc-btn', function (e) {
+        e.stopPropagation();
+        const valor = String($(this).attr('data-valor') || '');
+        $grupo.find('.ins-asoc-btn').removeClass('active');
+        $(this).addClass('active');
+        api.column(idx).search(valor, false, false).draw();
+    });
+
+    $cell.empty().append($grupo);
+}
+
+/* ============================================================
  * DataTable
  * ============================================================ */
 async function initInsumosGrid() {
@@ -397,13 +482,10 @@ async function initInsumosGrid() {
         ajax: kyoServerGridAjax('/Insumos/ListaPaginada', () => ({
             IdUnidadNegocio: document.getElementById('UnidadNegocioFiltro')?.value ?? _defaultUnidadNegocio()
         })),
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
-            scrollX: false,
+            language: window.kyoDtLanguageEs,
+            scrollX: true,
             scrollCollapse: true,
+            order: [[2, 'asc']],
             columns: [
                 columnaGridAcciones(null, null, function (id) {
                     return `<div class="rp-row-actions" data-id="${id}">
@@ -414,12 +496,39 @@ async function initInsumosGrid() {
       </div>`;
                 }),
                 columnaGridId(),
-
+                { data: 'Orden', defaultContent: '' },
                 { data: 'Descripcion' },
-                { data: 'FechaActualizacion' },
                 { data: 'Sku' },
+                { data: 'Presentacion', defaultContent: '' },
                 { data: 'UnidadMedida' },
+                { data: 'Tipo', defaultContent: '' },
                 { data: 'Categoria' },
+                { data: 'Activo', render: (d, t) => t === 'sort' || t === 'type' ? (d ? 1 : 0) : insSiNo(d) },
+                { data: 'CodRubro', defaultContent: '' },
+                { data: 'CodProducto', defaultContent: '' },
+                { data: 'StockDely', render: (d, t) => t === 'sort' || t === 'type' ? (d === true ? 1 : d === false ? 0 : -1) : insSiNo(d) },
+                { data: 'StockSalon', render: (d, t) => t === 'sort' || t === 'type' ? (d === true ? 1 : d === false ? 0 : -1) : insSiNo(d) },
+                { data: 'IvaPorc', render: (d, t) => t === 'sort' || t === 'type' ? (d ?? '') : insIva(d) },
+                {
+                    data: 'Rendimiento',
+                    defaultContent: '1',
+                    render: (d, t, row) => {
+                        const n = Number(d);
+                        const v = Number.isFinite(n) && n > 0 ? n : 1;
+                        const tipo = Number(row?.TipoRendimiento ?? 0);
+                        if (t === 'sort' || t === 'type') return v;
+                        if (tipo === 1 && v < 1) {
+                            const merma = Math.round((1 - v) * 100);
+                            return `<span title="Aprovechamiento">Merma ${merma}%</span> <small class="text-muted">(${v})</small>`;
+                        }
+                        if (tipo === 2) {
+                            return `<span title="Conversión">Conv. ${v}</span>`;
+                        }
+                        return '<span class="text-muted">—</span>';
+                    }
+                },
+                { data: 'Stock', title: 'Stock', orderable: false, render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
+                { data: 'FechaActualizacion' },
                 { data: 'ProveedorDestacado' },
                 { data: 'CostoUnitario' },
                 {
@@ -441,7 +550,7 @@ async function initInsumosGrid() {
                     text: 'Exportar Excel',
                     filename: 'Reporte Insumos',
                     title: '',
-                    exportOptions: { columns: [2, 3, 4, 5] },
+                    exportOptions: { columns: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15] },
                     className: 'btn-exportar-excel',
                 },
                 {
@@ -449,14 +558,14 @@ async function initInsumosGrid() {
                     text: 'Exportar PDF',
                     filename: 'Reporte Insumos',
                     title: '',
-                    exportOptions: { columns: [2, 3, 4, 5] },
+                    exportOptions: { columns: [2, 3, 4, 5, 6, 7, 8] },
                     className: 'btn-exportar-pdf',
                 },
                 {
                     extend: 'print',
                     text: 'Imprimir',
                     title: '',
-                    exportOptions: { columns: [2, 3, 4, 5] },
+                    exportOptions: { columns: [2, 3, 4, 5, 6, 7, 8] },
                     className: 'btn-exportar-print'
                 },
                 'pageLength'
@@ -473,13 +582,13 @@ async function initInsumosGrid() {
                         }
                         return '';
                     },
-                    targets: [3]
+                    targets: [17]
                 },
                 {
                     render: function (data) {
                         return formatNumber(data);
                     },
-                    targets: [8]
+                    targets: [19]
                 }
             ],
 
@@ -488,8 +597,10 @@ async function initInsumosGrid() {
 
                 await kyoBindColumnFilters(api, {
                     columns: columnConfig,
-                    skipIndexes: [0, 1]
+                    skipIndexes: [0, 1, 20]
                 });
+
+                bindFiltroAsociado(api, 20);
 
                 configurarOpcionesColumnas();
 
@@ -525,7 +636,7 @@ function configurarOpcionesColumnas() {
     initGridColumnConfig({
         gridSelector: '#grd_Insumos',
         menuSelector: '#configColumnasMenu',
-        storageKey: 'Insumos_Columnas',
+        storageKey: 'Insumos_Columnas_v2',
     });
 }
 
@@ -641,6 +752,44 @@ async function listaUnidadesMedida() {
         option.text = data[i].Nombre;
         select.appendChild(option);
     }
+}
+
+async function listaInsumosTipoFilter() {
+    const response = await fetch('/InsumosTipo/Lista', {
+        method: 'GET',
+        headers: {
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+        }
+    });
+    if (!response.ok) throw new Error('No se pudieron cargar los tipos.');
+    const data = await response.json();
+    if (!Array.isArray(data)) return [];
+    return data.map(x => ({ Id: x.Id, Nombre: x.Nombre }));
+}
+
+async function listaInsumosTipo() {
+    const data = await listaInsumosTipoFilter();
+    const select = document.getElementById("Tipos");
+    if (!select) return;
+    $('#Tipos option').remove();
+    const optionDefault = document.createElement("option");
+    optionDefault.value = "";
+    optionDefault.text = "Seleccionar";
+    optionDefault.disabled = true;
+    optionDefault.selected = true;
+    select.appendChild(optionDefault);
+    for (let i = 0; i < data.length; i++) {
+        const option = document.createElement("option");
+        option.value = data[i].Id;
+        option.text = data[i].Nombre;
+        select.appendChild(option);
+    }
+}
+
+function idSelectOpcional(sel) {
+    const n = parseInt($(sel).val(), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 async function listaInsumosCategoria() {
@@ -948,9 +1097,16 @@ function limpiarModal() {
 
     formulario.querySelectorAll("input, select, textarea").forEach(el => {
         if (el.tagName === "SELECT") el.selectedIndex = 0;
+        else if (el.type === "checkbox") el.checked = el.id === "chkActivo";
         else el.value = "";
         el.classList.remove("is-invalid", "is-valid");
     });
+
+    const cboTipo = document.getElementById("cboTipoRendimiento");
+    if (cboTipo) cboTipo.value = "0";
+    const txtRend = document.getElementById("txtRendimiento");
+    if (txtRend) txtRend.value = "1";
+    actualizarUiRendimientoInsumo();
 
     const el = document.getElementById('lblUltimaModif');
     if (el) el.textContent = "";
@@ -973,13 +1129,80 @@ function limpiarModal() {
     actualizarBadgeProveedoresAsignados();
 }
 
+function numeroOpcional(sel) {
+    const raw = ($(sel).val() || "").toString().trim().replace(",", ".");
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+}
+
+/** 0 Ninguno · 1 Aprovechamiento/merma · 2 Conversion */
+function actualizarUiRendimientoInsumo() {
+    const cbo = document.getElementById('cboTipoRendimiento');
+    const tipo = parseInt(cbo?.value || '0', 10);
+    const tipoN = Number.isFinite(tipo) ? tipo : 0;
+    const wrap = document.getElementById('wrapRendimientoFactor');
+    const lbl = document.getElementById('lblRendimientoFactor');
+    const help = document.getElementById('helpRendimientoFactor');
+    const txt = document.getElementById('txtRendimiento');
+    if (!wrap || !lbl || !help || !txt) return;
+
+    if (tipoN === 0) {
+        wrap.classList.add('opacity-50');
+        txt.readOnly = true;
+        txt.value = '1';
+        lbl.textContent = 'Factor';
+        help.textContent = 'No hace falta. La receta ya dice cuánto comprar.';
+        return;
+    }
+
+    wrap.classList.remove('opacity-50');
+    txt.readOnly = false;
+    if (tipoN === 1) {
+        lbl.textContent = 'Cuánto se aprovecha (0 a 1)';
+        help.textContent = 'Ej. salmón 0,60: de 1 kg comprado usás 600 g → 40% se pierde (piel, grasa, etc.).';
+        const n = parseFloat(String(txt.value || '').replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0 || n > 1) txt.value = '0.70';
+        txt.max = '1';
+        txt.step = '0.01';
+    } else {
+        lbl.textContent = 'Cuántas unidades salen de 1 compra';
+        help.textContent = 'Ej. alga nori 100: 1 paquete = 100 láminas. Huevo 12: 1 maple = 12 unidades.';
+        const n = parseFloat(String(txt.value || '').replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0 || n === 1) txt.value = '100';
+        txt.removeAttribute('max');
+        txt.step = '1';
+    }
+}
+
+$(document).on('change', '#cboTipoRendimiento', actualizarUiRendimientoInsumo);
+
+function insSiNo(v) {
+    if (v === true || v === 1 || v === "true") return "Sí";
+    if (v === false || v === 0 || v === "false") return "No";
+    return "";
+}
+
+function insIva(v) {
+    if (v === null || v === undefined || v === "") return "";
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "";
+    return n.toLocaleString("es-AR", { maximumFractionDigits: 2 }) + "%";
+}
+
 function validarCampoIndividual(el) {
     const tag = el.tagName.toLowerCase();
     const id = el.id;
     const valor = el.value ? el.value.trim() : "";
     const feedback = el.nextElementSibling;
+    const requeridos = new Set(["txtDescripcion", "txtSku", "UnidadesMedida", "Categorias"]);
 
+    if (el.type === "checkbox" || el.type === "radio") return;
     if (tag === "input" || tag === "select" || tag === "textarea") {
+        if (!requeridos.has(id) && id !== "btnUnidadesNegocio") {
+            el.classList.remove("is-invalid");
+            return;
+        }
         if (feedback && feedback.classList.contains("invalid-feedback")) {
             feedback.textContent = "Campo obligatorio";
         }
@@ -1294,6 +1517,701 @@ async function recargarUnidadesMedidaYSeleccionar(idSeleccionar = null) {
     sel.dispatchEvent(new Event('change'));
     try { $('#UnidadesMedida').trigger('change.select2'); } catch { }
     sel.classList.remove('is-invalid');
+}
+
+let importInsPreview = null;
+let importInsEditando = null;
+let importInsGuardando = false;
+let importInsExcluidas = new Set();
+
+const camposEditIns = [
+    { key: 'Descripcion', label: 'Producto', required: true },
+    { key: 'Sku', label: 'Código', required: true },
+    { key: 'Presentacion', label: 'Presentación' },
+    { key: 'Unidad', label: 'Unidad' },
+    { key: 'Tipo', label: 'Tipo' },
+    { key: 'Rubro', label: 'Rubro' },
+    { key: 'Activo', label: 'Activo' },
+    { key: 'CodRubro', label: 'Cód. rubro' },
+    { key: 'CodProducto', label: 'Cód. producto' },
+    { key: 'Orden', label: 'Orden' },
+    { key: 'StockDely', label: 'Stock dely' },
+    { key: 'StockSalon', label: 'Stock salón' },
+    { key: 'IvaPorc', label: 'IVA %' }
+];
+
+const importInsEstados = {
+    alta: { texto: 'Alta', cls: 'ins-pill ins-pill--alta' },
+    actualizacion: { texto: 'Actualización', cls: 'ins-pill ins-pill--act' },
+    error: { texto: 'Error', cls: 'ins-pill ins-pill--err' },
+    repetido: { texto: 'Repetido', cls: 'ins-pill ins-pill--muted' },
+    sincambios: { texto: 'Sin cambios', cls: 'ins-pill ins-pill--muted' }
+};
+
+function textoBotonImportIns(n) {
+    const cant = Number(n) || 0;
+    return 'Importar ' + cant + (cant === 1 ? ' insumo' : ' insumos');
+}
+
+function iniciarImportacionInsumos() {
+    const modal = document.getElementById('modalImportarInsumos');
+    const input = document.getElementById('archivoInsumos');
+    if (!modal || !input) return;
+    modal.addEventListener('shown.bs.modal', () => {
+        input.value = '';
+        limpiarVistaImportIns();
+    });
+    input.addEventListener('change', () => {
+        if (input.files && input.files[0]) previsualizarImportacionInsumos(input.files[0]);
+    });
+    document.getElementById('importInsBuscar')?.addEventListener('input', filtrarVistaImportIns);
+    engancharFiltroImport(document.getElementById('importInsEstado'), filtrarVistaImportIns);
+    document.getElementById('importInsStats')?.addEventListener('click', (ev) => {
+        const stat = ev.target.closest('[data-filtro]');
+        if (!stat) return;
+        const sel = document.getElementById('importInsEstado');
+        if (!sel) return;
+        const filtro = stat.dataset.filtro || '';
+        const actual = leerFiltroEstado(sel);
+        escribirFiltroEstado(sel, filtro === 'todas' || actual === filtro ? '' : filtro);
+        filtrarVistaImportIns();
+    });
+    document.getElementById('tablaImportIns')?.addEventListener('click', (ev) => {
+        const editar = ev.target.closest('[data-editar-fila]');
+        if (editar) { abrirEdicionFilaIns(editar.dataset.editarFila); return; }
+        const revertir = ev.target.closest('[data-revertir-fila]');
+        if (revertir && !revertir.disabled) { revertirFilaIns(revertir.dataset.revertirFila); return; }
+        const quitar = ev.target.closest('[data-quitar-fila]');
+        if (quitar) quitarFilaIns(quitar.dataset.quitarFila);
+    });
+    document.getElementById('formEditarFilaIns')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        guardarEdicionFilaIns();
+    });
+    document.getElementById('modalEditarFilaIns')?.addEventListener('shown.bs.modal', marcarBackdropEdicion);
+    document.getElementById('modalEditarFilaIns')?.addEventListener('hidden.bs.modal', (ev) => {
+        if (ev.target && ev.target.id !== 'modalEditarFilaIns') return;
+        const padre = document.getElementById('modalImportarInsumos');
+        if (padre?.classList.contains('show')) document.body.classList.add('modal-open');
+        focoImportIns(false);
+    });
+    modal.addEventListener('hide.bs.modal', (ev) => {
+        if (ev.target !== modal) return;
+        const hijo = document.getElementById('modalEditarFilaIns');
+        if (hijo?.classList.contains('show') && window.bootstrap)
+            bootstrap.Modal.getOrCreateInstance(hijo).hide();
+    });
+}
+
+function limpiarVistaImportIns() {
+    importInsPreview = null;
+    importInsExcluidas = new Set();
+    document.getElementById('bloqueTablaIns')?.classList.add('d-none');
+    document.getElementById('importInsFiltros')?.classList.add('d-none');
+    document.getElementById('importInsStats')?.classList.add('d-none');
+    document.getElementById('importInsAviso')?.classList.add('d-none');
+    document.getElementById('importInsRubros')?.classList.add('d-none');
+    document.getElementById('importInsError')?.classList.add('d-none');
+    document.getElementById('importInsLoader')?.classList.add('d-none');
+    const btn = document.getElementById('btnConfirmarImportIns');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Importar';
+    }
+    const buscar = document.getElementById('importInsBuscar');
+    if (buscar) buscar.value = '';
+    escribirFiltroEstado(document.getElementById('importInsEstado'), '');
+    const thead = document.querySelector('#tablaImportIns thead');
+    const tbody = document.querySelector('#tablaImportIns tbody');
+    if (thead) thead.innerHTML = '';
+    if (tbody) tbody.innerHTML = '';
+}
+
+function authImportIns() {
+    return { Authorization: 'Bearer ' + (window.token || localStorage.getItem('JwtToken') || '') };
+}
+
+async function leerJsonImportIns(resp) {
+    const text = await resp.text();
+    if (!text) throw new Error('El servidor no respondió.');
+    try { return JSON.parse(text); }
+    catch { throw new Error(resp.status === 401 ? 'Tenés que iniciar sesión.' : 'No se pudo leer la respuesta del servidor.'); }
+}
+
+async function descargarMaquetaInsumos() {
+    const resp = await fetch('/Insumos/DescargarMaqueta', { headers: authImportIns() });
+    if (!resp.ok) {
+        errorModal(resp.status === 401 ? 'Tenés que iniciar sesión para descargar la maqueta.' : 'No se pudo descargar la maqueta.');
+        return;
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'maqueta-insumos.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+async function previsualizarImportacionInsumos(archivo) {
+    limpiarVistaImportIns();
+    document.getElementById('importInsLoader')?.classList.remove('d-none');
+    const fd = new FormData();
+    fd.append('archivo', archivo);
+    try {
+        const resp = await fetch('/Insumos/PrevisualizarImportacion', { method: 'POST', headers: authImportIns(), body: fd });
+        const data = await leerJsonImportIns(resp);
+        if (!resp.ok || data.Ok === false) {
+            mostrarErrorImportIns(data.Error || data.mensaje || 'No se pudo leer el archivo.');
+            return;
+        }
+        importInsPreview = data;
+        pintarVistaImportIns(data);
+    } catch (err) {
+        console.error(err);
+        mostrarErrorImportIns(err.message || 'No se pudo leer el archivo.');
+    } finally {
+        document.getElementById('importInsLoader')?.classList.add('d-none');
+    }
+}
+
+function mostrarErrorImportIns(texto) {
+    const box = document.getElementById('importInsError');
+    if (!box) return;
+    box.textContent = texto;
+    box.classList.remove('d-none');
+}
+
+function escImportIns(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+function columnasImportIns() {
+    return [
+        { key: 'Fila', titulo: '#', cls: 'ins-fila' },
+        { key: 'Estado', titulo: 'Estado' },
+        { key: 'Descripcion', titulo: 'Producto', falta: 'Producto', cls: 'ins-nombre' },
+        { key: 'Sku', titulo: 'Código', falta: 'Código' },
+        { key: 'Presentacion', titulo: 'Presentación', falta: 'Presentación' },
+        { key: 'Unidad', titulo: 'Unidad', falta: 'Unidad' },
+        { key: 'Tipo', titulo: 'Tipo', falta: 'Tipo' },
+        { key: 'Rubro', titulo: 'Rubro', falta: 'Rubro' },
+        { key: 'Activo', titulo: 'Activo', falta: 'Activo' },
+        { key: 'CodRubro', titulo: 'Cód. rubro', falta: 'Cód. rubro' },
+        { key: 'CodProducto', titulo: 'Cód. producto', falta: 'Cód. producto' },
+        { key: 'Orden', titulo: 'Orden', falta: 'Orden' },
+        { key: 'StockDely', titulo: 'Stock dely', falta: 'Stock dely' },
+        { key: 'StockSalon', titulo: 'Stock salón', falta: 'Stock salón' },
+        { key: 'IvaPorc', titulo: 'IVA %', falta: 'IVA' },
+        { key: 'NombreSistema', titulo: 'En el sistema' },
+        { key: 'Detalle', titulo: 'Detalle', cls: 'ins-detalle' }
+    ];
+}
+
+function celdaVaciaImportIns(fila, col) {
+    const faltantes = fila.Faltantes || [];
+    if (!faltantes.length) return false;
+    return [col.falta, col.titulo, col.key].some(k => k && faltantes.indexOf(k) >= 0);
+}
+
+function listaNombresImportIns(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(item => typeof item === 'string' ? item.trim() : '').filter(Boolean);
+}
+
+function detalleImportIns(fila) {
+    const partes = [];
+    if (fila.Errores && fila.Errores.length)
+        partes.push('<div class="ins-error-txt">' + fila.Errores.map(escImportIns).join('<br>') + '</div>');
+    if (fila.Faltantes && fila.Faltantes.length)
+        partes.push('<div class="ins-falta">Vacío: ' + fila.Faltantes.map(escImportIns).join(', ') + '</div>');
+    if (fila.Observaciones && fila.Observaciones.length)
+        partes.push('<div>' + fila.Observaciones.map(escImportIns).join('<br>') + '</div>');
+    return partes.join('') || '';
+}
+
+function pintarStatsImportIns(data) {
+    const box = document.getElementById('importInsStats');
+    if (!box) return;
+    const afuera = (data.Errores || 0) + (data.Omitidas || 0);
+    const items = [
+        { k: 'Altas', v: data.Altas || 0, cls: 'is-alta', filtro: 'alta' },
+        { k: 'Actualizaciones', v: data.Actualizaciones || 0, cls: 'is-act', filtro: 'actualizacion' },
+        { k: 'Errores / afuera', v: afuera, cls: afuera ? 'is-err' : '', filtro: 'afuera' },
+        { k: 'Total', v: data.Total || 0, cls: 'is-total', filtro: 'todas' }
+    ];
+    box.innerHTML = items.map(it =>
+        `<button type="button" class="ins-import-stat ${it.cls}" data-filtro="${it.filtro}">` +
+        `<span class="k">${escImportIns(it.k)}</span><span class="v">${it.v}</span></button>`
+    ).join('');
+    box.classList.remove('d-none');
+}
+
+function textosImport(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.map(x => String(x ?? '').trim()).filter(Boolean);
+}
+
+function motivoBloqueoImport(fila) {
+    const errores = textosImport(fila.Errores || fila.errores).map(t => t.replace(/\.+$/, ''));
+    if (errores.length) return errores.join('. ');
+    const faltantes = textosImport(fila.Faltantes || fila.faltantes);
+    if (faltantes.length) return 'Falta: ' + faltantes.join(', ');
+    const obs = textosImport(fila.Observaciones || fila.observaciones).map(t => t.replace(/\.+$/, ''));
+    if (obs.length) return obs.join('. ');
+    return '';
+}
+
+function textoBloqueoImport(filas, nombreDe) {
+    const bloquean = (filas || []).filter(f => f && (f.Bloquea || f.bloquea));
+    if (!bloquean.length) return '';
+    const max = 12;
+    const lineas = bloquean.slice(0, max).map(f => {
+        const nro = f.Fila ?? f.fila ?? '?';
+        const nombre = String(nombreDe(f) || '').trim();
+        const motivo = motivoBloqueoImport(f);
+        const quien = nombre ? ('Fila ' + nro + ' — ' + nombre) : ('Fila ' + nro);
+        return motivo ? (quien + ': ' + motivo) : quien;
+    });
+    const resto = bloquean.length - lineas.length;
+    let texto = bloquean.length === 1
+        ? ('No se puede confirmar. ' + lineas[0])
+        : ('No se puede confirmar.\n' + lineas.join('\n'));
+    if (resto > 0) texto += '\ny ' + resto + (resto === 1 ? ' fila más' : ' filas más');
+    if (!/[.!?]$/.test(texto)) texto += '.';
+    return texto;
+}
+
+function pintarAvisoImportIns(data) {
+    const aviso = document.getElementById('importInsAviso');
+    if (!aviso) return;
+    const detalle = textoBloqueoImport(data && data.Filas, f => f.Descripcion || f.Sku || '');
+    const texto = detalle || (data && !data.PuedeConfirmar && data.Confirmacion ? data.Confirmacion : '');
+    if (!texto) {
+        aviso.textContent = '';
+        aviso.classList.add('d-none');
+        return;
+    }
+    aviso.textContent = texto;
+    aviso.classList.remove('d-none');
+}
+
+function pintarCatalogosImportIns(data) {
+    const box = document.getElementById('importInsRubros');
+    if (!box) return;
+    const rubros = listaNombresImportIns(data.RubrosFaltantes || data.rubrosFaltantes);
+    const unidades = listaNombresImportIns(data.UnidadesFaltantes || data.unidadesFaltantes);
+    const tipos = listaNombresImportIns(data.TiposFaltantes || data.tiposFaltantes);
+    if (!rubros.length && !unidades.length && !tipos.length) {
+        box.innerHTML = '';
+        box.classList.add('d-none');
+        return;
+    }
+    const partes = [];
+    if (rubros.length) partes.push(rubros.length === 1 ? '1 rubro sin catálogo' : (rubros.length + ' rubros sin catálogo'));
+    if (unidades.length) partes.push(unidades.length === 1 ? '1 unidad sin catálogo' : (unidades.length + ' unidades sin catálogo'));
+    if (tipos.length) partes.push(tipos.length === 1 ? '1 tipo sin catálogo' : (tipos.length + ' tipos sin catálogo'));
+    box.innerHTML = '<span>' + escImportIns(partes.join(' · ')) + '</span>';
+    box.classList.remove('d-none');
+}
+
+function pintarVistaImportIns(data) {
+    const btn = document.getElementById('btnConfirmarImportIns');
+    const cols = columnasImportIns();
+    const thead = document.querySelector('#tablaImportIns thead');
+    const tbody = document.querySelector('#tablaImportIns tbody');
+    thead.innerHTML = '<tr><th class="ins-col-edit"><span class="visually-hidden">Acciones</span></th>' + cols.map(c => `<th${c.cls ? ` class="${c.cls}"` : ''}>${escImportIns(c.titulo)}</th>`).join('') + '</tr>';
+    tbody.innerHTML = (data.Filas || []).map(fila => {
+        const est = importInsEstados[fila.Estado] || { texto: fila.Estado, cls: 'ins-pill ins-pill--muted' };
+        const tds = cols.map(c => {
+            if (c.key === 'Estado')
+                return `<td><span class="${est.cls}">${escImportIns(est.texto)}</span></td>`;
+            if (c.key === 'Detalle')
+                return `<td class="ins-detalle">${detalleImportIns(fila)}</td>`;
+            if (c.key === 'Rubro' && fila.RubroInexistente)
+                return `<td class="ins-falta">${escImportIns(fila.Rubro)}<div>No existe</div></td>`;
+            if (c.key === 'Unidad' && fila.UnidadInexistente)
+                return `<td class="ins-falta">${escImportIns(fila.Unidad)}<div>No existe</div></td>`;
+            if (c.key === 'Tipo' && fila.TipoInexistente)
+                return `<td class="ins-falta">${escImportIns(fila.Tipo)}<div>No existe</div></td>`;
+            const valor = fila[c.key];
+            const vacio = valor === null || valor === undefined || String(valor).trim() === '';
+            const cls = [c.cls, vacio ? 'ins-vacio' : '', celdaVaciaImportIns(fila, c) ? 'ins-falta' : ''].filter(Boolean).join(' ');
+            return `<td${cls ? ` class="${cls}"` : ''}>${vacio ? '—' : escImportIns(valor)}</td>`;
+        }).join('');
+        const nro = Number(fila.Fila) || 0;
+        const revertir = fila.Editada
+            ? `<button type="button" class="btn btn-sm rp-act rp-act-view" title="Volver al Excel" data-revertir-fila="${nro}"><i class="fa fa-undo"></i></button>`
+            : `<button type="button" class="btn btn-sm rp-act rp-act-view" title="Sin cambios para revertir" data-revertir-fila="${nro}" disabled><i class="fa fa-undo"></i></button>`;
+        return `<tr data-estado="${escImportIns(fila.Estado)}" data-faltantes="${(fila.Faltantes || []).length}">` +
+            `<td class="ins-col-edit"><div class="rp-row-actions">` +
+            `<button type="button" class="btn btn-sm rp-act rp-act-edit" title="Editar" data-editar-fila="${nro}"><i class="fa fa-pencil-square-o"></i></button>` +
+            revertir +
+            `<button type="button" class="btn btn-sm rp-act rp-act-del" title="Quitar de la importación" data-quitar-fila="${nro}"><i class="fa fa-trash-o"></i></button>` +
+            `</div></td>${tds}</tr>`;
+    }).join('');
+
+    pintarStatsImportIns(data);
+    pintarAvisoImportIns(data);
+    pintarCatalogosImportIns(data);
+    document.getElementById('bloqueTablaIns')?.classList.remove('d-none');
+    document.getElementById('importInsFiltros')?.classList.remove('d-none');
+    if (btn) {
+        const nImport = (data.Altas || 0) + (data.Actualizaciones || 0);
+        btn.disabled = !data.PuedeConfirmar;
+        btn.textContent = data.PuedeConfirmar ? textoBotonImportIns(nImport) : 'Importación bloqueada';
+    }
+    filtrarVistaImportIns();
+}
+
+function engancharFiltroImport(sel, filtrar) {
+    if (!sel || sel.dataset.impFiltro === '1') return;
+    sel.dataset.impFiltro = '1';
+    let todas = Array.prototype.find.call(sel.options, o => o.value === 'todas');
+    if (!todas) {
+        todas = Array.prototype.find.call(sel.options, o => o.value === '');
+        if (!todas) {
+            todas = document.createElement('option');
+            todas.textContent = 'Todas las filas';
+            sel.insertBefore(todas, sel.firstChild);
+        }
+        todas.value = 'todas';
+    }
+    if (!sel.value) sel.value = 'todas';
+    const $ = window.jQuery;
+    if ($) {
+        $(sel).find('option').each(function () { $(this).removeData('data'); });
+        if ($(sel).data('select2')) $(sel).val(sel.value).trigger('change.select2');
+        $(sel).off('.impFiltro').on('change.impFiltro select2:select.impFiltro select2:clear.impFiltro', filtrar);
+    }
+    sel.addEventListener('change', filtrar);
+}
+
+function leerFiltroEstado(sel) {
+    const v = (sel && sel.value ? sel.value : '').trim().toLowerCase();
+    return !v || v === 'todas' ? '' : v;
+}
+
+function escribirFiltroEstado(sel, valor) {
+    if (!sel) return;
+    const v = !valor || valor === 'todas' ? 'todas' : valor;
+    const $ = window.jQuery;
+    if ($ && $(sel).data('select2')) $(sel).val(v).trigger('change.select2');
+    else sel.value = v;
+}
+
+function filaPasaFiltroImport(tr, q, estado) {
+    const okTexto = !q || (tr.textContent || '').toLowerCase().indexOf(q) >= 0;
+    const rowEstado = (tr.getAttribute('data-estado') || '').trim().toLowerCase();
+    let okEstado = !estado || rowEstado === estado;
+    if (estado === 'faltantes') okEstado = Number(tr.getAttribute('data-faltantes') || 0) > 0;
+    if (estado === 'afuera')
+        okEstado = rowEstado === 'error' || rowEstado === 'noencontrado' || rowEstado === 'repetido' || rowEstado === 'sincambios';
+    return okTexto && okEstado;
+}
+
+function filtrarVistaImportIns() {
+    const q = (document.getElementById('importInsBuscar')?.value || '').trim().toLowerCase();
+    const estado = leerFiltroEstado(document.getElementById('importInsEstado'));
+    document.querySelectorAll('#tablaImportIns tbody tr').forEach(tr => {
+        tr.classList.toggle('d-none', !filaPasaFiltroImport(tr, q, estado));
+    });
+    document.querySelectorAll('#importInsStats [data-filtro]').forEach(el => {
+        const filtro = el.dataset.filtro || '';
+        const activo = filtro === 'todas' ? !estado : filtro === estado;
+        el.classList.toggle('is-on', !!estado && activo);
+    });
+}
+
+function modalCatalogosInsumos(rubros, unidades, tipos) {
+    const el = document.getElementById('modalInsumosCatalogos');
+    if (!el || !window.bootstrap) return Promise.resolve(false);
+    const sub = document.getElementById('modalInsumosCatalogosSub');
+    const list = document.getElementById('modalInsumosCatalogosList');
+    const chips = []
+        .concat((rubros || []).map(n => '<span class="ins-chip"><i class="fa fa-tag"></i>' + escImportIns(n) + '</span>'))
+        .concat((unidades || []).map(n => '<span class="ins-chip"><i class="fa fa-balance-scale"></i>' + escImportIns(n) + '</span>'))
+        .concat((tipos || []).map(n => '<span class="ins-chip"><i class="fa fa-bookmark"></i>' + escImportIns(n) + '</span>'));
+    if (sub) {
+        const n = (rubros || []).length + (unidades || []).length + (tipos || []).length;
+        sub.textContent = n === 1 ? '1 dato del Excel no existe en el sistema' : (n + ' datos del Excel no existen en el sistema');
+    }
+    if (list) list.innerHTML = chips.join('');
+    const modal = bootstrap.Modal.getOrCreateInstance(el);
+    return new Promise(resolve => {
+        let done = false;
+        const finish = (val) => {
+            if (done) return;
+            done = true;
+            modal.hide();
+            resolve(val);
+        };
+        document.getElementById('btnInsumosCatalogosCrear')?.addEventListener('click', () => finish(true), { once: true });
+        document.getElementById('btnInsumosCatalogosCancelar')?.addEventListener('click', () => finish(false), { once: true });
+        el.addEventListener('hidden.bs.modal', () => finish(false), { once: true });
+        modal.show();
+    });
+}
+
+function marcarBackdropEdicion() {
+    const backs = document.querySelectorAll('.modal-backdrop');
+    backs[backs.length - 1]?.classList.add('imp-edit-backdrop');
+}
+
+function focoImportIns(pausar) {
+    const padre = document.getElementById('modalImportarInsumos');
+    const inst = padre && window.bootstrap ? bootstrap.Modal.getOrCreateInstance(padre) : null;
+    const trap = inst && inst._focustrap;
+    if (!trap) return;
+    if (pausar) trap.deactivate();
+    else if (padre.classList.contains('show')) trap.activate();
+}
+
+function filaEdicionIns(fila) {
+    const o = { Fila: Number(fila && fila.Fila) || 0, Editada: true };
+    camposEditIns.forEach(c => {
+        const v = fila ? fila[c.key] : '';
+        o[c.key] = v == null ? '' : String(v);
+    });
+    return o;
+}
+
+function jsonEdicionesIns(extra) {
+    const filas = (importInsPreview?.Filas || [])
+        .filter(f => f && f.Editada && !importInsExcluidas.has(Number(f.Fila)) && Number(f.Fila) !== Number(extra?.Fila))
+        .map(filaEdicionIns);
+    if (extra && !importInsExcluidas.has(Number(extra.Fila))) filas.push(filaEdicionIns(extra));
+    return filas.length ? JSON.stringify(filas) : '';
+}
+
+function formDataImportIns(archivo, extra, crearCatalogos) {
+    const fd = new FormData();
+    const ediciones = jsonEdicionesIns(extra);
+    if (ediciones) fd.append('filas', ediciones);
+    if (importInsExcluidas.size) fd.append('excluir', JSON.stringify([...importInsExcluidas]));
+    if (crearCatalogos) fd.append('crearCatalogosFaltantes', 'true');
+    fd.append('archivo', archivo);
+    return fd;
+}
+
+function leerCamposEditIns() {
+    const valores = {};
+    document.querySelectorAll('#formEditarFilaIns [data-campo]').forEach(input => {
+        const key = input.getAttribute('data-campo');
+        if (key) valores[key] = (input.value || '').trim();
+    });
+    return valores;
+}
+
+function aplicarCamposEditIns(fila, valores) {
+    camposEditIns.forEach(c => {
+        if (Object.prototype.hasOwnProperty.call(valores, c.key)) fila[c.key] = valores[c.key];
+    });
+    fila.Editada = true;
+}
+
+function conservarTextosEditadosIns(data, antes, editada) {
+    const filas = data && data.Filas;
+    if (!Array.isArray(filas)) return;
+    const fila = filas.find(f => Number(f.Fila) === Number(editada.Fila));
+    if (!fila) return;
+    camposEditIns.forEach(c => {
+        const nuevo = editada[c.key] ?? '';
+        const viejo = antes[c.key] ?? '';
+        const servidor = fila[c.key] ?? '';
+        if (String(nuevo) !== String(viejo) && String(servidor) === String(viejo))
+            fila[c.key] = editada[c.key];
+    });
+    fila.Editada = true;
+}
+
+function mostrarErrorEditIns(texto) {
+    const box = document.getElementById('importInsEditError');
+    if (!box) return;
+    box.textContent = texto || 'No se pudo actualizar la fila.';
+    box.classList.remove('d-none');
+}
+
+function abrirEdicionFilaIns(nro) {
+    const fila = (importInsPreview?.Filas || []).find(f => Number(f.Fila) === Number(nro));
+    const form = document.getElementById('formEditarFilaIns');
+    const modal = document.getElementById('modalEditarFilaIns');
+    if (!fila || !form || !modal || !window.bootstrap) return;
+    importInsEditando = fila.Fila;
+    const titulo = document.getElementById('modalEditarFilaInsLabel');
+    if (titulo) titulo.textContent = 'Editar fila ' + fila.Fila;
+    form.innerHTML = camposEditIns.map(c =>
+        `<label><span${c.required ? ' class="ins-edit-req"' : ''}>${escImportIns(c.label)}</span>` +
+        `<input class="form-control form-control-sm" data-campo="${c.key}" value="${escImportIns(fila[c.key] ?? '')}" autocomplete="off" /></label>`
+    ).join('');
+    document.getElementById('importInsEditError')?.classList.add('d-none');
+    focoImportIns(true);
+    bootstrap.Modal.getOrCreateInstance(modal).show();
+}
+
+function repintarImportIns(data) {
+    const wrap = document.getElementById('bloqueTablaIns');
+    const top = wrap ? wrap.scrollTop : 0;
+    const left = wrap ? wrap.scrollLeft : 0;
+    importInsPreview = data;
+    pintarVistaImportIns(data);
+    filtrarVistaImportIns();
+    if (wrap) {
+        wrap.scrollTop = top;
+        wrap.scrollLeft = left;
+    }
+}
+
+async function guardarEdicionFilaIns() {
+    if (importInsGuardando) return;
+    const original = (importInsPreview?.Filas || []).find(f => Number(f.Fila) === Number(importInsEditando));
+    if (!original) return;
+    const archivo = document.getElementById('archivoInsumos')?.files?.[0];
+    if (!archivo) {
+        mostrarErrorEditIns('Volvé a elegir el archivo.');
+        return;
+    }
+    const antes = {};
+    camposEditIns.forEach(c => { antes[c.key] = original[c.key]; });
+    const editadaAntes = !!original.Editada;
+    const valores = leerCamposEditIns();
+    const editada = Object.assign({}, original, valores, { Editada: true });
+    aplicarCamposEditIns(original, valores);
+    repintarImportIns(importInsPreview);
+    importInsGuardando = true;
+    const revertir = () => {
+        if (!importInsPreview || !importInsPreview.Filas || importInsPreview.Filas.indexOf(original) < 0) return;
+        camposEditIns.forEach(c => { original[c.key] = antes[c.key]; });
+        original.Editada = editadaAntes;
+        repintarImportIns(importInsPreview);
+    };
+    try {
+        await withBusy('#btnGuardarFilaIns', async () => {
+            const fd = formDataImportIns(archivo, editada, false);
+            const resp = await fetch('/Insumos/RevalidarImportacion', { method: 'POST', headers: authImportIns(), body: fd });
+            const data = await leerJsonImportIns(resp);
+            if (!resp.ok || data.Ok === false) {
+                revertir();
+                mostrarErrorEditIns(data.Error || data.mensaje || 'No se pudo actualizar la fila.');
+                return;
+            }
+            conservarTextosEditadosIns(data, antes, editada);
+            repintarImportIns(data);
+            const modal = document.getElementById('modalEditarFilaIns');
+            if (modal && window.bootstrap) {
+                try { bootstrap.Modal.getOrCreateInstance(modal).hide(); } catch (e) { /* la fila ya quedó actualizada */ }
+            }
+        });
+    } catch (err) {
+        console.error(err);
+        revertir();
+        mostrarErrorEditIns(err.message || 'No se pudo actualizar la fila.');
+    } finally {
+        importInsGuardando = false;
+    }
+}
+
+async function revalidarImportIns() {
+    if (importInsGuardando) return false;
+    const archivo = document.getElementById('archivoInsumos')?.files?.[0];
+    if (!archivo) {
+        mostrarErrorImportIns('Volvé a elegir el archivo.');
+        return false;
+    }
+    importInsGuardando = true;
+    document.getElementById('importInsLoader')?.classList.remove('d-none');
+    try {
+        const fd = formDataImportIns(archivo, null, false);
+        const resp = await fetch('/Insumos/RevalidarImportacion', { method: 'POST', headers: authImportIns(), body: fd });
+        const data = await leerJsonImportIns(resp);
+        if (!resp.ok || data.Ok === false) {
+            mostrarErrorImportIns(data.Error || data.mensaje || 'No se pudo actualizar la vista previa.');
+            return false;
+        }
+        repintarImportIns(data);
+        return true;
+    } catch (err) {
+        console.error(err);
+        mostrarErrorImportIns(err.message || 'No se pudo actualizar la vista previa.');
+        return false;
+    } finally {
+        importInsGuardando = false;
+        document.getElementById('importInsLoader')?.classList.add('d-none');
+    }
+}
+
+async function quitarFilaIns(nro) {
+    const n = Number(nro);
+    if (!n || importInsGuardando) return;
+    importInsExcluidas.add(n);
+    const ok = await revalidarImportIns();
+    if (!ok) importInsExcluidas.delete(n);
+}
+
+async function revertirFilaIns(nro) {
+    const fila = (importInsPreview?.Filas || []).find(f => Number(f.Fila) === Number(nro));
+    if (!fila || !fila.Editada || importInsGuardando) return;
+    const previa = fila.Editada;
+    fila.Editada = false;
+    const ok = await revalidarImportIns();
+    if (!ok) fila.Editada = previa;
+}
+
+async function confirmarImportacionInsumos(crearCatalogos) {
+    if (importInsGuardando) return;
+    if (!importInsPreview || !importInsPreview.PuedeConfirmar) return;
+    const archivo = document.getElementById('archivoInsumos')?.files?.[0];
+    if (!archivo) {
+        mostrarErrorImportIns('Volvé a elegir el archivo.');
+        return;
+    }
+    const rubros = listaNombresImportIns(importInsPreview.RubrosFaltantes || importInsPreview.rubrosFaltantes);
+    const unidades = listaNombresImportIns(importInsPreview.UnidadesFaltantes || importInsPreview.unidadesFaltantes);
+    const tipos = listaNombresImportIns(importInsPreview.TiposFaltantes || importInsPreview.tiposFaltantes);
+    if (!crearCatalogos && (rubros.length || unidades.length || tipos.length)) {
+        const ok = await modalCatalogosInsumos(rubros, unidades, tipos);
+        if (!ok) return;
+        return confirmarImportacionInsumos(true);
+    }
+    if (!crearCatalogos) {
+        const nImport = (importInsPreview.Altas || 0) + (importInsPreview.Actualizaciones || 0);
+        const aceptar = await confirmarModal(importInsPreview.Confirmacion, {
+            title: 'Importar insumos',
+            okText: textoBotonImportIns(nImport),
+            cancelText: 'Cancelar'
+        });
+        if (!aceptar) return;
+    }
+
+    const resultado = await withBusy('#btnConfirmarImportIns', async () => {
+        const fd = formDataImportIns(archivo, null, !!crearCatalogos);
+        const resp = await fetch('/Insumos/ImportarExcel', { method: 'POST', headers: authImportIns(), body: fd });
+        const data = await leerJsonImportIns(resp);
+        const tipo = (data.tipo || data.Tipo || '').toString();
+        const faltanR = listaNombresImportIns(data.rubrosFaltantes || data.RubrosFaltantes);
+        const faltanU = listaNombresImportIns(data.unidadesFaltantes || data.UnidadesFaltantes);
+        const faltanT = listaNombresImportIns(data.tiposFaltantes || data.TiposFaltantes);
+        if (!crearCatalogos && tipo === 'catalogosFaltantes' && (faltanR.length || faltanU.length || faltanT.length))
+            return { pedir: true, rubros: faltanR, unidades: faltanU, tipos: faltanT };
+        if (!resp.ok || data.valor === false) {
+            errorModal(data.mensaje || data.Error || 'No se pudo importar.');
+            return;
+        }
+        const modal = document.getElementById('modalImportarInsumos');
+        if (modal && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modal).hide();
+        else $('#modalImportarInsumos').modal('hide');
+        exitoModal(data.mensaje || 'Insumos importados.');
+        if (typeof aplicarFiltrosInsumos === 'function') aplicarFiltrosInsumos();
+    });
+    if (resultado && resultado.pedir) {
+        const ok = await modalCatalogosInsumos(resultado.rubros, resultado.unidades, resultado.tipos);
+        if (!ok) return;
+        return confirmarImportacionInsumos(true);
+    }
 }
 
 

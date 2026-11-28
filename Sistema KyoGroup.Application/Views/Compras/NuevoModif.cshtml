@@ -18,7 +18,7 @@
     <div class="cc-kpi-icon"><i class="fa fa-shopping-cart"></i></div>
     <div class="cc-kpi-text">
         <h1 id="tituloCompra" class="cc-kpi-title">Nueva Compra</h1>
-        <p class="cc-muted m-0">Orden de compra + detalle basado en la misma</p>
+        <p class="cc-muted m-0">Factura del proveedor + detalle desde la orden de compra</p>
     </div>
     <button type="button" class="btn btn-outline-light ms-auto" onclick="window.location.href='/Compras'">
         <i class="fa fa-angle-left me-2"></i> Volver
@@ -26,6 +26,35 @@
 </header>
 
 <main class="cc-container-xxl compras-wrapper">
+
+    <section id="colaComprasOc" class="cc-card compras-cola d-none">
+        <div class="compras-cola-top">
+            <div class="compras-cola-info">
+                <span class="compras-cola-kicker"><i class="fa fa-tasks"></i> Revisión de órdenes</span>
+                <div class="compras-cola-pos" id="colaComprasPos">—</div>
+                <div class="compras-cola-resumen" id="colaComprasResumen"></div>
+            </div>
+            <div class="compras-cola-filtros" id="colaComprasFiltros" role="group" aria-label="Filtrar órdenes"></div>
+        </div>
+        <div class="compras-cola-progreso" aria-hidden="true"><span id="colaComprasProgreso"></span></div>
+        <div class="compras-chips" id="colaComprasChips" role="listbox" aria-label="Órdenes pendientes"></div>
+        <p class="compras-cola-ayuda mb-0">
+            Tildá las órdenes que querés registrar. Tocá una para revisarla o corregirla abajo: cada una viene con lo pendiente y el precio de la orden. No se registra nada hasta que apretás el botón del final.
+        </p>
+        <div class="compras-cola-actions">
+            <div class="compras-cola-masivo">
+                <button type="button" id="btnColaTodas" class="btn btn-sm btn-outline-secondary">
+                    <i class="fa fa-check-square-o me-1"></i> Seleccionar todas
+                </button>
+                <button type="button" id="btnColaNinguna" class="btn btn-sm btn-outline-secondary">
+                    <i class="fa fa-square-o me-1"></i> Ninguna
+                </button>
+            </div>
+            <button type="button" id="btnColaIncluirActual" class="btn btn-sm btn-new">
+                <i class="fa fa-plus-circle me-1"></i> Incluir esta orden
+            </button>
+        </div>
+    </section>
 
     <!-- ==================== PASO 1: CABECERA ==================== -->
     <section class="cc-section cc-card compras-step">
@@ -73,6 +102,26 @@
                 <div class="invalid-feedback d-none">Campo requerido</div>
             </div>
 
+            <div class="form-group">
+                <label class="form-label">Tipo factura</label>
+                <select id="TipoFactura" class="form-select">
+                    <option value="">Sin especificar</option>
+                    <option value="Factura A">Factura A</option>
+                    <option value="Factura B">Factura B</option>
+                    <option value="Factura C">Factura C</option>
+                    <option value="Ticket">Ticket</option>
+                    <option value="Remito">Remito</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Nro. factura</label>
+                <input type="text" id="NroFactura" class="form-control" maxlength="50" placeholder="0001-00001234" data-required="true" autocomplete="off" />
+                <div class="invalid-feedback d-none">Campo requerido</div>
+                <small class="text-muted-cc">Vincula esta compra con la cuenta corriente del proveedor.</small>
+            </div>
+
             <div class="form-group full">
                 <label class="form-label">Nota Interna</label>
                 <input type="text" id="NotaInterna" class="form-control" />
@@ -99,6 +148,24 @@
             <i class="fa fa-exclamation-triangle"></i> Debes completar los campos requeridos.
         </div>
 
+    </section>
+
+    <!-- ==================== ADJUNTOS ==================== -->
+    <section class="cc-section cc-card compras-step compras-adjuntos-section">
+        <div class="cc-titlebar">
+            <h3 class="m-0"><i class="fa fa-paperclip me-2"></i>Factura / documentos</h3>
+            <div class="compras-adjuntos-actions">
+                <label class="btn btn-sm btn-new mb-0" for="inputAdjuntosCompra">
+                    <i class="fa fa-upload me-1"></i> Adjuntar
+                </label>
+                <input type="file" id="inputAdjuntosCompra" class="d-none" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,application/pdf,image/*" multiple />
+            </div>
+        </div>
+        <p class="compras-adjuntos-ayuda mb-2">
+            Podés adjuntar una o varias fotos/PDF de la factura u otros documentos de la compra.
+        </p>
+        <div id="listaAdjuntosCompra" class="compras-adjuntos-lista"></div>
+        <div id="alertAdjuntosCompra" class="cc-alert-inline d-none mt-2"></div>
     </section>
 
     <!-- ==================== PASO 2: DETALLE ==================== -->
@@ -157,7 +224,8 @@
     </section>
 
     <!-- ==================== BOTÓN GUARDAR ==================== -->
-    <div class="d-flex justify-content-end gap-2 my-3">
+    <div class="d-flex justify-content-end align-items-center gap-3 my-3 compras-save-bar">
+        <span id="colaGuardarResumen" class="compras-save-resumen"></span>
         <button type="button" id="btnNuevoModificarCompra" class="btn btn-new" onclick="guardarCompra()">
             <i class="fa fa-save me-1"></i> Registrar
         </button>
@@ -174,5 +242,5 @@
         var IdOrdenCompraInicial = @Html.Raw(Json.Serialize(ViewBag.IdOrdenCompra ?? 0));
     </script>
 
-    <script src="~/js/ComprasNuevoModif.js?v=1.1"></script>
+    <script src="~/js/ComprasNuevoModif.js" asp-append-version="true"></script>
 }

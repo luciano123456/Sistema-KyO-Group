@@ -71,7 +71,7 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.BuscarDuplicado(sku, descripcion, idExcluir);
         }
 
-        public async Task<GridResult<Insumo>> ListarPaginado(int idUnidadNegocio, GridQuery query)
+        public async Task<GridResult<InsumoListaItem>> ListarPaginado(int idUnidadNegocio, GridQuery query)
         {
             return await _contactRepo.ListarPaginado(idUnidadNegocio, query);
         }
@@ -81,6 +81,7 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.ObtenerKpis(idUnidadNegocio);
         }
 
-
+        public Task<string?> GuardarImportacion(IReadOnlyList<InsumoImportado> altas, IReadOnlyList<InsumoImportado> actualizaciones, int? userId)
+            => _contactRepo.GuardarImportacion(altas, actualizaciones, userId);
     }
 }

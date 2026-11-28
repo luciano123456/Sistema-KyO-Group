@@ -19,7 +19,12 @@
             <h1 id="tituloOC" class="cc-kpi-title">Nueva Orden de Compra</h1>
             <p class="cc-muted">Cabecera + detalle de insumos</p>
         </div>
-        <button type="button" class="btn btn-outline-light ms-auto" onclick="window.location.href='/OrdenesCompras'">
+        <div class="oc-hero-total ms-auto" title="Suma de los subtotales del detalle">
+            <span class="oc-hero-total-l">Costo total</span>
+            <span class="oc-hero-total-v" id="ocHeroTotal">$ 0,00</span>
+            <span class="oc-hero-total-s" id="ocHeroItems">0 insumos</span>
+        </div>
+        <button type="button" class="btn btn-outline-light" onclick="window.location.href='/OrdenesCompras'">
             <i class="fa fa-angle-left me-2"></i> Volver
         </button>
     </header>
@@ -35,7 +40,7 @@
 
             <div id="frmCabeceraOC" class="cc-grid cc-grid-3xl">
                 <div class="form-group">
-                    <label class="form-label" for="UnidadesNegocio">Unidad de Negocio</label>
+                    <label class="form-label" for="UnidadesNegocio"><i class="fa fa-building-o"></i> Unidad de Negocio</label>
                     <select id="UnidadesNegocio" class="form-select" data-required="true">
                         <option value="" disabled selected>Seleccionar...</option>
                     </select>
@@ -43,15 +48,16 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="Locales">Local</label>
-                    <select id="Locales" class="form-select" data-required="true">
-                        <option value="" disabled selected>Seleccione UN...</option>
+                    <label class="form-label" for="Locales"><i class="fa fa-map-marker"></i> <span id="LocalesLabel">Locales</span></label>
+                    <select id="Locales" class="form-select" multiple data-required="true" data-s2-allow-clear>
+                        <option value="" disabled>Seleccione UN...</option>
                     </select>
-                    <div class="invalid-feedback d-none">Campo requerido</div>
+                    <small id="LocalesHint" class="oc-locales-hint">Podés elegir varios: se crea una orden por cada local, con el mismo detalle.</small>
+                    <div class="invalid-feedback d-none">Elegí al menos un local</div>
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="Proveedores">Proveedor</label>
+                    <label class="form-label" for="Proveedores"><i class="fa fa-truck"></i> Proveedor</label>
                     <select id="Proveedores" class="form-select" data-required="true">
                         <option value="" disabled selected>Seleccionar...</option>
                     </select>
@@ -59,18 +65,18 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="FechaEmision">Fecha Emisión</label>
+                    <label class="form-label" for="FechaEmision"><i class="fa fa-calendar"></i> Fecha Emisión</label>
                     <input type="date" id="FechaEmision" class="form-control" data-required="true" />
                     <div class="invalid-feedback d-none">Campo requerido</div>
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="FechaEntrega">Fecha Entrega</label>
+                    <label class="form-label" for="FechaEntrega"><i class="fa fa-calendar-check-o"></i> Fecha Entrega</label>
                     <input type="date" id="FechaEntrega" class="form-control" />
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label" for="Estados">Estado</label>
+                    <label class="form-label" for="Estados"><i class="fa fa-flag-o"></i> Estado</label>
                     <select id="Estados" class="form-select" data-required="true">
                         <option value="" disabled selected>Seleccionar...</option>
                     </select>
@@ -78,12 +84,12 @@
                 </div>
 
                 <div class="form-group oc-span-2">
-                    <label class="form-label" for="NotaInterna">Nota Interna</label>
+                    <label class="form-label" for="NotaInterna"><i class="fa fa-sticky-note-o"></i> Nota Interna</label>
                     <input type="text" id="NotaInterna" class="form-control" placeholder="Observaciones internas (opcional)" />
                 </div>
 
                 <div class="form-group oc-costo">
-                    <label class="form-label" for="CostoTotal">Costo Total</label>
+                    <label class="form-label" for="CostoTotal"><i class="fa fa-usd"></i> Costo Total</label>
                     <input type="text" id="CostoTotal" class="form-control" readonly tabindex="-1" />
                 </div>
             </div>
@@ -120,7 +126,7 @@
         <!-- ========== DETALLE NORMAL (tabla) ========== -->
         <section id="panelDetalleNormal" class="cc-section cc-card d-none">
             <div class="cc-titlebar">
-                <h3 class="m-0"><i class="fa fa-cubes"></i> Detalle de Insumos</h3>
+                <h3 class="m-0"><i class="fa fa-cubes"></i> Detalle de Insumos <span class="oc-count" id="ocDetCount">0</span></h3>
                 <div class="d-flex gap-2">
                     <button type="button" id="btnAddDetalle" class="btn btn-new" onclick="abrirModalDetalle()">
                         <i class="fa fa-plus"></i> Añadir
@@ -141,6 +147,11 @@
                     </thead>
                     <tbody></tbody>
                 </table>
+            </div>
+
+            <div class="oc-resumen">
+                <div class="oc-resumen-item"><span>Insumos</span><b id="ocResItems">0</b></div>
+                <div class="oc-resumen-item oc-resumen-total"><span>Total de la orden</span><b id="ocResTotal">$ 0,00</b></div>
             </div>
 
             <div id="alertDetalle" class="cc-alert-inline d-none mt-3">
@@ -164,6 +175,10 @@
 
         <!-- ========== BOTÓN GUARDAR ========== -->
         <div class="oc-actions-bar">
+            <div class="oc-bar-total me-auto"><span>Costo total</span><b id="ocBarTotal">$ 0,00</b></div>
+            <button type="button" class="btn btn-outline-light oc-bar-volver" onclick="window.location.href='/OrdenesCompras'">
+                <i class="fa fa-arrow-left me-1"></i> Volver
+            </button>
             <button type="button" id="btnNuevoModificarOC" class="btn btn-new" onclick="guardarOC()">
                 <i class="fa fa-save me-1"></i> Registrar
             </button>
@@ -197,13 +212,13 @@
 
                     <div class="cc-field">
                         <label class="form-label" for="PrecioUnitario">Precio Unitario</label>
-                        <input type="text" id="PrecioUnitario" class="form-control" data-required="true" data-min="0.0000001" />
+                        <input type="text" id="PrecioUnitario" class="form-control miles-live" inputmode="decimal" autocomplete="off" data-required="true" data-min="0.0000001" placeholder="$ 0,00" />
                         <div class="invalid-feedback d-none">Debe ser mayor que 0</div>
                     </div>
 
                     <div class="cc-field">
                         <label class="form-label" for="Cantidad">Cantidad</label>
-                        <input type="number" id="Cantidad" class="form-control" data-required="true" data-min="0.0000001" />
+                        <input type="text" id="Cantidad" class="form-control miles-live" inputmode="decimal" autocomplete="off" data-required="true" data-min="0.0000001" placeholder="0,00" />
                         <div class="invalid-feedback d-none">Debe ser mayor que 0</div>
                     </div>
 

@@ -6,36 +6,46 @@
     align-items: center;
     justify-content: center;
     flex-wrap: nowrap;
-    gap: 5px;
-    padding: 3px 6px;
+    gap: 2px;
+    padding: 5px 8px;
     margin: 0 auto;
     background: #fff9fb;
-    border-radius: 10px;
-    border: 1px solid rgba(90, 70, 90, 0.1);
+    border-radius: 14px;
+    border: 1px solid rgba(90, 70, 90, 0.08);
 }
 
-.rp-act {
-    width: 30px;
-    height: 30px;
-    display: flex;
+.rp-act,
+.rp-act.btn,
+.rp-act.btn-sm {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    border: none;
-    background: #fff;
+    border-radius: 10px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    line-height: 1;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: background 0.15s ease;
 }
 
 .rp-act i {
-    font-size: 14px;
-    transition: all 0.18s ease;
+    font-size: 15px;
+    line-height: 1;
+    display: block;
+    pointer-events: none;
 }
 
-.rp-act:hover {
-    transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+.rp-act:hover,
+.rp-act:focus,
+.rp-act:active {
+    transform: none;
+    box-shadow: none;
+    outline: none;
 }
 
 .rp-act-edit i { color: #8bc34a; }
@@ -45,10 +55,8 @@
 .rp-act-view i { color: #64b5f6; }
 .rp-act-view:hover { background: #e3f2fd; }
 
-.rp-act:active { transform: scale(0.92); }
-
-.rp-col-acciones { width: 118px !important; text-align: center !important; }
-.rp-col-id { width: 92px !important; }
+.rp-col-acciones { width: 1% !important; white-space: nowrap !important; text-align: center !important; }
+.rp-col-id { width: 1% !important; white-space: nowrap !important; }
 
 .rp-grid-id-hash {
     opacity: 0.65;

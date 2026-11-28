@@ -42,7 +42,15 @@ window.TS = (function () {
         const p = new URLSearchParams();
         Object.entries(obj || {}).forEach(([k, v]) => {
             if (v === null || v === undefined || v === '' || v === false) return;
-            p.set(k, v === true ? 'true' : v);
+            if (v instanceof Date) {
+                if (isNaN(v.getTime()) || v.getFullYear() < 1900) return;
+                const iso = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+                p.set(k, iso);
+                return;
+            }
+            const s = v === true ? 'true' : String(v);
+            if (!s || s === 'Invalid Date' || /^0001-01-01/.test(s)) return;
+            p.set(k, s);
         });
         return p.toString();
     }
@@ -138,9 +146,10 @@ window.TS = (function () {
             .replace(/'/g, '&#39;');
     }
 
-    /** Lee un input numérico tolerando "1.234,56" y "1234.56". */
+    /** Lee un input numérico tolerando "1.234,56", "1.234" y "1234.56". */
     function leerDecimal(el) {
         const raw = (typeof el === 'string' ? el : el?.value) ?? '';
+        if (typeof formatearSinMiles === 'function') return formatearSinMiles(raw);
         const txt = String(raw).trim();
         if (!txt) return 0;
         if (/^-?\d+([.,]\d+)?$/.test(txt)) return Number(txt.replace(',', '.')) || 0;
@@ -351,7 +360,7 @@ window.TS = (function () {
             estado.dt = $(selector).DataTable({
                 data: rows,
                 columns: columnas,
-                language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+                language: window.kyoDtLanguageEs,
                 pageLength: 25,
                 lengthMenu: [[15, 25, 50, 100, -1], [15, 25, 50, 100, 'Todos']],
                 orderCellsTop: true,

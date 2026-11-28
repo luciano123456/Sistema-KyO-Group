@@ -36,4 +36,8 @@ public class AnalisisDatosController : Controller
     [HttpGet]
     public async Task<IActionResult> CuentaCorriente(DateTime? fechaDesde, DateTime? fechaHasta)
         => Ok(await _service.ObtenerCuentaCorriente(fechaDesde, fechaHasta));
+
+    [HttpGet]
+    public async Task<IActionResult> Desperdicios(DateTime? fechaDesde, DateTime? fechaHasta, int idLocal = 0)
+        => Ok(await _service.ObtenerDesperdicios(fechaDesde, fechaHasta, idLocal));
 }

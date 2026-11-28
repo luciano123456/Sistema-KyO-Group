@@ -156,6 +156,11 @@ namespace SistemaKyoGroup.DAL.Repository
                             await _dbcontext.ComprasInsumos.Where(x => x.IdProveedorLista == id).ToListAsync());
                 }
 
+                // Las líneas de pedidos operativos solo se desvinculan (EF no conoce esa FK: va por SQL directo).
+                await _dbcontext.PedidosLineas
+                    .Where(x => x.IdListaProveedor == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdListaProveedor, x => (int?)null));
+
                 _dbcontext.ProveedoresInsumosListas.Remove(model);
                 await _dbcontext.SaveChangesAsync();
                 return DeleteResult.Success(
@@ -345,6 +350,335 @@ namespace SistemaKyoGroup.DAL.Repository
             }
         }
 
+        /// <summary>
+        /// Elimina muchos ítems de lista en lotes (SQL Server admite ~2100 parámetros por consulta: con miles de ids
+        /// un único IN(...) falla). Cada lote es una transacción. Los ítems usados en compras NO se borran
+        /// (se informan como fallidos); los vínculos con insumos se eliminan y las líneas de OC se desvinculan.
+        /// Si un lote falla se reintenta ítem por ítem para saber exactamente cuál y por qué.
+        /// </summary>
+        public async Task<EliminacionMasivaResult> EliminarMasivoDetallado(List<int> ids, bool cascade = false)
+        {
+            var res = new EliminacionMasivaResult();
+            var todos = (ids ?? new List<int>()).Where(i => i > 0).Distinct().ToList();
+            if (todos.Count == 0) return res;
+
+            const int TAM = 500;
+            for (var i = 0; i < todos.Count; i += TAM)
+            {
+                var lote = todos.Skip(i).Take(TAM).ToList();
+                try
+                {
+                    await EliminarLote(lote, res, cascade);
+                }
+                catch
+                {
+                    // Reintento individual para aislar el que falla.
+                    foreach (var id in lote)
+                    {
+                        try { await EliminarLote(new List<int> { id }, res, cascade); }
+                        catch (Exception ex)
+                        {
+                            res.Fallidos.Add(new EliminacionMasivaFallo
+                            {
+                                Id = id,
+                                Etiqueta = "#" + id,
+                                Motivo = "No se pudo eliminar: " + (ex.InnerException?.Message ?? ex.Message)
+                            });
+                        }
+                    }
+                }
+                finally
+                {
+                    _dbcontext.ChangeTracker.Clear();
+                }
+            }
+            return res;
+        }
+
+        private async Task EliminarLote(List<int> lote, EliminacionMasivaResult res, bool cascade)
+        {
+            await using var tx = await _dbcontext.Database.BeginTransactionAsync();
+            try
+            {
+                var items = await _dbcontext.ProveedoresInsumosListas
+                    .AsNoTracking()
+                    .Where(x => lote.Contains(x.Id))
+                    .Select(x => new { x.Id, x.Descripcion })
+                    .ToListAsync();
+                if (items.Count == 0) { await tx.CommitAsync(); return; }
+
+                var idsLote = items.Select(x => x.Id).ToList();
+                var enCompras = await _dbcontext.ComprasInsumos
+                    .Where(x => idsLote.Contains(x.IdProveedorLista))
+                    .GroupBy(x => x.IdProveedorLista)
+                    .Select(g => new { Id = g.Key, N = g.Count() })
+                    .ToDictionaryAsync(g => g.Id, g => g.N);
+
+                var fallidosLote = new List<EliminacionMasivaFallo>();
+                var bloqueadosLote = new List<int>();
+                var lineasBloqueantes = 0;
+                if (!cascade)
+                {
+                    foreach (var it in items.Where(x => enCompras.ContainsKey(x.Id)))
+                    {
+                        bloqueadosLote.Add(it.Id);
+                        lineasBloqueantes += enCompras[it.Id];
+                        fallidosLote.Add(new EliminacionMasivaFallo
+                        {
+                            Id = it.Id,
+                            Etiqueta = $"{it.Descripcion} (#{it.Id})",
+                            Motivo = $"Está usado en {enCompras[it.Id]} línea(s) de compras: se conserva para no perder el historial de compras."
+                        });
+                    }
+                }
+
+                var borrar = (cascade ? items : items.Where(x => !enCompras.ContainsKey(x.Id)))
+                    .Select(x => x.Id).ToList();
+                if (borrar.Count > 0)
+                {
+                    if (cascade)
+                        await _dbcontext.ComprasInsumos
+                            .Where(x => borrar.Contains(x.IdProveedorLista))
+                            .ExecuteDeleteAsync();
+
+                    await _dbcontext.InsumosProveedores
+                        .Where(x => borrar.Contains(x.IdListaProveedor))
+                        .ExecuteDeleteAsync();
+
+                    await _dbcontext.OrdenesComprasInsumos
+                        .Where(x => x.IdProveedorLista != null && borrar.Contains(x.IdProveedorLista.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdProveedorLista, x => (int?)null));
+
+                    // Líneas de pedidos operativos: se desvinculan de la lista (FK_PedidosLineas_Listas)
+                    await _dbcontext.PedidosLineas
+                        .Where(x => x.IdListaProveedor != null && borrar.Contains(x.IdListaProveedor.Value))
+                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdListaProveedor, x => (int?)null));
+
+                    await _dbcontext.ProveedoresInsumosListas
+                        .Where(x => borrar.Contains(x.Id))
+                        .ExecuteDeleteAsync();
+                }
+
+                await tx.CommitAsync();
+                res.Eliminados += borrar.Count;
+                res.Fallidos.AddRange(fallidosLote);
+                res.BloqueadosPorCompras.AddRange(bloqueadosLote);
+                res.LineasCompraBloqueantes += lineasBloqueantes;
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<AjusteMasivoResult> AjustarMasivo(
+            List<int> ids,
+            string modo,
+            string accion,
+            string tipoValor,
+            decimal valor,
+            int idUsuario)
+        {
+            var res = new AjusteMasivoResult();
+            var todos = (ids ?? new List<int>()).Where(i => i > 0).Distinct().ToList();
+            if (todos.Count == 0) return res;
+
+            modo = (modo ?? "").Trim().ToLowerInvariant();
+            accion = (accion ?? "").Trim().ToLowerInvariant();
+            tipoValor = (tipoValor ?? "").Trim().ToLowerInvariant();
+
+            if (modo is not ("descuento" or "precio"))
+                throw new ArgumentException("Modo inválido. Usá 'descuento' o 'precio'.");
+            if (modo == "descuento" && accion is not ("fijar" or "sumar" or "restar"))
+                throw new ArgumentException("Acción de descuento inválida.");
+            if (modo == "precio" && accion is not ("subir" or "bajar"))
+                throw new ArgumentException("Acción de precio inválida.");
+            if (modo == "precio" && tipoValor is not ("monto" or "porcentaje"))
+                throw new ArgumentException("Tipo de valor inválido.");
+            if (valor < 0)
+                throw new ArgumentException("El valor no puede ser negativo.");
+            if (modo == "descuento" && accion == "fijar" && valor > 100)
+                throw new ArgumentException("El descuento no puede superar 100%.");
+            if (modo == "precio" && tipoValor == "porcentaje" && valor >= 100 && accion == "bajar")
+                throw new ArgumentException("No se puede bajar el 100% o más (el costo quedaría en cero).");
+
+            var nombre = idUsuario > 0
+                ? await ProveedoresInsumosHistorialHelper.NombreUsuarioAsync(_dbcontext, idUsuario)
+                : null;
+
+            const int TAM = 300;
+            for (var i = 0; i < todos.Count; i += TAM)
+            {
+                var lote = todos.Skip(i).Take(TAM).ToList();
+                await using var tx = await _dbcontext.Database.BeginTransactionAsync();
+                try
+                {
+                    var items = await _dbcontext.ProveedoresInsumosListas
+                        .Where(x => lote.Contains(x.Id))
+                        .ToListAsync();
+
+                    var hallados = items.Select(x => x.Id).ToHashSet();
+                    foreach (var idFaltante in lote.Where(id => !hallados.Contains(id)))
+                    {
+                        res.Fallidos.Add(new AjusteMasivoFallo
+                        {
+                            Id = idFaltante,
+                            Etiqueta = "#" + idFaltante,
+                            Motivo = "No se encontró el ítem."
+                        });
+                    }
+
+                    foreach (var item in items)
+                    {
+                        var etiqueta = string.IsNullOrWhiteSpace(item.Descripcion)
+                            ? "#" + item.Id
+                            : $"{item.Descripcion} (#{item.Id})";
+
+                        var antes = new ProveedoresInsumosLista
+                        {
+                            Id = item.Id,
+                            IdProveedor = item.IdProveedor,
+                            Descripcion = item.Descripcion,
+                            Codigo = item.Codigo,
+                            Costo = item.Costo,
+                            CostoUnitario = item.CostoUnitario,
+                            Cantidad = item.Cantidad,
+                            PorcDesc = item.PorcDesc
+                        };
+
+                        var costo = item.Costo ?? 0m;
+                        var cant = item.Cantidad is > 0 ? item.Cantidad.Value : 1m;
+                        var porc = item.PorcDesc ?? 0m;
+                        if (porc < 0) porc = 0;
+                        if (porc > 100) porc = 100;
+
+                        try
+                        {
+                            if (modo == "descuento")
+                            {
+                                var nuevoPorc = accion switch
+                                {
+                                    "fijar" => valor,
+                                    "sumar" => porc + valor,
+                                    "restar" => porc - valor,
+                                    _ => porc
+                                };
+                                if (nuevoPorc < 0) nuevoPorc = 0;
+                                if (nuevoPorc > 100) nuevoPorc = 100;
+                                item.PorcDesc = decimal.Round(nuevoPorc, 2, MidpointRounding.AwayFromZero);
+                            }
+                            else
+                            {
+                                if (costo <= 0)
+                                {
+                                    res.Fallidos.Add(new AjusteMasivoFallo
+                                    {
+                                        Id = item.Id,
+                                        Etiqueta = etiqueta,
+                                        Motivo = "El ítem no tiene costo para ajustar."
+                                    });
+                                    continue;
+                                }
+
+                                decimal nuevoCosto;
+                                if (tipoValor == "porcentaje")
+                                {
+                                    var factor = accion == "subir"
+                                        ? 1m + (valor / 100m)
+                                        : 1m - (valor / 100m);
+                                    nuevoCosto = costo * factor;
+                                }
+                                else
+                                {
+                                    nuevoCosto = accion == "subir" ? costo + valor : costo - valor;
+                                }
+
+                                if (nuevoCosto <= 0)
+                                {
+                                    res.Fallidos.Add(new AjusteMasivoFallo
+                                    {
+                                        Id = item.Id,
+                                        Etiqueta = etiqueta,
+                                        Motivo = "El ajuste dejaría el costo en cero o negativo."
+                                    });
+                                    continue;
+                                }
+
+                                item.Costo = decimal.Round(nuevoCosto, 4, MidpointRounding.AwayFromZero);
+                                costo = item.Costo.Value;
+                            }
+
+                            porc = item.PorcDesc ?? 0m;
+                            if (porc < 0) porc = 0;
+                            if (porc > 100) porc = 100;
+                            item.PorcDesc = decimal.Round(porc, 2, MidpointRounding.AwayFromZero);
+                            item.CostoUnitario = decimal.Round(
+                                (costo / cant) * (1m - (porc / 100m)),
+                                4,
+                                MidpointRounding.AwayFromZero);
+                            item.FechaActualizacion = DateTime.Now;
+                            if (idUsuario > 0)
+                            {
+                                item.IdUsuarioModifica = idUsuario;
+                                item.FechaModifica = DateTime.Now;
+                            }
+
+                            var huboCambio =
+                                !NumsIgualesAjuste(antes.Costo, item.Costo)
+                                || !NumsIgualesAjuste(antes.CostoUnitario, item.CostoUnitario)
+                                || !NumsIgualesAjuste(antes.PorcDesc, item.PorcDesc);
+
+                            if (!huboCambio)
+                            {
+                                res.SinCambio++;
+                                continue;
+                            }
+
+                            if (idUsuario > 0)
+                            {
+                                ProveedoresInsumosHistorialHelper.AgregarCambioSiCorresponde(
+                                    _dbcontext, antes, item, idUsuario, nombre,
+                                    ProveedoresInsumosHistorialHelper.OrigenAjusteMasivo);
+                            }
+
+                            res.Actualizados++;
+                        }
+                        catch (Exception ex)
+                        {
+                            res.Fallidos.Add(new AjusteMasivoFallo
+                            {
+                                Id = item.Id,
+                                Etiqueta = etiqueta,
+                                Motivo = ex.InnerException?.Message ?? ex.Message
+                            });
+                        }
+                    }
+
+                    await _dbcontext.SaveChangesAsync();
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+                finally
+                {
+                    _dbcontext.ChangeTracker.Clear();
+                }
+            }
+
+            return res;
+        }
+
+        private static bool NumsIgualesAjuste(decimal? a, decimal? b, decimal eps = 0.0001m)
+        {
+            if (!a.HasValue && !b.HasValue) return true;
+            if (!a.HasValue || !b.HasValue) return false;
+            return Math.Abs(a.Value - b.Value) <= eps;
+        }
+
         public async Task<GridResult<ProveedoresInsumosLista>> ListarPaginado(int idProveedor, GridQuery q)
         {
             var baseQuery = _dbcontext.ProveedoresInsumosListas.AsNoTracking();
@@ -360,8 +694,9 @@ namespace SistemaKyoGroup.DAL.Repository
                 .Include(p => p.IdProveedorNavigation)
                 .Include(p => p.IdUsuarioRegistraNavigation)
                 .Include(p => p.IdUsuarioModificaNavigation)
-                .Skip(q.Skip)
-                .Take(q.Take)
+                .Include(p => p.InsumosProveedores)
+                    .ThenInclude(ip => ip.IdInsumoNavigation)
+                .Paginar(q.Skip, q.Take)
                 .ToListAsync();
 
             return new GridResult<ProveedoresInsumosLista> { Total = total, Filtered = filtered, Items = items };
@@ -403,6 +738,13 @@ namespace SistemaKyoGroup.DAL.Repository
                             x.FechaActualizacion.Month.ToString().Contains(vl) ||
                             x.FechaActualizacion.Year.ToString().Contains(vl));
                         break;
+                    case 10:
+                        // Vinculado: "1" = con insumo de catálogo, "0" = sin vincular
+                        if (vl is "1" or "si" or "sí" or "s" or "true")
+                            query = query.Where(x => x.InsumosProveedores.Any());
+                        else if (vl is "0" or "no" or "n" or "false")
+                            query = query.Where(x => !x.InsumosProveedores.Any());
+                        break;
                 }
             }
 
@@ -419,6 +761,9 @@ namespace SistemaKyoGroup.DAL.Repository
                 7 => desc ? query.OrderByDescending(x => x.CostoUnitario) : query.OrderBy(x => x.CostoUnitario),
                 8 => desc ? query.OrderByDescending(x => x.IdProveedorNavigation!.Nombre) : query.OrderBy(x => x.IdProveedorNavigation!.Nombre),
                 9 => desc ? query.OrderByDescending(x => x.FechaActualizacion) : query.OrderBy(x => x.FechaActualizacion),
+                10 => desc
+                    ? query.OrderByDescending(x => x.InsumosProveedores.Any()).ThenBy(x => x.Descripcion)
+                    : query.OrderBy(x => x.InsumosProveedores.Any()).ThenBy(x => x.Descripcion),
                 _ => desc ? query.OrderByDescending(x => x.Descripcion) : query.OrderBy(x => x.Descripcion)
             };
         }

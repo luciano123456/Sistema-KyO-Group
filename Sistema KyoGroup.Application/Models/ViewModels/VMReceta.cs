@@ -1,4 +1,5 @@
 ﻿using SistemaKyoGroup.Models;
+using System.Text.Json.Serialization;
 
 namespace SistemaKyoGroup.Application.Models.ViewModels
 {
@@ -39,23 +40,33 @@ namespace SistemaKyoGroup.Application.Models.ViewModels
         public string? UsuarioRegistra { get; set; }
         public string? UsuarioModifica { get; set; }
 
+        [JsonIgnore]
         public virtual User? IdUsuarioModificaNavigation { get; set; }
 
+        [JsonIgnore]
         public virtual User IdUsuarioRegistraNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual RecetasCategoria IdCategoriaNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual UnidadesMedida IdUnidadMedidaNavigation { get; set; } = null!;
 
+        [JsonIgnore]
         public virtual UnidadesNegocio IdUnidadNegocioNavigation { get; set; } = null!;
 
-        public virtual ICollection<RecetasInsumo> RecetasInsumos { get; set; } = new List<RecetasInsumo>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<RecetasInsumo>? RecetasInsumos { get; set; }
 
-        public virtual ICollection<RecetasSubReceta> RecetasSubReceta { get; set; } = new List<RecetasSubReceta>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public virtual ICollection<RecetasSubReceta>? RecetasSubReceta { get; set; }
 
         public string Categoria { get; set; }
         public string UnidadMedida { get; set; }
         public string UnidadNegocio { get; set; }
 
+        public decimal Stock { get; set; }
+        public decimal StockMinimo { get; set; }
+        public string StockAlerta { get; set; } = "sin";
     }
 }

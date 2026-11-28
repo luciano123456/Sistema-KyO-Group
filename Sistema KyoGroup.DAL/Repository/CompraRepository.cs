@@ -15,15 +15,18 @@ namespace SistemaKyoGroup.DAL.Repository
         private readonly SistemaKyoGroupContext _db;
         private readonly IProveedoresCuentaCorrienteCompraSync _cuentaCorriente;
         private readonly ICostoPropagacionService _costoPropagacion;
+        private readonly IStockInventarioSync _stock;
 
         public CompraRepository(
             SistemaKyoGroupContext context,
             IProveedoresCuentaCorrienteCompraSync cuentaCorriente,
-            ICostoPropagacionService costoPropagacion)
+            ICostoPropagacionService costoPropagacion,
+            IStockInventarioSync stock)
         {
             _db = context;
             _cuentaCorriente = cuentaCorriente;
             _costoPropagacion = costoPropagacion;
+            _stock = stock;
         }
 
         // ============================================================
@@ -159,12 +162,16 @@ namespace SistemaKyoGroup.DAL.Repository
                     model.IdProveedor,
                     model.Id,
                     model.SubtotalFinal,
-                    model.Fecha);
+                    model.Fecha,
+                    model.NroFactura,
+                    model.TipoFactura);
 
                 await _costoPropagacion.PropagarDesdeCompra(model, model.IdUsuarioRegistra);
 
                 if (model.IdOrdenCompra > 0)
                     await RecalcularOrdenCompraDesdeCompras(model.IdOrdenCompra);
+
+                await _stock.AplicarCompraAsync(model, model.IdUsuarioRegistra);
 
                 var uid = model.IdUsuarioRegistra;
                 if (uid > 0)
@@ -172,11 +179,14 @@ namespace SistemaKyoGroup.DAL.Repository
                     var nombre = await EntidadHistorialHelper.NombreUsuarioAsync(_db, uid);
                     var cant = model.ComprasInsumos?.Count ?? 0;
                     var provNom = await EntidadHistorialHelper.NombreFkAsync(_db, "Proveedor", model.IdProveedor);
+                    var fac = string.IsNullOrWhiteSpace(model.NroFactura)
+                        ? ""
+                        : $" Factura: {(string.IsNullOrWhiteSpace(model.TipoFactura) ? "" : model.TipoFactura + " ")}{model.NroFactura.Trim()}.";
                     EntidadHistorialHelper.Agregar(
                         _db, EntidadHistorialHelper.Compra, model.Id,
                         EntidadHistorialHelper.AccionCreacion,
                         $"Alta de compra #{model.Id}",
-                        $"Proveedor: {provNom}. Total: {EntidadHistorialHelper.S(model.SubtotalFinal)}. Ítems: {cant}. OC: {model.IdOrdenCompra}.",
+                        $"Proveedor: {provNom}. Total: {EntidadHistorialHelper.S(model.SubtotalFinal)}. Ítems: {cant}. OC: {model.IdOrdenCompra}.{fac}",
                         uid, nombre);
                     await _db.SaveChangesAsync();
                 }
@@ -289,20 +299,26 @@ namespace SistemaKyoGroup.DAL.Repository
                         existente.IdProveedor,
                         existente.Id,
                         existente.SubtotalFinal,
-                        existente.Fecha);
+                        existente.Fecha,
+                        existente.NroFactura,
+                        existente.TipoFactura);
                 }
                 else
                 {
                     await _cuentaCorriente.ActualizarMovimientoCompra(
                         existente.Id,
                         existente.SubtotalFinal,
-                        existente.Fecha);
+                        existente.Fecha,
+                        existente.NroFactura,
+                        existente.TipoFactura);
                 }
 
                 await _costoPropagacion.PropagarDesdeCompra(existente, idUsuario);
 
                 if (existente.IdOrdenCompra > 0)
                     await RecalcularOrdenCompraDesdeCompras(existente.IdOrdenCompra);
+
+                await _stock.AplicarCompraAsync(existente, idUsuario);
 
                 if (idUsuario > 0)
                 {
@@ -317,7 +333,9 @@ namespace SistemaKyoGroup.DAL.Repository
                     var despues = EntidadHistorialHelper.Snapshot(
                         ("Proveedor", provDespues),
                         ("Total", existente.SubtotalFinal),
-                        ("Ítems", itemsNuevos));
+                        ("Ítems", itemsNuevos),
+                        ("NroFactura", existente.NroFactura ?? ""),
+                        ("TipoFactura", existente.TipoFactura ?? ""));
                     EntidadHistorialHelper.AgregarSiCambio(
                         _db, EntidadHistorialHelper.Compra, existente.Id,
                         $"compra #{existente.Id}", antes, despues, idUsuario, nombre);
@@ -347,11 +365,28 @@ namespace SistemaKyoGroup.DAL.Repository
                 var cab = await _db.Compras.FirstOrDefaultAsync(c => c.Id == id);
                 if (cab == null) return (false, "Compra no encontrada.");
 
+                var pagosAplicados = await _db.ProveedoresPagosCompras
+                    .CountAsync(a => a.IdCompra == id && !a.IdPagoNavigation.Anulado);
+                if (pagosAplicados > 0)
+                    return (false, $"La compra #{id} tiene {pagosAplicados} pago(s) aplicado(s). Eliminá o anulá esos pagos antes de borrarla.");
+
+                var aplicacionesViejas = await _db.ProveedoresPagosCompras
+                    .Where(a => a.IdCompra == id)
+                    .ToListAsync();
+                if (aplicacionesViejas.Count > 0)
+                    _db.ProveedoresPagosCompras.RemoveRange(aplicacionesViejas);
+
                 var idOc = cab.IdOrdenCompra;
                 var idUsuario = cab.IdUsuarioModifica ?? cab.IdUsuarioRegistra;
 
                 await _costoPropagacion.RevertirDesdeCompra(id, idUsuario);
                 await _cuentaCorriente.EliminarMovimientosCompra(id);
+                await _stock.RevertirCompraAsync(id, idUsuario);
+
+                var adj = await _db.ComprasAdjuntos
+                    .Where(x => x.IdCompra == id)
+                    .ToListAsync();
+                if (adj.Count > 0) _db.ComprasAdjuntos.RemoveRange(adj);
 
                 var det = await _db.ComprasInsumos
                     .Where(x => x.IdCompra == id)
@@ -393,7 +428,7 @@ namespace SistemaKyoGroup.DAL.Repository
             {
                 return await _db.Compras
                     .Where(c => c.Id == id)
-
+                    .AsSplitQuery()
                     .Include(c => c.IdUnidadNegocioNavigation)
                     .Include(c => c.IdLocalNavigation)
                     .Include(c => c.IdProveedorNavigation)
@@ -431,6 +466,7 @@ namespace SistemaKyoGroup.DAL.Repository
             int? idUsuario)
         {
             var q = _db.Compras
+                .AsNoTracking()
                 .Include(c => c.IdUnidadNegocioNavigation)
                 .Include(c => c.IdLocalNavigation)
                 .Include(c => c.IdProveedorNavigation)

@@ -425,3 +425,210 @@
     font-weight: 700 !important;
     border-radius: 10px !important;
 }
+
+/* ---- Dónde se abre el modal: derecha (defecto), izquierda o centro ----
+   La preferencia vive en html[data-kyo-modal]. Sin atributo = derecha. */
+
+.modal .modal-dialog {
+    --kyo-modal-gutter: 0px;
+    position: fixed !important;
+    top: 16px !important;
+    right: 16px !important;
+    bottom: auto !important;
+    left: auto !important;
+    width: min(560px, calc(100vw - var(--kyo-modal-gutter) - 32px)) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - var(--kyo-modal-gutter) - 32px) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 32px) !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    transform: translate3d(110%, 0, 0);
+    transition: none !important;
+}
+
+html[data-kyo-modal="left"] .modal .modal-dialog {
+    --kyo-modal-gutter: var(--rp-inset-left, var(--rp-side, 0px));
+}
+
+html[data-kyo-modal="left"] body.rp-app[data-side="tablet-open"]:not([data-nav="right"]):not([data-nav="top"]) .modal .modal-dialog {
+    --kyo-modal-gutter: min(320px, 88vw);
+}
+
+html[data-kyo-modal="left"] body.rp-app[data-side="hidden"] .modal .modal-dialog,
+html[data-kyo-modal="left"] body.rp-app[data-side="overlay"] .modal .modal-dialog {
+    --kyo-modal-gutter: 0px;
+}
+
+.modal .modal-dialog.modal-sm {
+    width: min(420px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+
+.modal .modal-dialog.modal-lg {
+    width: min(860px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+
+.modal .modal-dialog.modal-edicion {
+    width: min(980px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+
+.modal .modal-dialog.modal-xl,
+.modal .modal-dialog.modal-config-panel {
+    width: min(1180px, calc(100vw - var(--kyo-modal-gutter, 0px) - 32px)) !important;
+}
+
+.modal.fade .modal-dialog {
+    transform: translate3d(110%, 0, 0);
+    transition: none !important;
+}
+
+.modal.show .modal-dialog,
+.modal.fade.show .modal-dialog {
+    animation: kyoSlideInRight .72s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+
+@keyframes kyoSlideInRight {
+    from { transform: translate3d(110%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+
+.modal .modal-content {
+    width: 100% !important;
+    max-height: calc(100dvh - 32px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.modal .modal-header,
+.modal .modal-footer,
+.modal .modal-footer-cc,
+.modal .footer-Modales {
+    flex: 0 0 auto !important;
+}
+
+.modal .modal-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: auto !important;
+}
+
+html[data-kyo-modal="left"] .modal .modal-dialog,
+html[data-kyo-modal="left"] .modal.fade .modal-dialog {
+    right: auto !important;
+    left: calc(var(--kyo-modal-gutter, 0px) + 16px) !important;
+    transform: translate3d(-120%, 0, 0);
+}
+
+html[data-kyo-modal="left"] .modal.show .modal-dialog,
+html[data-kyo-modal="left"] .modal.fade.show .modal-dialog {
+    animation: kyoSlideInLeft .72s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+
+@keyframes kyoSlideInLeft {
+    from { transform: translate3d(-120%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+}
+
+html[data-kyo-modal="center"] .modal.show {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 24px 16px !important;
+}
+
+html[data-kyo-modal="center"] .modal .modal-dialog,
+html[data-kyo-modal="center"] .modal.fade .modal-dialog,
+html[data-kyo-modal="center"] .modal.show .modal-dialog,
+html[data-kyo-modal="center"] .modal.fade.show .modal-dialog {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 48px) !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    animation: none !important;
+}
+
+html[data-kyo-modal="center"] .modal .modal-content {
+    max-height: calc(100dvh - 48px) !important;
+}
+
+@media (max-width: 767.98px) {
+    .modal.fade .modal-dialog,
+    .modal.fade .modal-dialog.modal-sm,
+    .modal.fade .modal-dialog.modal-lg,
+    .modal.fade .modal-dialog.modal-edicion,
+    .modal.fade .modal-dialog.modal-xl,
+    .modal.fade .modal-dialog.modal-config-panel {
+        top: 8px !important;
+        right: 8px !important;
+        left: auto !important;
+        width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+        min-width: 0 !important;
+    }
+
+    html[data-kyo-modal="left"] .modal.fade .modal-dialog,
+    html[data-kyo-modal="left"] .modal.fade .modal-dialog.modal-lg,
+    html[data-kyo-modal="left"] .modal.fade .modal-dialog.modal-edicion,
+    html[data-kyo-modal="left"] .modal.fade .modal-dialog.modal-xl,
+    html[data-kyo-modal="left"] .modal.fade .modal-dialog.modal-config-panel {
+        left: 8px !important;
+        right: auto !important;
+        width: calc(100vw - var(--kyo-modal-gutter, 0px) - 16px) !important;
+        max-width: calc(100vw - var(--kyo-modal-gutter, 0px) - 16px) !important;
+    }
+
+    html[data-kyo-modal="center"] .modal.fade .modal-dialog,
+    html[data-kyo-modal="center"] .modal.fade.show .modal-dialog {
+        width: min(560px, calc(100vw - 24px)) !important;
+        max-width: calc(100vw - 24px) !important;
+        right: auto !important;
+        left: auto !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal .modal-dialog,
+    .modal.show .modal-dialog,
+    html[data-kyo-modal="left"] .modal .modal-dialog,
+    html[data-kyo-modal="left"] .modal.show .modal-dialog {
+        transform: none !important;
+        animation: kyoModalFade .18s ease both !important;
+    }
+
+    html[data-kyo-modal="center"] .modal .modal-dialog,
+    html[data-kyo-modal="center"] .modal.show .modal-dialog {
+        transform: none !important;
+        animation: none !important;
+    }
+}
+
+@keyframes kyoModalFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.ga-un-list {
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    right: 0;
+    top: calc(100% - 6px);
+    max-height: 220px;
+    overflow: auto;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--rp-shell-bg, #fff);
+    color: var(--rp-shell-ink, #241820);
+    border: 1px solid var(--rp-shell-line, rgba(0, 0, 0, .12));
+    box-shadow: 0 12px 28px rgba(20, 10, 20, .16);
+}

@@ -24,6 +24,7 @@ public class LocalHistorial : EntidadHistorialBase { }
 public class UnidadNegocioHistorial : EntidadHistorialBase { }
 public class UnidadMedidaHistorial : EntidadHistorialBase { }
 public class CategoriaInsumoHistorial : EntidadHistorialBase { }
+public class TipoInsumoHistorial : EntidadHistorialBase { }
 public class CategoriaRecetaHistorial : EntidadHistorialBase { }
 public class CategoriaSubRecetaHistorial : EntidadHistorialBase { }
 public class RolHistorial : EntidadHistorialBase { }
@@ -32,6 +33,9 @@ public class EstadoOrdenCompraHistorial : EntidadHistorialBase { }
 public class CuentaHistorial : EntidadHistorialBase { }
 public class ImportacionHistorial : EntidadHistorialBase { }
 public class RubroHistorial : EntidadHistorialBase { }
+public class ProveedorRubroHistorial : EntidadHistorialBase { }
+public class ProveedorSubrubroHistorial : EntidadHistorialBase { }
+public class ProveedorFormaPagoHistorial : EntidadHistorialBase { }
 public class GastoHistorial : EntidadHistorialBase { }
 public class CategoriaGastoHistorial : EntidadHistorialBase { }
 public class MedioPagoHistorial : EntidadHistorialBase { }

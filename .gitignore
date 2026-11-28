@@ -5,3 +5,9 @@
 # Salidas temporales de dotnet publish / verificacion de build
 /_build_verify*/
 /publish/
+**/.build-output*/
+/.test-artifacts/
+
+# Copias de DLLs / salidas de verificacion de build (no van al repo)
+/_build_check*/
+/.build-tmp*/

@@ -25,6 +25,7 @@ const columnConfig = [
 const _num = n => parseFloat(n) || 0;
 
 function _parseNumberLoose(txt) {
+    if (typeof parseNumeroLoose === 'function') return parseNumeroLoose(txt);
     if (txt == null) return NaN;
 
     let s = String(txt).trim();
@@ -513,6 +514,45 @@ async function duplicarProveedorInsumo(id) {
     }
 }
 
+function piEsc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+/* Filtro "Vinculado": Todos / Vinculado / Sin vincular (el servidor recibe "1" | "0") */
+function bindFiltroVinculado(api, idx) {
+    const $thead = $(api.table().header()).closest('thead');
+    const $cell = $thead.find('tr.filters th').eq(idx);
+    if (!$cell.length) return;
+
+    const opciones = [
+        { valor: '', icono: 'fa-list-ul', clase: 'is-all', titulo: 'Todos' },
+        { valor: '1', icono: 'fa-check', clase: 'is-yes', titulo: 'Solo vinculados' },
+        { valor: '0', icono: 'fa-times', clase: 'is-no', titulo: 'Solo sin vincular' }
+    ];
+
+    const $grupo = $('<div class="ins-asoc-filter" role="group" aria-label="Filtrar por vinculado"></div>');
+    opciones.forEach(function (o) {
+        $('<button type="button" class="ins-asoc-btn"></button>')
+            .addClass(o.clase)
+            .toggleClass('active', o.valor === '')
+            .attr({ title: o.titulo, 'aria-label': o.titulo, 'data-valor': o.valor })
+            .html('<i class="fa ' + o.icono + '"></i>')
+            .appendTo($grupo);
+    });
+
+    $grupo.on('click', '.ins-asoc-btn', function (e) {
+        e.stopPropagation();
+        const valor = String($(this).attr('data-valor') || '');
+        $grupo.find('.ins-asoc-btn').removeClass('active');
+        $(this).addClass('active');
+        api.column(idx).search(valor, false, false).draw();
+    });
+
+    $cell.empty().append($grupo);
+}
+
 /* ================== DataTable principal ================== */
 async function listaInsumos(IdProveedor) {
     if (gridInsumos) {
@@ -534,11 +574,7 @@ async function initProveedoresInsumosGrid() {
         ajax: kyoServerGridAjax('/ProveedoresInsumos/ListaPaginada', () => ({
             IdProveedor: getProveedorFiltro()
         })),
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
@@ -552,6 +588,23 @@ async function initProveedoresInsumosGrid() {
                 { data: 'CostoUnitario' },
                 { data: 'Proveedor' },
                 { data: 'FechaActualizacion' },
+                {
+                    data: 'Vinculado',
+                    className: 'text-center',
+                    orderable: false,
+                    render: function (data, type, row) {
+                        const ok = data === true || data === 1 || data === 'true';
+                        if (type === 'sort' || type === 'type' || type === 'filter' || type === 'export')
+                            return ok ? 'Sí' : 'No';
+                        const nombre = (row.InsumoVinculado || '').trim();
+                        const titulo = ok
+                            ? (nombre ? `Vinculado: ${nombre}` : 'Vinculado')
+                            : 'Sin vincular';
+                        return ok
+                            ? `<i class="fa fa-check text-success" title="${piEsc(titulo)}"></i>`
+                            : `<i class="fa fa-times text-danger" title="${piEsc(titulo)}"></i>`;
+                    }
+                },
             ],
             dom: 'Bfrtip',
             buttons: [
@@ -650,8 +703,10 @@ async function initProveedoresInsumosGrid() {
 
                 await kyoBindColumnFilters(api, {
                     columns: columnConfig,
-                    skipIndexes: [0, 1]
+                    skipIndexes: [0, 1, 10]
                 });
+
+                bindFiltroVinculado(api, 10);
 
                 configurarOpcionesColumnas();
 
@@ -1547,6 +1602,234 @@ async function enviarDatos() {
     }, { label: "Importando..." });
 }
 
+/* ================== Ajuste masivo (multiselect) ================== */
+let _piAjusteModo = 'descuento';
+
+function piIdsSeleccionados() {
+    if (window.KyoBulkSelect && typeof KyoBulkSelect.getSelected === 'function')
+        return KyoBulkSelect.getSelected('#grd_InsumosProveedor').map(Number).filter(n => n > 0);
+    return [];
+}
+
+function ensurePiAjusteFab() {
+    let fab = document.getElementById('kyoBulkAjusteFab');
+    if (fab) return fab;
+    fab = document.createElement('button');
+    fab.id = 'kyoBulkAjusteFab';
+    fab.type = 'button';
+    fab.className = 'kyo-bulk-fab kyo-bulk-fab--ajuste';
+    fab.setAttribute('aria-label', 'Ajustar precios de seleccionados');
+    fab.innerHTML = '<i class="fa fa-percent" aria-hidden="true"></i><span class="kyo-bulk-fab__label">Ajustar precios</span><span class="kyo-bulk-fab__count">(0)</span>';
+    fab.hidden = true;
+    fab.addEventListener('click', abrirAjusteMasivoPI);
+
+    const bar = (window.KyoBulkBar && typeof KyoBulkBar.ensure === 'function')
+        ? KyoBulkBar.ensure()
+        : (() => {
+            let b = document.getElementById('kyoBulkBar');
+            if (!b) {
+                b = document.createElement('div');
+                b.id = 'kyoBulkBar';
+                b.className = 'kyo-bulk-bar';
+                b.setAttribute('role', 'toolbar');
+                b.setAttribute('aria-label', 'Acciones sobre selección');
+                document.body.appendChild(b);
+            }
+            return b;
+        })();
+
+    // Ajustar precios siempre a la izquierda de Eliminar
+    const del = document.getElementById('kyoBulkDeleteFab');
+    if (del && del.parentElement === bar) bar.insertBefore(fab, del);
+    else bar.prepend(fab);
+    return fab;
+}
+
+function actualizarFabAjustePI(ids) {
+    const fab = ensurePiAjusteFab();
+    const n = (ids || []).length;
+    if (n <= 0) {
+        fab.classList.remove('is-visible');
+        fab.hidden = true;
+        if (window.KyoBulkBar && typeof KyoBulkBar.sync === 'function') KyoBulkBar.sync();
+        return;
+    }
+    fab.querySelector('.kyo-bulk-fab__count').textContent = '(' + n + ')';
+    fab.hidden = false;
+    fab.classList.add('is-visible');
+    if (window.KyoBulkBar && typeof KyoBulkBar.sync === 'function') KyoBulkBar.sync();
+}
+
+function piSetModoAjuste(modo) {
+    _piAjusteModo = modo === 'precio' ? 'precio' : 'descuento';
+    document.querySelectorAll('.pi-ajuste-tab').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.modo === _piAjusteModo);
+    });
+    document.getElementById('piPanelDesc')?.classList.toggle('d-none', _piAjusteModo !== 'descuento');
+    document.getElementById('piPanelPrecio')?.classList.toggle('d-none', _piAjusteModo !== 'precio');
+    piActualizarPreviewAjuste();
+}
+
+function piActualizarUnidadPrecio() {
+    const tipo = document.getElementById('piPrecioTipo')?.value || 'porcentaje';
+    const u = document.getElementById('piPrecioUnidad');
+    if (u) u.textContent = tipo === 'monto' ? '$' : '%';
+    piActualizarPreviewAjuste();
+}
+
+function piActualizarPreviewAjuste() {
+    const box = document.getElementById('piAjustePreview');
+    if (!box) return;
+    const n = piIdsSeleccionados().length;
+    if (_piAjusteModo === 'descuento') {
+        const accion = document.getElementById('piDescAccion')?.value || 'fijar';
+        const valor = typeof parseNumeroLoose === 'function'
+            ? parseNumeroLoose(document.getElementById('piDescValor')?.value)
+            : _parseNumberLoose(document.getElementById('piDescValor')?.value);
+        const v = Number.isFinite(valor) ? valor : 0;
+        const verbo = accion === 'fijar' ? `fijar el descuento en ${v}%`
+            : accion === 'sumar' ? `sumar ${v}% al descuento actual`
+            : `restar ${v}% del descuento actual`;
+        box.textContent = n
+            ? `Se va a ${verbo} en ${n} ítem(s). El costo unitario se recalcula solo.`
+            : 'Seleccioná ítems en la grilla (Ctrl/Shift + clic).';
+        return;
+    }
+    const accion = document.getElementById('piPrecioAccion')?.value || 'subir';
+    const tipo = document.getElementById('piPrecioTipo')?.value || 'porcentaje';
+    const valor = typeof parseNumeroLoose === 'function'
+        ? parseNumeroLoose(document.getElementById('piPrecioValor')?.value)
+        : _parseNumberLoose(document.getElementById('piPrecioValor')?.value);
+    const v = Number.isFinite(valor) ? valor : 0;
+    const dir = accion === 'subir' ? 'subir' : 'bajar';
+    const cuanto = tipo === 'monto' ? `$${v}` : `${v}%`;
+    box.textContent = n
+        ? `Se va a ${dir} el costo total ${cuanto} en ${n} ítem(s), manteniendo el % de descuento de cada uno.`
+        : 'Seleccioná ítems en la grilla (Ctrl/Shift + clic).';
+}
+
+function abrirAjusteMasivoPI() {
+    const ids = piIdsSeleccionados();
+    if (!ids.length) {
+        if (typeof advertenciaModal === 'function')
+            advertenciaModal('Seleccioná uno o más insumos en la grilla (Ctrl/Cmd o Shift + clic).');
+        return;
+    }
+    const countEl = document.getElementById('piAjusteCount');
+    if (countEl) countEl.textContent = String(ids.length);
+    document.getElementById('piAjusteError')?.classList.add('d-none');
+    piSetModoAjuste(_piAjusteModo || 'descuento');
+    piActualizarUnidadPrecio();
+    piActualizarPreviewAjuste();
+    $('#modalAjusteMasivoPI').modal('show');
+}
+
+async function aplicarAjusteMasivoPI() {
+    const ids = piIdsSeleccionados();
+    const err = document.getElementById('piAjusteError');
+    if (err) { err.classList.add('d-none'); err.textContent = ''; }
+
+    if (!ids.length) {
+        if (err) { err.textContent = 'No hay ítems seleccionados.'; err.classList.remove('d-none'); }
+        return;
+    }
+
+    let valorRaw, accion, tipoValor;
+    if (_piAjusteModo === 'descuento') {
+        valorRaw = document.getElementById('piDescValor')?.value;
+        accion = document.getElementById('piDescAccion')?.value || 'fijar';
+        tipoValor = 'porcentaje';
+    } else {
+        valorRaw = document.getElementById('piPrecioValor')?.value;
+        accion = document.getElementById('piPrecioAccion')?.value || 'subir';
+        tipoValor = document.getElementById('piPrecioTipo')?.value || 'porcentaje';
+    }
+
+    const valor = typeof parseNumeroLoose === 'function'
+        ? parseNumeroLoose(valorRaw)
+        : _parseNumberLoose(valorRaw);
+
+    if (!Number.isFinite(valor) || valor < 0) {
+        if (err) { err.textContent = 'Ingresá un valor numérico válido (0 o más).'; err.classList.remove('d-none'); }
+        return;
+    }
+    if (_piAjusteModo === 'descuento' && accion === 'fijar' && valor > 100) {
+        if (err) { err.textContent = 'El descuento no puede superar 100%.'; err.classList.remove('d-none'); }
+        return;
+    }
+    if (_piAjusteModo === 'precio' && tipoValor === 'porcentaje' && accion === 'bajar' && valor >= 100) {
+        if (err) { err.textContent = 'No se puede bajar 100% o más.'; err.classList.remove('d-none'); }
+        return;
+    }
+    if (_piAjusteModo === 'precio' && valor === 0) {
+        if (err) { err.textContent = 'Indicá un valor mayor a 0 para ajustar precios.'; err.classList.remove('d-none'); }
+        return;
+    }
+
+    const payload = {
+        Ids: ids,
+        Modo: _piAjusteModo,
+        Accion: accion,
+        TipoValor: tipoValor,
+        Valor: +Number(valor).toFixed(4)
+    };
+
+    return withBusy('#btnAplicarAjustePI', async () => {
+        try {
+            const r = await fetch('/ProveedoresInsumos/AjustarMasivo', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + (token || ''),
+                    'Content-Type': 'application/json;charset=utf-8',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.mensaje || r.statusText || 'No se pudo aplicar el ajuste');
+
+            const ok = Number(data.actualizados) || 0;
+            const fail = Number(data.totalFallidos) || 0;
+            const sin = Number(data.sinCambio) || 0;
+            const fallidos = Array.isArray(data.fallidos) ? data.fallidos : [];
+
+            $('#modalAjusteMasivoPI').modal('hide');
+
+            if (ok > 0) {
+                let msg = `Se actualizaron ${ok} ítem(s).`;
+                if (sin) msg += ` ${sin} sin cambios.`;
+                if (fail) msg += ` ${fail} con error.`;
+                if (typeof exitoModal === 'function') exitoModal(msg);
+                else if (typeof KyoToast !== 'undefined' && KyoToast.show) KyoToast.show('success', msg);
+            } else if (fail > 0) {
+                const detalle = fallidos.map(f => `${f.etiqueta || ('#' + f.id)}: ${f.motivo}`).join('\n');
+                const texto = data.mensaje || detalle || 'No se pudo actualizar ningún ítem.';
+                if (typeof errorModal === 'function') errorModal(texto);
+            } else {
+                const texto = data.mensaje || 'Ningún ítem cambió con esos valores.';
+                if (typeof advertenciaModal === 'function') advertenciaModal(texto);
+            }
+
+            if (fail > 0 && ok > 0 && typeof KyoToast !== 'undefined' && KyoToast.show) {
+                const detalle = fallidos.map(f => `${f.etiqueta || ('#' + f.id)}: ${f.motivo}`).join('\n');
+                KyoToast.show('warn', detalle, { duration: 10000 });
+            }
+
+            if (window.KyoBulkSelect) KyoBulkSelect.clear('#grd_InsumosProveedor');
+            actualizarFabAjustePI([]);
+            aplicarFiltros();
+        } catch (e) {
+            console.error(e);
+            if (err) {
+                err.textContent = e.message || 'Error inesperado';
+                err.classList.remove('d-none');
+            } else if (typeof errorModal === 'function') {
+                errorModal(e.message || 'Error inesperado');
+            }
+        }
+    });
+}
+
 /* ================== Boot ================== */
 $(document).ready(() => {
     // recalcular en vivo el unitario del modal
@@ -1554,6 +1837,21 @@ $(document).ready(() => {
         const el = document.getElementById(id);
         if (el) ['input', 'change', 'blur'].forEach(evt => el.addEventListener(evt, recalcularCostoUnitario));
     });
+
+    document.querySelectorAll('.pi-ajuste-tab').forEach(btn => {
+        btn.addEventListener('click', () => piSetModoAjuste(btn.dataset.modo));
+    });
+    ['piDescAccion', 'piDescValor', 'piPrecioAccion', 'piPrecioValor'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) ['input', 'change'].forEach(evt => el.addEventListener(evt, piActualizarPreviewAjuste));
+    });
+    document.getElementById('piPrecioTipo')?.addEventListener('change', piActualizarUnidadPrecio);
+
+    document.addEventListener('kyoBulkSelectionChanged', (e) => {
+        if (!e?.detail || e.detail.tableId !== 'grd_InsumosProveedor') return;
+        actualizarFabAjustePI(e.detail.ids || []);
+    });
+    ensurePiAjusteFab();
 
     bootstrapFiltroProveedor().then(aplicarFiltros);
 });

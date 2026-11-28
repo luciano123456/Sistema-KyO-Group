@@ -6,41 +6,50 @@
 @section Estilos {
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
     <link rel="stylesheet" href="~/css/ProveedoresGestion.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site-row-detail.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/ProveedoresCuentaCorriente.css" asp-append-version="true" />
 }
 
 <div class="container-fluid page-99 pg-cc-page">
     <!-- Header -->
     <div class="cc-header shadow-lg rounded-4 p-4 mb-3">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-            <div class="d-flex align-items-center gap-3">
-                <span class="cc-badge"><i class="fa fa-exchange"></i></span>
-                <div>
-                    <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
-                    <small class="text-muted-cc">Saldos y movimientos por proveedor</small>
-                </div>
+        <div class="pg-cc-hero">
+            <span class="cc-badge"><i class="fa fa-exchange"></i></span>
+            <div>
+                <h2 class="m-0 fw-800">Cuentas Corrientes</h2>
+                <small class="text-muted-cc">Facturas, pagos y totales · todos los proveedores o uno solo</small>
             </div>
-            <div class="ms-auto d-flex gap-3 flex-wrap" id="pccKpiRow">
-                <div class="cc-stat">
-                    <div class="label">Proveedor</div>
-                    <div class="value pg-cc-kpi-name" id="pccKpiProveedor">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Saldo anterior</div>
-                    <div class="value" id="pccKpiSaldoAnterior">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Debe período</div>
-                    <div class="value" id="pccKpiDebe">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Haber período</div>
-                    <div class="value" id="pccKpiHaber">—</div>
-                </div>
-                <div class="cc-stat">
-                    <div class="label">Saldo actual</div>
-                    <div class="value" id="pccKpiSaldoActual">—</div>
-                </div>
+            <div class="pg-cc-hero-actions">
+                <button type="button" class="pg-cc-btn-pago" id="pccBtnPagoProveedor">
+                    <i class="fa fa-plus" aria-hidden="true"></i>
+                    <span>Registrar pago</span>
+                </button>
+                <button type="button" class="pg-cc-btn-masivo" id="pccBtnPagoMasivo">
+                    <i class="fa fa-money" aria-hidden="true"></i>
+                    <span>Pago masivo</span>
+                </button>
+            </div>
+        </div>
+        <div class="pg-cc-kpis" id="pccKpiRow">
+            <div class="cc-stat">
+                <div class="label">Proveedor</div>
+                <div class="value pg-cc-kpi-name" id="pccKpiProveedor">Sin seleccionar</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Saldo anterior</div>
+                <div class="value" id="pccKpiSaldoAnterior">—</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Facturado</div>
+                <div class="value" id="pccKpiDebe">—</div>
+            </div>
+            <div class="cc-stat">
+                <div class="label">Pagado</div>
+                <div class="value" id="pccKpiHaber">—</div>
+            </div>
+            <div class="cc-stat cc-stat--apagar">
+                <div class="label">A pagar</div>
+                <div class="value" id="pccKpiSaldoActual">—</div>
             </div>
         </div>
     </div>
@@ -79,8 +88,8 @@
                             <i class="fa fa-list-alt"></i>
                         </div>
                         <div>
-                            <h6 class="m-0 fw-bold" id="pccDetalleTitulo">Seleccione un proveedor</h6>
-                            <small class="pg-cc-detail-sub">Movimientos de la cuenta corriente</small>
+                            <h6 class="m-0 fw-bold" id="pccDetalleTitulo">Todos los proveedores</h6>
+                            <small class="pg-cc-detail-sub">Facturas y pagos consolidados · filtrá por tipo o fechas</small>
                         </div>
                     </div>
 
@@ -97,8 +106,8 @@
                             <label class="pg-cc-field-label" for="pccTipoMov">Tipo</label>
                             <select id="pccTipoMov" class="form-select form-select-sm">
                                 <option value="">Todos</option>
-                                <option value="COMPRA">Compra</option>
-                                <option value="PAGO">Pago</option>
+                                <option value="COMPRA">Facturas</option>
+                                <option value="PAGO">Pagos</option>
                             </select>
                         </div>
                         <div class="pg-cc-filter-actions">
@@ -114,17 +123,33 @@
                         <table class="dt-dark display nowrap compact" id="grd_PccMovimientos" style="width:100%">
                             <thead>
                                 <tr>
-                                    <th>Id</th>
                                     <th>Fecha</th>
-                                    <th>Tipo</th>
-                                    <th>Concepto</th>
-                                    <th>Debe</th>
-                                    <th>Haber</th>
-                                    <th>Saldo</th>
+                                    <th>N° factura</th>
+                                    <th class="text-end">A pagar</th>
+                                    <th class="text-end">Pagado</th>
+                                    <th class="text-end">Saldo</th>
                                 </tr>
                             </thead>
-                            <tbody></tbody>
+                            <tbody>
+                                <tr class="pg-cc-placeholder">
+                                    <td colspan="5">Cargando facturas y pagos…</td>
+                                </tr>
+                            </tbody>
                         </table>
+                    </div>
+                    <div class="pg-cc-sumas" id="pccSumas" aria-live="polite">
+                        <div class="pg-cc-suma">
+                            <span class="pg-cc-suma-label">Facturado</span>
+                            <b class="pg-cc-suma-val" id="pccSumaFacturado">—</b>
+                        </div>
+                        <div class="pg-cc-suma">
+                            <span class="pg-cc-suma-label">Pagado</span>
+                            <b class="pg-cc-suma-val pg-cc-suma-val--ok" id="pccSumaPagado">—</b>
+                        </div>
+                        <div class="pg-cc-suma pg-cc-suma--apagar">
+                            <span class="pg-cc-suma-label">A pagar</span>
+                            <b class="pg-cc-suma-val" id="pccSumaApagar">—</b>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -132,9 +157,184 @@
     </div>
 </div>
 
+<div class="pcc-masivo" id="pccMasivo" hidden>
+    <div class="pcc-masivo-scrim" data-pcc-masivo-cerrar></div>
+    <section class="pcc-masivo-panel" role="dialog" aria-modal="true" aria-labelledby="pccMasivoTitulo">
+        <header class="pcc-masivo-head">
+            <div>
+                <h2 id="pccMasivoTitulo">Pago masivo</h2>
+                <p>Facturas pendientes por proveedor. Marcá qué pagás y cuánto; destildá lo que dejás para después.</p>
+            </div>
+            <button type="button" class="pcc-masivo-x" data-pcc-masivo-cerrar aria-label="Cerrar">
+                <i class="fa fa-times"></i>
+            </button>
+        </header>
+
+        <div class="pcc-masivo-tools">
+            <label class="pcc-masivo-field">
+                <span>Fecha</span>
+                <input type="date" id="pccMasivoFecha" />
+            </label>
+            <label class="pcc-masivo-field pcc-masivo-field--cuenta">
+                <span>Sale de</span>
+                <select id="pccMasivoCuenta">
+                    <option value="">Elegí la cuenta…</option>
+                </select>
+            </label>
+            <label class="pcc-masivo-field">
+                <span>Concepto</span>
+                <input type="text" id="pccMasivoConcepto" maxlength="200" placeholder="Si lo dejás vacío, se arma con los números de compra" />
+            </label>
+            <label class="pcc-masivo-field">
+                <span>Nota</span>
+                <input type="text" id="pccMasivoNota" maxlength="200" placeholder="Opcional" />
+            </label>
+            <label class="pcc-masivo-field pcc-masivo-field--buscar">
+                <span>Buscar</span>
+                <input type="search" id="pccMasivoBuscar" placeholder="Proveedor, factura o local" autocomplete="off" />
+            </label>
+        </div>
+
+        <div class="pcc-masivo-bar">
+            <div class="pcc-masivo-chips" id="pccMasivoChips"></div>
+            <div class="pcc-masivo-bar-actions">
+                <button type="button" id="pccMasivoTodas">Marcar todas</button>
+                <button type="button" id="pccMasivoNinguna">Destildar</button>
+            </div>
+        </div>
+
+        <div class="pcc-masivo-body" id="pccMasivoBody">
+            <div class="pcc-masivo-empty">Cargando deudas…</div>
+        </div>
+
+        <footer class="pcc-masivo-foot">
+            <div>
+                <div class="pcc-masivo-foot-kicker" id="pccMasivoResumen">Nada seleccionado</div>
+                <div class="pcc-masivo-foot-total" id="pccMasivoTotal">$ 0,00</div>
+            </div>
+            <button type="button" class="pcc-masivo-pagar" id="pccMasivoPagar" disabled>
+                <i class="fa fa-check"></i>
+                <span>Registrar pagos</span>
+            </button>
+        </footer>
+    </section>
+</div>
+
+<!-- Modal: registrar pago a un proveedor (a cuenta o imputado a una compra) -->
+<div class="modal fade" id="pccModalPago" tabindex="-1" aria-labelledby="pccModalPagoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content pg-pago-modal">
+            <div class="modal-header colorEncabezado">
+                <h5 class="modal-title fw-bold" id="pccModalPagoLabel">Registrar pago a proveedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="pg-pago-modal-intro mb-3">
+                    <i class="fa fa-info-circle me-1"></i>
+                    Podés pagar a cuenta del proveedor o imputar el pago a una compra puntual. En ambos casos se descuenta de la cuenta corriente y se registra el egreso en caja.
+                </p>
+                <div class="pg-pago-form-shell">
+                    <form id="pccFormPago" class="row g-3" autocomplete="off">
+                        <div class="col-md-6">
+                            <label for="pccPagoProveedor" class="form-label">Proveedor <span class="pg-req">*</span></label>
+                            <select id="pccPagoProveedor" class="form-select"></select>
+                            <small class="pcc-pago-saldo" id="pccPagoSaldo"></small>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="pccPagoCompra" class="form-label">Imputar a</label>
+                            <select id="pccPagoCompra" class="form-select">
+                                <option value="">Sin compra (a cuenta del proveedor)</option>
+                            </select>
+                            <small class="pcc-pago-hint">Opcional. Solo aparecen compras con deuda pendiente.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoFecha" class="form-label">Fecha del pago <span class="pg-req">*</span></label>
+                            <input type="date" class="form-control" id="pccPagoFecha" />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoImporte" class="form-label">Importe <span class="pg-req">*</span></label>
+                            <div class="pg-input-money-wrap">
+                                <span class="pg-input-money-prefix">$</span>
+                                <input type="text" class="form-control pg-input-money" id="pccPagoImporte" placeholder="0,00" inputmode="decimal" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoCuenta" class="form-label">Cuenta de origen <span class="pg-req">*</span></label>
+                            <select id="pccPagoCuenta" class="form-select">
+                                <option value="">Elegí la cuenta…</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label for="pccPagoConcepto" class="form-label">Concepto</label>
+                            <input type="text" class="form-control" id="pccPagoConcepto" maxlength="200" placeholder="Ej: Transferencia, cheque, efectivo…" list="pccPagoConceptosList" />
+                            <datalist id="pccPagoConceptosList">
+                                <option value="Transferencia bancaria"></option>
+                                <option value="Cheque"></option>
+                                <option value="Efectivo"></option>
+                                <option value="Débito automático"></option>
+                            </datalist>
+                            <small class="pcc-pago-hint">Obligatorio si el pago es a cuenta. Si imputás a una compra, se arma solo.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="pccPagoNota" class="form-label">Nota interna</label>
+                            <input type="text" class="form-control" id="pccPagoNota" maxlength="200" placeholder="Opcional" />
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fa fa-times me-1"></i> Cancelar
+                </button>
+                <button type="button" class="btn btn-new" id="pccBtnGuardarPago">
+                    <i class="fa fa-check me-1"></i> Registrar pago
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Visor de compra: se abre desde el concepto "Compra #N" de los movimientos -->
+<div class="pcc-compra" id="pccCompra" hidden>
+    <div class="pcc-compra-scrim" data-pcc-compra-cerrar></div>
+    <section class="pcc-compra-panel" role="dialog" aria-modal="true" aria-labelledby="pccCompraTitulo">
+        <header class="pcc-compra-head">
+            <div class="pcc-compra-head-main">
+                <span class="pcc-compra-ico" aria-hidden="true"><i class="fa fa-shopping-cart"></i></span>
+                <div>
+                    <h2 id="pccCompraTitulo">Compra</h2>
+                    <p id="pccCompraSub">Cuenta corriente</p>
+                </div>
+            </div>
+            <div class="pcc-compra-head-tools">
+                <button type="button" class="pcc-compra-nav" id="pccCompraPrev" title="Compra anterior (←)" aria-label="Compra anterior">
+                    <i class="fa fa-chevron-left"></i>
+                </button>
+                <span class="pcc-compra-pos" id="pccCompraPos" aria-live="polite"></span>
+                <button type="button" class="pcc-compra-nav" id="pccCompraNext" title="Compra siguiente (→)" aria-label="Compra siguiente">
+                    <i class="fa fa-chevron-right"></i>
+                </button>
+                <button type="button" class="pcc-compra-x" data-pcc-compra-cerrar title="Cerrar (Esc)" aria-label="Cerrar">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+        </header>
+        <div class="pcc-compra-body" id="pccCompraBody"></div>
+        <footer class="pcc-compra-foot">
+            <button type="button" class="pcc-compra-btn" data-pcc-compra-cerrar>Cerrar</button>
+            <button type="button" class="pcc-compra-btn pcc-compra-btn--primary" id="pccCompraAbrir">
+                <i class="fa fa-external-link"></i>
+                <span>Abrir compra completa</span>
+            </button>
+        </footer>
+    </section>
+</div>
+
 <partial name="~/Views/Utils/Modals.cshtml" />
 
 @section Scripts {
     <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/site-row-detail.js" asp-append-version="true"></script>
+    <script src="~/js/ComprasDetalle.js" asp-append-version="true"></script>
     <script src="~/js/ProveedoresCuentaCorriente.js" asp-append-version="true"></script>
 }

@@ -4,7 +4,28 @@
     <meta charset="utf-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="dns-prefetch" href="https://cdn.datatables.net" />
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("rp_theme");
+                if (t !== "dark") t = "light";
+                document.documentElement.dataset.theme = t;
+            } catch (e) { }
+        })();
+    </script>
     <title>Sistema de Gestión</title>
+    <script>
+        (function () {
+            try {
+                var p = localStorage.getItem("kyo_modal_place");
+                if (p === "left" || p === "center") document.documentElement.dataset.kyoModal = p;
+                else delete document.documentElement.dataset.kyoModal;
+            } catch (e) { }
+        })();
+    </script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -20,9 +41,12 @@
     <link rel="stylesheet" href="~/css/RpSelect2.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/kyo-modals.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/kyo-toasts.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/VentasLoteWidget.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/RpPresence.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/rp-shell.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/kyo-theme-dark.css" asp-append-version="true" />
 </head>
-<body>
+<body class="rp-app">
 
     <partial name="~/Views/Shared/Partials/NavbarLogin.cshtml" />
 
@@ -41,6 +65,8 @@
     <script src="~/js/SessionManager.js" asp-append-version="true"></script>
     <script src="~/js/RpPresence.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/VentasLoteWidget.js" asp-append-version="true"></script>
+    <script src="~/js/kyo-modal-place.js" asp-append-version="true"></script>
     <script src="~/js/site-table-loading.js" asp-append-version="true"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/js/select2.min.js"></script>
     <script src="~/js/site-select2.js" asp-append-version="true"></script>

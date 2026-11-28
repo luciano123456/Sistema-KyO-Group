@@ -756,3 +756,167 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         padding: 0.8rem;
     }
 }
+
+/* =========================================================
+   v2 — Orden de compra (nuevo / editar): más aire, resumen visible,
+   tabla de detalle limpia. Todo acotado a .oc-page (Compras comparte este CSS).
+   ========================================================= */
+
+/* ---- Ancho: aprovechar la pantalla ---- */
+.oc-page { max-width: 1480px; padding-top: 0.5rem; }
+@media (min-width: 1600px) { .oc-page { max-width: 1560px; } }
+
+/* ---- Hero con el total a la vista ---- */
+.oc-page .cc-kpi { padding: 1rem 1.25rem; border-radius: 16px; gap: 1rem; }
+.oc-hero-total {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 0.05rem;
+    padding: 0.45rem 1.1rem; border-radius: 14px; min-width: 190px;
+    background: rgba(232, 135, 159, 0.12); border: 1px solid var(--oc-border-strong);
+}
+.oc-hero-total-l { font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--oc-muted); }
+.oc-hero-total-v { font-size: 1.45rem; font-weight: 900; line-height: 1.1; color: var(--oc-primary-dark); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.oc-hero-total-s { font-size: 0.72rem; font-weight: 600; color: var(--oc-muted); }
+html[data-theme="dark"] .oc-hero-total { background: rgba(62, 197, 255, 0.10); border-color: rgba(62, 197, 255, 0.4); }
+html[data-theme="dark"] .oc-hero-total-v { color: #3ec5ff; }
+html[data-theme="dark"] .oc-hero-total-l,
+html[data-theme="dark"] .oc-hero-total-s { color: #8eb0d4; }
+
+/* ---- Tarjetas y barras de título ---- */
+.oc-page .cc-section.cc-card { border-radius: 16px !important; padding: 1.2rem 1.35rem; }
+.oc-page .cc-titlebar { border-radius: 12px; padding: 0.7rem 1rem; }
+.oc-page .cc-titlebar h3 { font-size: 1rem; gap: 0.55rem; letter-spacing: -0.005em; }
+.oc-page .cc-titlebar h3 > i {
+    width: 1.9rem; height: 1.9rem; display: inline-grid; place-items: center; border-radius: 9px;
+    background: rgba(232, 135, 159, 0.18); font-size: 0.9rem;
+}
+html[data-theme="dark"] .oc-page .cc-titlebar {
+    background: linear-gradient(135deg, rgba(62, 197, 255, 0.16), rgba(47, 125, 255, 0.12)) !important;
+    border-color: rgba(62, 197, 255, 0.28) !important;
+}
+html[data-theme="dark"] .oc-page .cc-titlebar h3 > i { background: rgba(62, 197, 255, 0.16); }
+.oc-count {
+    display: inline-block; min-width: 1.5rem; padding: 0 0.5rem; border-radius: 999px; text-align: center;
+    background: rgba(232, 135, 159, 0.2); color: var(--oc-primary-dark); font-size: 0.78rem; font-weight: 800;
+}
+html[data-theme="dark"] .oc-count { background: rgba(62, 197, 255, 0.18); color: #7ad7ff; }
+
+/* ---- Formulario ---- */
+.oc-page .cc-grid { gap: 1rem 1.15rem; }
+.oc-page label.form-label i { color: var(--oc-primary); width: 1.05rem; margin-right: 0.15rem; text-align: center; }
+html[data-theme="dark"] .oc-page label.form-label i { color: #3ec5ff; }
+.oc-page label.form-label { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem !important; font-weight: 800 !important; }
+.oc-page .form-control:focus,
+.oc-page .form-select:focus { transition: box-shadow 0.15s ease, border-color 0.15s ease; }
+html[data-theme="dark"] .oc-page .form-control:focus,
+html[data-theme="dark"] .oc-page .select2-container--open .select2-selection--single,
+html[data-theme="dark"] .oc-page .select2-container--focus .select2-selection--single {
+    border-color: #3ec5ff !important; box-shadow: 0 0 0 3px rgba(62, 197, 255, 0.18) !important;
+}
+.oc-page #CostoTotal { font-size: 1.2rem; }
+
+/* ---- Tabla de detalle ---- */
+.oc-page .cc-table { border-radius: 14px; background: transparent !important; box-shadow: none !important; }
+.oc-page .cc-table table.dataTable { margin: 0 !important; border-collapse: separate; border-spacing: 0; width: 100% !important; }
+.oc-page .cc-table table.dataTable thead tr th {
+    font-size: 0.68rem !important; font-weight: 800 !important; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 0.7rem 1rem !important; border-bottom: 1px solid var(--oc-border) !important;
+}
+.oc-page .cc-table table.dataTable thead tr th.text-end { text-align: right !important; }
+html[data-theme="dark"] .oc-page .cc-table table.dataTable thead tr th {
+    background: rgba(62, 197, 255, 0.09) !important; color: #8eb0d4 !important;
+    border-bottom: 1px solid rgba(110, 186, 255, 0.24) !important;
+}
+html[data-theme="light"] .oc-page .cc-table table.dataTable thead tr th,
+html:not([data-theme="dark"]) .oc-page .cc-table table.dataTable thead tr th {
+    background: #fce4ec !important; color: #7a4a5c !important;
+}
+.oc-page .cc-table table.dataTable tbody td {
+    padding: 0.8rem 1rem !important; border-bottom: 1px solid var(--oc-border) !important; vertical-align: middle;
+}
+.oc-page .cc-table table.dataTable tbody tr:last-child td { border-bottom: 0 !important; }
+html[data-theme="dark"] .oc-page .cc-table table.dataTable tbody td { border-bottom: 1px solid rgba(110, 186, 255, 0.10) !important; }
+html[data-theme="dark"] .oc-page .cc-table table.dataTable tbody tr:nth-child(even) td { background: #102039 !important; }
+html[data-theme="dark"] .oc-page .cc-table table.dataTable tbody tr:hover td { background: #163056 !important; }
+.oc-page .oc-col-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.oc-page .oc-col-insumo { width: 46%; }
+.oc-page .oc-col-acc { width: 1%; white-space: nowrap; }
+.oc-insumo-nombre { font-weight: 700; }
+.oc-qty-chip {
+    display: inline-block; padding: 0.08rem 0.65rem; border-radius: 999px; font-weight: 800; font-size: 0.82rem;
+    background: rgba(232, 135, 159, 0.16); color: var(--oc-primary-dark);
+}
+html[data-theme="dark"] .oc-qty-chip { background: rgba(62, 197, 255, 0.14); color: #bfeaff; }
+.oc-col-subtotal { font-weight: 800; }
+.oc-page .rp-row-actions { display: inline-flex; gap: 0.3rem; }
+.oc-lock {
+    display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.6rem; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 800; background: rgba(240, 180, 41, 0.16); color: #b57a00;
+}
+html[data-theme="dark"] .oc-lock { color: #ffd479; }
+
+/* Estado vacío */
+.oc-page table.dataTable td.dataTables_empty { padding: 0 !important; background: transparent !important; }
+html[data-theme="dark"] .oc-page .cc-table table.dataTable tbody td.dataTables_empty { background: transparent !important; }
+.oc-det-vacio { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 2.2rem 1rem; color: var(--oc-muted); }
+.oc-det-vacio i { font-size: 2rem; color: var(--oc-primary); opacity: 0.85; margin-bottom: 0.2rem; }
+.oc-det-vacio b { color: var(--oc-txt); font-size: 0.98rem; }
+.oc-det-vacio span { font-size: 0.85rem; }
+html[data-theme="dark"] .oc-det-vacio b { color: #e8f2ff; }
+html[data-theme="dark"] .oc-det-vacio i { color: #3ec5ff; }
+html[data-theme="dark"] .oc-det-vacio { color: #8eb0d4; }
+
+/* Resumen debajo del detalle */
+.oc-resumen { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; }
+.oc-resumen-item {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 0.05rem; padding: 0.45rem 0.95rem; border-radius: 12px;
+    background: var(--oc-panel-alt); border: 1px solid var(--oc-border); min-width: 120px;
+}
+.oc-resumen-item span { font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--oc-muted); }
+.oc-resumen-item b { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.oc-resumen-total { background: rgba(232, 135, 159, 0.14); border-color: var(--oc-border-strong); }
+.oc-resumen-total b { color: var(--oc-primary-dark); font-size: 1.2rem; }
+html[data-theme="dark"] .oc-resumen-item { background: rgba(255, 255, 255, 0.04); border-color: rgba(110, 186, 255, 0.2); }
+html[data-theme="dark"] .oc-resumen-item span { color: #8eb0d4; }
+html[data-theme="dark"] .oc-resumen-item b { color: #e8f2ff; }
+html[data-theme="dark"] .oc-resumen-total { background: rgba(62, 197, 255, 0.12); border-color: rgba(62, 197, 255, 0.45); }
+html[data-theme="dark"] .oc-resumen-total b { color: #3ec5ff; }
+
+/* ---- Barra de guardado ---- */
+.oc-page .oc-actions-bar {
+    margin-top: 0.5rem; padding: 0.75rem 1rem; border-radius: 16px; gap: 0.65rem;
+    background: color-mix(in srgb, var(--oc-panel) 88%, transparent); border: 1px solid var(--oc-border);
+    backdrop-filter: blur(8px); box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.06);
+}
+html[data-theme="dark"] .oc-page .oc-actions-bar {
+    background: rgba(10, 20, 36, 0.88) !important; border: 1px solid rgba(62, 197, 255, 0.3) !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45) !important;
+}
+.oc-bar-total { display: flex; flex-direction: column; line-height: 1.15; }
+.oc-bar-total span { font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--oc-muted); }
+.oc-bar-total b { font-size: 1.15rem; font-weight: 900; color: var(--oc-primary-dark); font-variant-numeric: tabular-nums; }
+html[data-theme="dark"] .oc-bar-total span { color: #8eb0d4; }
+html[data-theme="dark"] .oc-bar-total b { color: #3ec5ff; }
+.oc-page .oc-actions-bar .btn { min-height: 44px; padding: 0.55rem 1.3rem; }
+.oc-bar-volver { background: transparent; }
+html:not([data-theme="dark"]) .oc-bar-volver { color: var(--oc-txt); border-color: var(--oc-border); }
+@media (max-width: 992px) {
+    .oc-hero-total { align-items: flex-start; width: 100%; }
+    .oc-page .oc-actions-bar { flex-wrap: wrap; }
+    .oc-bar-total { width: 100%; flex-direction: row; justify-content: space-between; align-items: baseline; }
+    .oc-page .oc-actions-bar .btn { flex: 1; }
+}
+html[data-theme="dark"] .oc-page .cc-table { background: rgba(8, 16, 30, 0.45) !important; border-color: rgba(110, 186, 255, 0.2) !important; overflow: hidden; }
+
+/* Multi-local (alta): hint bajo el select */
+.oc-locales-hint {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--oc-muted);
+    line-height: 1.35;
+}
+html[data-theme="dark"] .oc-locales-hint { color: #8eb0d4; }
+.oc-page #Locales + .select2-container .select2-selection--multiple {
+    min-height: var(--oc-input-h);
+    border-radius: var(--oc-radius-sm);
+}

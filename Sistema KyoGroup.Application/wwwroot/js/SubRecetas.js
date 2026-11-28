@@ -25,8 +25,9 @@ const columnConfig = [
     { index: 4, filterType: 'select', fetchDataFunc: listaUnidadesNegocioFilter }, // Unidad Negocio
     { index: 5, filterType: 'select', fetchDataFunc: listaUnidadesMedidaFilter },  // Unidad Medida
     { index: 6, filterType: 'select', fetchDataFunc: listaSubRecetasCategoriaFilter }, // CategorÍa
-    { index: 7, filterType: 'text' },                                   // Costo SubRecetas
-    { index: 8, filterType: 'text' },                                   // Costo Insumos
+    { index: 7, filterType: 'text' },                                   // Stock
+    { index: 8, filterType: 'text' },                                   // Costo SubRecetas
+    { index: 9, filterType: 'text' },                                   // Costo Insumos
 ];
 
 /* ================== FORMATOS / KPIs ================== */
@@ -104,7 +105,7 @@ function guardarCambios() {
             "IdUnidadNegocio": $("#UnidadesNegocio").val(),
             "IdCategoria": $("#Categorias").val(),
             "Sku": $("#txtSku").val(),
-            "CostoUnitario": $("#txtCostoUnitario").val(),
+            "CostoUnitario": formatearSinMiles($("#txtCostoUnitario").val()),
         };
 
         const url = idSubReceta === "" ? "SubRecetas/Insertar" : "SubRecetas/Actualizar";
@@ -225,21 +226,26 @@ async function configurarDataTable(data) {
 
         gridSubRecetas = $('#grd_SubRecetas').DataTable({
             data: data,
-            language: {
-                sLengthMenu: "Mostrar MENU registros",
-                lengthMenu: "Anzeigen von _MENU_ Einträge",
-                url: "//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json"
-            },
+            language: window.kyoDtLanguageEs,
             scrollX: false,
             scrollCollapse: true,
             columns: [
-                columnaGridAcciones({ editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' }),
+                columnaGridAcciones(
+                    { editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' },
+                    null,
+                    (id) => {
+                        const botones = renderAccionesGrid(id, { editar: 'editarSubReceta', duplicar: 'duplicarSubReceta', historial: 'verHistorialSubReceta', eliminar: 'eliminarSubReceta' });
+                        return window.SubRecetaDetalle
+                            ? botones.replace('<div class="rp-row-actions" data-id="' + id + '">', '<div class="rp-row-actions" data-id="' + id + '">' + SubRecetaDetalle.boton())
+                            : botones;
+                    }),
                 columnaGridId(),
                 { data: 'Descripcion', title: 'Descripción' },
                 { data: 'Sku', title: 'SKU' },
                 { data: 'UnidadNegocio', title: 'Unidad Negocio' },
                 { data: 'UnidadMedida', title: 'Unidad Medida' },
                 { data: 'Categoria', title: 'Categoría' },
+                { data: 'Stock', title: 'Stock', render: (d, t, row) => window.KyoStock ? KyoStock.render(d, t, row) : d },
                 { data: 'CostoSubRecetas', title: 'Costo SubRecetas' },
                 { data: 'CostoInsumos', title: 'Costo Insumos' },
                 {
@@ -266,7 +272,7 @@ async function configurarDataTable(data) {
             orderCellsTop: true,
             fixedHeader: false,
             columnDefs: [
-                { targets: [7, 8], render: function (d) { return fmtARS(d); } },
+                { targets: [8, 9], render: function (d) { return fmtARS(d); } },
             ],
 
             initComplete: async function () {
@@ -278,6 +284,9 @@ async function configurarDataTable(data) {
                 });
 
                 configurarOpcionesColumnas();
+
+                // Flecha de cada fila: despliega insumos y subrecetas hijas
+                if (window.SubRecetaDetalle) SubRecetaDetalle.enlazar('#grd_SubRecetas', () => gridSubRecetas);
 
                 setTimeout(() => gridSubRecetas.columns.adjust(), 10);
 

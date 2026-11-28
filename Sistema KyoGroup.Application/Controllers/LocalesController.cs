@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SistemaKyoGroup.Application.Extensions;
 using SistemaKyoGroup.Application.Models;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.BLL.Common;
@@ -14,10 +15,28 @@ namespace SistemaKyoGroup.Application.Controllers
     public class LocalesController : Controller
     {
         private readonly ILocalesService _LocalesService;
+        private readonly ILocalesAsignadosService _localesAsignados;
 
-        public LocalesController(ILocalesService LocalesService)
+        public LocalesController(ILocalesService LocalesService, ILocalesAsignadosService localesAsignados)
         {
             _LocalesService = LocalesService;
+            _localesAsignados = localesAsignados;
+        }
+
+        /// <summary>Solo los locales asignados al usuario logueado (misma forma que <see cref="Lista"/>).</summary>
+        [HttpGet]
+        public async Task<IActionResult> Asignados()
+        {
+            var idUsuario = User.GetUserId() ?? 0;
+            if (idUsuario <= 0) return Unauthorized();
+            var locales = await _localesAsignados.ListarAsync(idUsuario);
+            return Ok(locales.Select(c => new VMGenericModelConfCombo
+            {
+                Id = c.Id,
+                IdCombo = c.IdUnidadNegocio ?? 0,
+                NombreCombo = c.IdUnidadNegocioNavigation?.Nombre,
+                Nombre = c.Nombre
+            }).ToList());
         }
 
         [AllowAnonymous]

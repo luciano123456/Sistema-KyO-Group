@@ -51,6 +51,22 @@ namespace SistemaKyoGroup.BLL.Service
             return await _contactRepo.EliminarMasivo(ids);
         }
 
+        public async Task<EliminacionMasivaResult> EliminarMasivoDetallado(List<int> ids, bool cascade = false)
+        {
+            return await _contactRepo.EliminarMasivoDetallado(ids, cascade);
+        }
+
+        public async Task<AjusteMasivoResult> AjustarMasivo(
+            List<int> ids,
+            string modo,
+            string accion,
+            string tipoValor,
+            decimal valor,
+            int idUsuario)
+        {
+            return await _contactRepo.AjustarMasivo(ids, modo, accion, tipoValor, valor, idUsuario);
+        }
+
         //public async Task<ProveedoresInsumos> ObtenerPorNombre(string nombre)
         //{
         //    IQueryable<ProveedoresInsumos> queryProveedoresInsumosQL = await _contactRepo.ObtenerTodos();

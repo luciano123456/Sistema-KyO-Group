@@ -17,12 +17,19 @@ namespace SistemaKyoGroup.DAL.Repository
         Task<int> RegistrarPago(ProveedoresPago pago);
         Task<List<ProveedoresPago>> ListarPagos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? texto);
         Task<bool> EliminarPago(int idPago);
+        Task<bool> AnularPago(int idPago, int idUsuario, string? motivo);
         Task EliminarMovimientosCompra(int idCompra);
         Task ActualizarMovimientoCompra(int idCompra, decimal nuevoImporte, DateTime fecha, string concepto);
         Task<bool> EliminarMovimiento(int idMovimiento);
+        Task<List<DeudaProveedorVista>> ListarDeudaCompras();
+        Task<Dictionary<int, CompraSaldoPago>> SaldosPorCompra();
+        Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra);
+        Task<(bool ok, string mensaje)> RegistrarPagoMasivo(
+            DateTime fecha, int idCuenta, string? concepto, string? nota, int idUsuario,
+            IReadOnlyList<PagoMasivoItem> items);
     }
 
-    public class ProveedoresCuentaCorrienteRepository : IProveedoresCuentaCorrienteRepository
+    public partial class ProveedoresCuentaCorrienteRepository : IProveedoresCuentaCorrienteRepository
     {
         public const string TipoCompra = CuentaCorrienteTipoMov.Compra;
         public const string TipoPago = CuentaCorrienteTipoMov.Pago;
@@ -64,8 +71,16 @@ namespace SistemaKyoGroup.DAL.Repository
             return lista;
         }
 
+        /// <summary>idProveedor &lt;= 0 = todos los proveedores.</summary>
         private IQueryable<ProveedoresCuentaCorriente> QueryMovimientos(int idProveedor)
-            => _db.ProveedoresCuentaCorrientes.AsNoTracking().Where(x => x.IdProveedor == idProveedor);
+        {
+            IQueryable<ProveedoresCuentaCorriente> q = _db.ProveedoresCuentaCorrientes
+                .AsNoTracking()
+                .Include(x => x.IdProveedorNavigation);
+            if (idProveedor > 0)
+                q = q.Where(x => x.IdProveedor == idProveedor);
+            return q;
+        }
 
         public async Task<List<ProveedoresCuentaCorriente>> Movimientos(int idProveedor, DateTime? fechaDesde, DateTime? fechaHasta, string? tipoMov, string? texto)
         {
@@ -81,9 +96,27 @@ namespace SistemaKyoGroup.DAL.Repository
             if (!string.IsNullOrWhiteSpace(tipoMov))
                 query = query.Where(x => x.TipoMov == tipoMov);
             if (!string.IsNullOrWhiteSpace(texto))
-                query = query.Where(x => x.Concepto.Contains(texto));
+            {
+                query = query.Where(x =>
+                    x.Concepto.Contains(texto)
+                    || (x.IdProveedorNavigation != null && x.IdProveedorNavigation.Nombre.Contains(texto)));
+            }
 
             return await query.OrderBy(x => x.Fecha).ThenBy(x => x.Id).ToListAsync();
+        }
+
+        public async Task<Dictionary<int, (string? TipoFactura, string? NroFactura)>> FacturasDeCompras(IEnumerable<int> idsCompra)
+        {
+            var ids = (idsCompra ?? Enumerable.Empty<int>()).Where(x => x > 0).Distinct().ToList();
+            if (ids.Count == 0)
+                return new Dictionary<int, (string? TipoFactura, string? NroFactura)>();
+
+            var rows = await _db.Compras.AsNoTracking()
+                .Where(c => ids.Contains(c.Id))
+                .Select(c => new { c.Id, c.TipoFactura, c.NroFactura })
+                .ToListAsync();
+
+            return rows.ToDictionary(x => x.Id, x => (x.TipoFactura, x.NroFactura));
         }
 
         public async Task<decimal> Saldo(int idProveedor)
@@ -118,7 +151,11 @@ namespace SistemaKyoGroup.DAL.Repository
             if (!string.IsNullOrWhiteSpace(tipoMov))
                 query = query.Where(x => x.TipoMov == tipoMov);
             if (!string.IsNullOrWhiteSpace(texto))
-                query = query.Where(x => x.Concepto.Contains(texto));
+            {
+                query = query.Where(x =>
+                    x.Concepto.Contains(texto)
+                    || (x.IdProveedorNavigation != null && x.IdProveedorNavigation.Nombre.Contains(texto)));
+            }
 
             var debe = await query.SumAsync(x => x.Debe);
             var haber = await query.SumAsync(x => x.Haber);
@@ -235,22 +272,75 @@ namespace SistemaKyoGroup.DAL.Repository
             var pago = await _db.ProveedoresPagos.FindAsync(idPago);
             if (pago == null) return false;
 
-            var movs = await _db.ProveedoresCuentaCorrientes
-                .Where(x => x.TipoMov == TipoPago && x.IdMov == idPago)
-                .ToListAsync();
-            if (movs.Count > 0)
-                _db.ProveedoresCuentaCorrientes.RemoveRange(movs);
-
-            await _cajas.AnularPorOrigen(
-                CajaTipoMov.PagoProveedor, idPago,
-                pago.IdUsuarioModifica ?? pago.IdUsuarioRegistra,
-                "Pago a proveedor eliminado");
+            await RevertirPagoProveedor(pago, pago.IdUsuarioModifica ?? pago.IdUsuarioRegistra, "Pago a proveedor eliminado");
 
             _db.ProveedoresPagos.Remove(pago);
             await _db.SaveChangesAsync();
 
             await tx.CommitAsync();
             return true;
+        }
+
+        /// <summary>
+        /// Anula el pago (no lo borra): revierte caja, quita el Haber de CC y desvincula cheques.
+        /// </summary>
+        public async Task<bool> AnularPago(int idPago, int idUsuario, string? motivo)
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync();
+
+            var pago = await _db.ProveedoresPagos.FindAsync(idPago);
+            if (pago == null) return false;
+            if (pago.Anulado)
+            {
+                await _cajas.AnularPorOrigen(CajaTipoMov.PagoProveedor, idPago, idUsuario, motivo);
+                if (pago.IdCaja is int idCaja)
+                    await _cajas.AnularPorId(idCaja, idUsuario, motivo);
+                await tx.CommitAsync();
+                return true;
+            }
+
+            await RevertirPagoProveedor(pago, idUsuario, motivo ?? "Pago a proveedor anulado");
+            pago.Anulado = true;
+            pago.IdUsuarioModifica = idUsuario;
+            pago.FechaModifica = DateTime.Now;
+            await _db.SaveChangesAsync();
+
+            await tx.CommitAsync();
+            return true;
+        }
+
+        private async Task RevertirPagoProveedor(ProveedoresPago pago, int idUsuario, string motivo)
+        {
+            var movs = await _db.ProveedoresCuentaCorrientes
+                .Where(x => x.TipoMov == TipoPago && x.IdMov == pago.Id)
+                .ToListAsync();
+            if (pago.IdCuentaCorriente is int idCc)
+            {
+                var extra = await _db.ProveedoresCuentaCorrientes
+                    .Where(x => x.Id == idCc)
+                    .ToListAsync();
+                foreach (var m in extra)
+                    if (movs.All(x => x.Id != m.Id))
+                        movs.Add(m);
+            }
+            if (movs.Count > 0)
+                _db.ProveedoresCuentaCorrientes.RemoveRange(movs);
+
+            var aplicaciones = await _db.ProveedoresPagosCompras
+                .Where(a => a.IdPago == pago.Id)
+                .ToListAsync();
+            if (aplicaciones.Count > 0)
+                _db.ProveedoresPagosCompras.RemoveRange(aplicaciones);
+
+            var cheques = await _db.ChequesEmitidos
+                .Where(c => c.IdPago == pago.Id)
+                .ToListAsync();
+            foreach (var ch in cheques)
+                ch.IdPago = null;
+
+            await _cajas.AnularPorOrigen(CajaTipoMov.PagoProveedor, pago.Id, idUsuario, motivo);
+            if (pago.IdCaja is int idCaja)
+                await _cajas.AnularPorId(idCaja, idUsuario, motivo);
         }
 
         public async Task EliminarMovimientosCompra(int idCompra)

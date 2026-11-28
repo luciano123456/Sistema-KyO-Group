@@ -858,15 +858,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     border-radius: 10px;
-    border: 1px solid transparent;
-    background: #fff;
+    border: 0;
+    background: transparent;
     line-height: 1;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
 .pg-action-btn i {
@@ -874,34 +874,67 @@
 }
 
 .pg-action-btn--edit {
-    color: #7a5a72;
-    border-color: rgba(232, 135, 159, 0.35);
-    background: #fff9fb;
+    color: #e8879f;
+    background: transparent;
 }
 
 .pg-action-btn--edit:hover {
     color: #fff;
     background: linear-gradient(180deg, #f0a8bc 0%, #e8879f 100%);
-    border-color: #e8879f;
-    transform: translateY(-1px);
+    border-color: transparent;
 }
 
 .pg-action-btn--delete {
-    color: #c45a6a;
-    border-color: rgba(196, 90, 106, 0.35);
-    background: #fff8f9;
+    color: #e57373;
+    background: transparent;
 }
 
 .pg-action-btn--delete:hover {
     color: #fff;
     background: linear-gradient(180deg, #e07a8a 0%, #c94a5c 100%);
-    border-color: #c94a5c;
-    transform: translateY(-1px);
+    border-color: transparent;
 }
 
 .pg-action-btn:focus-visible {
     outline: 2px solid rgba(232, 135, 159, 0.55);
     outline-offset: 2px;
+}
+
+.pg-form-section {
+    margin-top: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #c46b84;
+}
+
+/* Inputs al alto del Select2 con [+], y la columna no se estira por el combo. */
+#formProveedorGestion > [class*="col-"] {
+    min-width: 0;
+}
+#formProveedorGestion .col-md-6 > .form-control,
+#formProveedorGestion .col-md-4 > .form-control,
+#formProveedorGestion .input-plus {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: var(--ctrl-h, 42px) !important;
+    min-height: var(--ctrl-h, 42px) !important;
+    max-height: var(--ctrl-h, 42px) !important;
+    box-sizing: border-box !important;
+}
+#formProveedorGestion .col-md-6 > .form-control,
+#formProveedorGestion .col-md-4 > .form-control {
+    padding: 0 12px !important;
+    font-size: 0.92rem !important;
+    line-height: calc(var(--ctrl-h, 42px) - 3px) !important;
+}
+
+.pg-form-hint {
+    margin: 0.15rem 0 0;
+    font-size: 0.8rem;
+    color: #8a8096;
 }
 
 .pg-insumo-modal #pgInsCostoUnitario {

@@ -7,7 +7,6 @@ using SistemaKyoGroup.Application.Models;
 using SistemaKyoGroup.Application.Models.ViewModels;
 using SistemaKyoGroup.BLL.Common;
 using SistemaKyoGroup.BLL.Service;
-using SistemaKyoGroup.DAL;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.Models;
 using System.Diagnostics;
@@ -21,17 +20,26 @@ namespace SistemaKyoGroup.Application.Controllers
     public class ProveedoresController : Controller
     {
         private readonly IProveedoresService _service;
+        private readonly IProveedoresRubrosService _rubros;
+        private readonly IProveedorCatalogoService<ProveedorSubrubro> _subrubros;
+        private readonly IProveedorCatalogoService<ProveedorFormaPago> _formasPago;
         private readonly ICompraService _compraService;
         private readonly IProveedoresCuentaCorrienteService _ccService;
         private readonly SistemaKyoGroupContext _db;
 
         public ProveedoresController(
             IProveedoresService service,
+            IProveedoresRubrosService rubros,
+            IProveedorCatalogoService<ProveedorSubrubro> subrubros,
+            IProveedorCatalogoService<ProveedorFormaPago> formasPago,
             ICompraService compraService,
             IProveedoresCuentaCorrienteService ccService,
             SistemaKyoGroupContext db)
         {
             _service = service;
+            _rubros = rubros;
+            _subrubros = subrubros;
+            _formasPago = formasPago;
             _compraService = compraService;
             _ccService = ccService;
             _db = db;
@@ -54,22 +62,7 @@ namespace SistemaKyoGroup.Application.Controllers
         public async Task<IActionResult> Lista()
         {
             var query = await _service.ObtenerTodos();
-            var lista = query.Select(p => new VMProveedor
-            {
-                Id = p.Id,
-                Nombre = p.Nombre,
-                Apodo = p.Apodo,
-                Ubicacion = p.Ubicacion,
-                Telefono = p.Telefono,
-                Cbu = p.Cbu,
-                Cuit = p.Cuit,
-                IdUsuarioRegistra = (int)p.IdUsuarioRegistra,
-                FechaRegistra = (DateTime)p.FechaRegistra,
-                IdUsuarioModifica = p.IdUsuarioModifica,
-                FechaModifica = p.FechaModifica,
-                UsuarioRegistra = p.IdUsuarioRegistraNavigation != null ? p.IdUsuarioRegistraNavigation.Usuario : null,
-                UsuarioModifica = p.IdUsuarioModificaNavigation != null ? p.IdUsuarioModificaNavigation.Usuario : null
-            }).ToList();
+            var lista = query.AsEnumerable().Select(ToVm).ToList();
 
             return Ok(lista);
         }
@@ -80,22 +73,7 @@ namespace SistemaKyoGroup.Application.Controllers
             var draw = DataTablesRequestHelper.GetDraw(Request);
             var grid = DataTablesRequestHelper.Parse(Request);
             var result = await _service.ListarPaginado(grid);
-            var data = result.Items.Select(p => new VMProveedor
-            {
-                Id = p.Id,
-                Nombre = p.Nombre,
-                Apodo = p.Apodo,
-                Ubicacion = p.Ubicacion,
-                Telefono = p.Telefono,
-                Cbu = p.Cbu,
-                Cuit = p.Cuit,
-                IdUsuarioRegistra = (int)p.IdUsuarioRegistra,
-                FechaRegistra = (DateTime)p.FechaRegistra,
-                IdUsuarioModifica = p.IdUsuarioModifica,
-                FechaModifica = p.FechaModifica,
-                UsuarioRegistra = p.IdUsuarioRegistraNavigation != null ? p.IdUsuarioRegistraNavigation.Usuario : null,
-                UsuarioModifica = p.IdUsuarioModificaNavigation != null ? p.IdUsuarioModificaNavigation.Usuario : null
-            }).ToList();
+            var data = result.Items.Select(ToVm).ToList();
 
             return Ok(new
             {
@@ -124,15 +102,10 @@ namespace SistemaKyoGroup.Application.Controllers
 
             var entity = new Proveedor
             {
-                Nombre = model.Nombre,
-                Apodo = model.Apodo,
-                Ubicacion = model.Ubicacion,
-                Telefono = model.Telefono,
-                Cbu = model.Cbu,
-                Cuit = model.Cuit,
-                IdUsuarioRegistra = userId ?? model.IdUsuarioRegistra, // fallback si hicieras pruebas sin token
+                IdUsuarioRegistra = userId ?? model.IdUsuarioRegistra,
                 FechaRegistra = DateTime.Now
             };
+            AplicarDatos(entity, model);
 
             bool ok = await _service.Insertar(entity);
             return Ok(new { valor = ok });
@@ -158,12 +131,7 @@ namespace SistemaKyoGroup.Application.Controllers
 
             var userId = User.GetUserId();
 
-            entity.Nombre = model.Nombre;
-            entity.Apodo = model.Apodo;
-            entity.Ubicacion = model.Ubicacion;
-            entity.Telefono = model.Telefono;
-            entity.Cbu = model.Cbu;
-            entity.Cuit = model.Cuit;
+            AplicarDatos(entity, model);
 
             entity.IdUsuarioModifica = userId ?? model.IdUsuarioModifica;
             entity.FechaModifica = DateTime.Now;
@@ -189,24 +157,196 @@ namespace SistemaKyoGroup.Application.Controllers
             var p = await _service.Obtener(id);
             if (p == null) return StatusCode(StatusCodes.Status404NotFound);
 
-            var vm = new VMProveedor
-            {
-                Id = p.Id,
-                Nombre = p.Nombre,
-                Apodo = p.Apodo,
-                Ubicacion = p.Ubicacion,
-                Telefono = p.Telefono,
-                Cbu = p.Cbu,
-                Cuit = p.Cuit,
-                IdUsuarioRegistra = (int)p.IdUsuarioRegistra,
-                FechaRegistra = (DateTime)p.FechaRegistra,
-                IdUsuarioModifica = p.IdUsuarioModifica,
-                FechaModifica = p.FechaModifica,
-                UsuarioRegistra = p.IdUsuarioRegistraNavigation?.Usuario,
-                UsuarioModifica = p.IdUsuarioModificaNavigation?.Usuario
-            };
+            return StatusCode(StatusCodes.Status200OK, ToVm(p));
+        }
 
-            return StatusCode(StatusCodes.Status200OK, vm);
+        [HttpGet]
+        public IActionResult DescargarMaqueta()
+        {
+            var bytes = ProveedoresExcelParser.CrearMaqueta();
+            return File(
+                bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "maqueta-proveedores.xlsx");
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(30_000_000)]
+        public async Task<IActionResult> PrevisualizarImportacion(IFormFile? archivo)
+        {
+            var plan = await AnalizarImportacion(archivo, null, null);
+            return Ok(plan.Preview);
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(30_000_000)]
+        public async Task<IActionResult> RevalidarImportacion([FromForm] IFormFile? archivo, [FromForm] string? filas, [FromForm] string? excluir)
+        {
+            filas = CampoForm(filas, "filas");
+            excluir = CampoForm(excluir, "excluir");
+            if (!ProveedoresImportador.TryLeerEdiciones(filas, out var ediciones, out var errorEdicion))
+            {
+                return Ok(new VMProveedorImportacion
+                {
+                    Ok = false,
+                    Error = errorEdicion,
+                    Confirmacion = errorEdicion ?? ""
+                });
+            }
+            if (!ProveedoresImportador.TryLeerExclusiones(excluir, out var excluidas, out var errorExcluir))
+            {
+                return Ok(new VMProveedorImportacion
+                {
+                    Ok = false,
+                    Error = errorExcluir,
+                    Confirmacion = errorExcluir ?? ""
+                });
+            }
+
+            var plan = await AnalizarImportacion(archivo, ediciones, excluidas);
+            return Ok(plan.Preview);
+        }
+
+        [HttpPost]
+        [RequestSizeLimit(30_000_000)]
+        public async Task<IActionResult> ImportarExcel(
+            [FromForm] IFormFile? archivo,
+            [FromForm] bool crearCatalogosFaltantes = false,
+            [FromForm] bool crearRubrosFaltantes = false,
+            [FromForm] string? filas = null,
+            [FromForm] string? excluir = null)
+        {
+            filas = CampoForm(filas, "filas");
+            excluir = CampoForm(excluir, "excluir");
+            if (!ProveedoresImportador.TryLeerEdiciones(filas, out var ediciones, out var errorEdicion))
+                return Ok(new { valor = false, mensaje = errorEdicion });
+            if (!ProveedoresImportador.TryLeerExclusiones(excluir, out var excluidas, out var errorExcluir))
+                return Ok(new { valor = false, mensaje = errorExcluir });
+
+            var crear = crearCatalogosFaltantes || crearRubrosFaltantes;
+            var plan = await AnalizarImportacion(archivo, ediciones, excluidas);
+            if (!plan.Preview.Ok)
+                return Ok(new { valor = false, mensaje = plan.Preview.Error ?? "No se pudo leer el archivo." });
+
+            if (HayCatalogosFaltantes(plan.Preview) && !crear)
+            {
+                return Ok(new
+                {
+                    valor = false,
+                    tipo = "catalogosFaltantes",
+                    mensaje = TextoCatalogosFaltantes(plan.Preview),
+                    rubrosFaltantes = plan.Preview.RubrosFaltantes,
+                    subrubrosFaltantes = plan.Preview.SubrubrosFaltantes,
+                    formasPagoFaltantes = plan.Preview.FormasPagoFaltantes
+                });
+            }
+
+            if (HayCatalogosFaltantes(plan.Preview) && crear)
+            {
+                if (plan.Preview.RubrosFaltantes.Count > 0)
+                    await _rubros.CrearSiNoExisten(plan.Preview.RubrosFaltantes);
+                if (plan.Preview.SubrubrosFaltantes.Count > 0)
+                    await _subrubros.CrearSiNoExisten(plan.Preview.SubrubrosFaltantes);
+                if (plan.Preview.FormasPagoFaltantes.Count > 0)
+                    await _formasPago.CrearSiNoExisten(plan.Preview.FormasPagoFaltantes);
+                plan = await AnalizarImportacion(archivo, ediciones, excluidas);
+                if (!plan.Preview.Ok)
+                    return Ok(new { valor = false, mensaje = plan.Preview.Error ?? "No se pudo leer el archivo." });
+                if (HayCatalogosFaltantes(plan.Preview))
+                {
+                    return Ok(new
+                    {
+                        valor = false,
+                        mensaje = "No se pudieron crear estos datos: " + TextoCatalogosFaltantes(plan.Preview)
+                    });
+                }
+            }
+
+            if (!plan.Preview.PuedeConfirmar)
+                return Ok(new { valor = false, mensaje = plan.Preview.Confirmacion });
+
+            var error = await _service.GuardarImportacion(plan.Altas, plan.Actualizaciones, User.GetUserId());
+            if (error != null)
+                return Ok(new { valor = false, mensaje = error });
+
+            var n = plan.Preview.Altas + plan.Preview.Actualizaciones;
+            var proveedores = n == 1 ? "1 proveedor" : $"{n} proveedores";
+            return Ok(new
+            {
+                valor = true,
+                mensaje = $"Se importaron {proveedores}: {plan.Preview.Altas} nuevos y {plan.Preview.Actualizaciones} actualizaciones.",
+                altas = plan.Preview.Altas,
+                actualizaciones = plan.Preview.Actualizaciones
+            });
+        }
+
+        private static bool HayCatalogosFaltantes(VMProveedorImportacion p)
+            => p.RubrosFaltantes.Count > 0
+               || p.SubrubrosFaltantes.Count > 0
+               || p.FormasPagoFaltantes.Count > 0;
+
+        private static string TextoCatalogosFaltantes(VMProveedorImportacion p)
+        {
+            var partes = new List<string>();
+            if (p.RubrosFaltantes.Count > 0) partes.Add(string.Join(", ", p.RubrosFaltantes.Select(x => "rubro " + x)));
+            if (p.SubrubrosFaltantes.Count > 0) partes.Add(string.Join(", ", p.SubrubrosFaltantes.Select(x => "subrubro " + x)));
+            if (p.FormasPagoFaltantes.Count > 0) partes.Add(string.Join(", ", p.FormasPagoFaltantes.Select(x => "forma de pago " + x)));
+            return partes.Count == 0 ? "Faltan datos de catálogo." : string.Join("; ", partes) + ".";
+        }
+
+        private string? CampoForm(string? bound, string key)
+        {
+            if (!string.IsNullOrWhiteSpace(bound)) return bound;
+            if (!Request.HasFormContentType) return bound;
+            if (!Request.Form.TryGetValue(key, out var valor)) return bound;
+            var texto = valor.ToString();
+            return string.IsNullOrWhiteSpace(texto) ? bound : texto;
+        }
+
+        private async Task<ProveedorImportPlan> AnalizarImportacion(
+            IFormFile? archivo,
+            IReadOnlyList<VMProveedorImportFila>? ediciones,
+            IReadOnlySet<int>? excluir)
+        {
+            if (archivo == null || archivo.Length == 0)
+            {
+                return new ProveedorImportPlan
+                {
+                    Preview = new VMProveedorImportacion
+                    {
+                        Ok = false,
+                        Error = "Seleccioná un archivo Excel.",
+                        Confirmacion = "Seleccioná un archivo Excel."
+                    }
+                };
+            }
+
+            var nombre = archivo.FileName ?? "";
+            if (!nombre.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
+                && !nombre.EndsWith(".xlsm", StringComparison.OrdinalIgnoreCase))
+            {
+                return new ProveedorImportPlan
+                {
+                    Preview = new VMProveedorImportacion
+                    {
+                        Ok = false,
+                        Error = "El archivo tiene que ser .xlsx. Si está en .xls, guardalo como Libro de Excel.",
+                        Confirmacion = "El archivo tiene que ser .xlsx."
+                    }
+                };
+            }
+
+            await using var stream = archivo.OpenReadStream();
+            var lectura = ProveedoresExcelParser.Leer(stream);
+            ProveedoresImportador.AplicarEdiciones(lectura, ediciones);
+            ProveedoresImportador.ExcluirFilas(lectura, excluir);
+            var existentes = await _db.Proveedores.AsNoTracking().ToListAsync();
+            var rubros = await _db.ProveedoresRubros.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+            var subrubros = await _db.ProveedoresSubrubros.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+            var formas = await _db.ProveedoresFormasPago.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+            var plan = ProveedoresImportador.Analizar(lectura, existentes, rubros, subrubros, formas);
+            ProveedoresImportador.ConservarEditadas(plan.Preview, ediciones);
+            return plan;
         }
 
         [HttpGet]
@@ -225,16 +365,22 @@ namespace SistemaKyoGroup.Application.Controllers
             var prevHasta = desde.AddDays(-1);
             var prevDesde = prevHasta.AddDays(-(dias - 1));
 
-            // —— Compras período actual ——
+            // —— Compras período actual (solo columnas que usa el análisis) ——
             var comprasQ = _db.Compras.AsNoTracking()
-                .Include(c => c.IdProveedorNavigation)
-                .Include(c => c.IdUnidadNegocioNavigation)
-                .Include(c => c.IdLocalNavigation)
                 .Where(c => c.Fecha >= desde && c.Fecha <= hastaFin);
             if (idUnidadNegocio > 0) comprasQ = comprasQ.Where(c => c.IdUnidadNegocio == idUnidadNegocio);
             if (idLocal > 0) comprasQ = comprasQ.Where(c => c.IdLocal == idLocal);
             if (idProveedor > 0) comprasQ = comprasQ.Where(c => c.IdProveedor == idProveedor);
-            var compras = await comprasQ.ToListAsync();
+            var compras = await comprasQ.Select(c => new CompraLite
+            {
+                Id = c.Id,
+                Fecha = c.Fecha,
+                IdProveedor = c.IdProveedor,
+                Proveedor = c.IdProveedorNavigation.Nombre,
+                SubtotalFinal = c.SubtotalFinal,
+                Unidad = c.IdUnidadNegocioNavigation.Nombre,
+                Local = c.IdLocalNavigation.Nombre
+            }).ToListAsync();
 
             // —— Compras período anterior ——
             var comprasPrevQ = _db.Compras.AsNoTracking()
@@ -256,7 +402,9 @@ namespace SistemaKyoGroup.Application.Controllers
             var movCcQ = _db.ProveedoresCuentaCorrientes.AsNoTracking()
                 .Where(m => m.Fecha >= desde && m.Fecha <= hastaFin);
             if (idProveedor > 0) movCcQ = movCcQ.Where(m => m.IdProveedor == idProveedor);
-            var movCc = await movCcQ.ToListAsync();
+            var movCc = await movCcQ
+                .Select(m => new { m.Fecha, m.Debe, m.Haber, m.IdProveedor })
+                .ToListAsync();
             var debePeriodo = movCc.Sum(m => m.Debe);
             var haberPeriodo = movCc.Sum(m => m.Haber);
 
@@ -268,25 +416,39 @@ namespace SistemaKyoGroup.Application.Controllers
 
             // —— OC ——
             var ocQ = _db.OrdenesCompras.AsNoTracking()
-                .Include(o => o.IdEstadoNavigation)
                 .Where(o => o.FechaEmision >= desde && o.FechaEmision <= hastaFin);
             if (idUnidadNegocio > 0) ocQ = ocQ.Where(o => o.IdUnidadNegocio == idUnidadNegocio);
             if (idLocal > 0) ocQ = ocQ.Where(o => o.IdLocal == idLocal);
             if (idProveedor > 0) ocQ = ocQ.Where(o => o.IdProveedor == idProveedor);
-            var ocs = await ocQ.ToListAsync();
-            var ocPendientes = ocs.Count(o => o.IdEstado == 1 || string.Equals(o.IdEstadoNavigation?.Nombre, "Pendiente", StringComparison.OrdinalIgnoreCase));
-            var ocEntregadas = ocs.Count(o => o.IdEstado == 3 || string.Equals(o.IdEstadoNavigation?.Nombre, "Entregado", StringComparison.OrdinalIgnoreCase));
+            var ocs = await ocQ.Select(o => new OcLite
+            {
+                IdEstado = o.IdEstado,
+                Estado = o.IdEstadoNavigation.Nombre,
+                CostoTotal = o.CostoTotal
+            }).ToListAsync();
+            var ocPendientes = ocs.Count(o => o.IdEstado == 1 || string.Equals(o.Estado, "Pendiente", StringComparison.OrdinalIgnoreCase));
+            var ocEntregadas = ocs.Count(o => o.IdEstado == 3 || string.Equals(o.Estado, "Entregado", StringComparison.OrdinalIgnoreCase));
             var ocParciales = ocs.Count - ocPendientes - ocEntregadas;
             if (ocParciales < 0) ocParciales = 0;
 
             // —— Detalle insumos ——
             var compraIds = compras.Select(c => c.Id).ToList();
             var lineas = compraIds.Count == 0
-                ? new List<ComprasInsumo>()
+                ? new List<LineaLite>()
                 : await _db.ComprasInsumos.AsNoTracking()
-                    .Include(d => d.IdInsumoNavigation)
-                    .Include(d => d.IdCompraNavigation).ThenInclude(c => c!.IdProveedorNavigation)
                     .Where(d => compraIds.Contains(d.IdCompra))
+                    .Select(d => new LineaLite
+                    {
+                        Id = d.Id,
+                        IdInsumo = d.IdInsumo,
+                        Nombre = d.IdInsumoNavigation.Descripcion,
+                        Cantidad = d.Cantidad,
+                        SubtotalFinal = d.SubtotalFinal,
+                        PrecioFinal = d.PrecioFinal,
+                        PrecioFactura = d.PrecioFactura,
+                        PrecioLista = d.PrecioLista,
+                        Proveedor = d.IdCompraNavigation.IdProveedorNavigation.Nombre
+                    })
                     .ToListAsync();
 
             var insumosDistintos = lineas.Select(l => l.IdInsumo).Distinct().Count();
@@ -319,7 +481,7 @@ namespace SistemaKyoGroup.Application.Controllers
 
             // —— Top proveedores ——
             var topProveedores = compras
-                .GroupBy(c => new { c.IdProveedor, Nombre = c.IdProveedorNavigation?.Nombre ?? "?" })
+                .GroupBy(c => new { c.IdProveedor, Nombre = c.Proveedor ?? "?" })
                 .Select(g => new
                 {
                     Id = g.Key.IdProveedor,
@@ -358,13 +520,13 @@ namespace SistemaKyoGroup.Application.Controllers
 
             // —— Por UN / Local ——
             var porUnidad = compras
-                .GroupBy(c => c.IdUnidadNegocioNavigation?.Nombre ?? "Sin UN")
+                .GroupBy(c => c.Unidad ?? "Sin UN")
                 .Select(g => new { Nombre = g.Key, Total = g.Sum(x => x.SubtotalFinal), Cantidad = g.Count() })
                 .OrderByDescending(x => x.Total)
                 .ToList();
 
             var porLocal = compras
-                .GroupBy(c => c.IdLocalNavigation?.Nombre ?? "Sin local")
+                .GroupBy(c => c.Local ?? "Sin local")
                 .Select(g => new { Nombre = g.Key, Total = g.Sum(x => x.SubtotalFinal), Cantidad = g.Count() })
                 .OrderByDescending(x => x.Total)
                 .Take(12)
@@ -375,7 +537,7 @@ namespace SistemaKyoGroup.Application.Controllers
                 .GroupBy(l => new
                 {
                     l.IdInsumo,
-                    Nombre = l.IdInsumoNavigation?.Descripcion ?? $"#{l.IdInsumo}"
+                    Nombre = l.Nombre ?? $"#{l.IdInsumo}"
                 })
                 .Select(g => new
                 {
@@ -384,7 +546,7 @@ namespace SistemaKyoGroup.Application.Controllers
                     Cantidad = g.Sum(x => x.Cantidad),
                     Total = g.Sum(x => x.SubtotalFinal),
                     PrecioPromedio = g.Average(x => x.PrecioFinal),
-                    Proveedores = g.Select(x => x.IdCompraNavigation?.IdProveedorNavigation?.Nombre)
+                    Proveedores = g.Select(x => x.Proveedor)
                         .Where(n => !string.IsNullOrWhiteSpace(n))
                         .Distinct()
                         .Count()
@@ -399,8 +561,8 @@ namespace SistemaKyoGroup.Application.Controllers
                 .GroupBy(l => new
                 {
                     l.IdInsumo,
-                    Nombre = l.IdInsumoNavigation?.Descripcion ?? $"#{l.IdInsumo}",
-                    Proveedor = l.IdCompraNavigation?.IdProveedorNavigation?.Nombre ?? "?"
+                    Nombre = l.Nombre ?? $"#{l.IdInsumo}",
+                    Proveedor = l.Proveedor ?? "?"
                 })
                 .Select(g =>
                 {
@@ -430,7 +592,7 @@ namespace SistemaKyoGroup.Application.Controllers
                 .ToDictionary(g => g.Key, g => g.Sum(x => x.Haber));
 
             var tablaProveedores = compras
-                .GroupBy(c => new { c.IdProveedor, Nombre = c.IdProveedorNavigation?.Nombre ?? "?" })
+                .GroupBy(c => new { c.IdProveedor, Nombre = c.Proveedor ?? "?" })
                 .Select(g =>
                 {
                     var id = g.Key.IdProveedor;
@@ -455,7 +617,7 @@ namespace SistemaKyoGroup.Application.Controllers
 
             // —— Estados OC breakdown ——
             var ocPorEstado = ocs
-                .GroupBy(o => o.IdEstadoNavigation?.Nombre ?? $"Estado {o.IdEstado}")
+                .GroupBy(o => o.Estado ?? $"Estado {o.IdEstado}")
                 .Select(g => new { Nombre = g.Key, Cantidad = g.Count(), Total = g.Sum(x => x.CostoTotal) })
                 .OrderByDescending(x => x.Cantidad)
                 .ToList();
@@ -564,7 +726,6 @@ namespace SistemaKyoGroup.Application.Controllers
             List<ProveedoresInsumosListaHistorial> historial;
             try
             {
-                await ProveedoresInsumosHistorialHelper.EnsureTableAsync(_db);
                 historial = listaIds.Count == 0
                     ? new List<ProveedoresInsumosListaHistorial>()
                     : await _db.ProveedoresInsumosListaHistoriales.AsNoTracking()
@@ -929,6 +1090,97 @@ namespace SistemaKyoGroup.Application.Controllers
                 Caros = caros,
                 Desvios = desvios
             });
+        }
+
+        private sealed class CompraLite
+        {
+            public int Id { get; set; }
+            public DateTime Fecha { get; set; }
+            public int IdProveedor { get; set; }
+            public string? Proveedor { get; set; }
+            public decimal SubtotalFinal { get; set; }
+            public string? Unidad { get; set; }
+            public string? Local { get; set; }
+        }
+
+        private sealed class LineaLite
+        {
+            public int Id { get; set; }
+            public int IdInsumo { get; set; }
+            public string? Nombre { get; set; }
+            public decimal Cantidad { get; set; }
+            public decimal SubtotalFinal { get; set; }
+            public decimal PrecioFinal { get; set; }
+            public decimal PrecioFactura { get; set; }
+            public decimal PrecioLista { get; set; }
+            public string? Proveedor { get; set; }
+        }
+
+        private sealed class OcLite
+        {
+            public int IdEstado { get; set; }
+            public string? Estado { get; set; }
+            public decimal CostoTotal { get; set; }
+        }
+
+        private static VMProveedor ToVm(Proveedor p) => new()
+        {
+            Id = p.Id,
+            Nombre = p.Nombre,
+            Apodo = p.Apodo,
+            Ubicacion = p.Ubicacion,
+            Telefono = p.Telefono,
+            Cbu = p.Cbu,
+            Cuit = p.Cuit,
+            Fantasia = p.Fantasia,
+            IdRubro = p.IdRubro,
+            Rubro = p.IdRubroNavigation?.Nombre,
+            IdSubrubro = p.IdSubrubro,
+            Subrubro = p.IdSubrubroNavigation?.Nombre,
+            IdFormaPago = p.IdFormaPago,
+            FormaPago = p.IdFormaPagoNavigation?.Nombre,
+            PlazoDias = p.PlazoDias,
+            CondicionPago = p.CondicionPago,
+            PercepcionIibb = p.PercepcionIibb,
+            PercepcionIva = p.PercepcionIva,
+            OtrosImpuestos = p.OtrosImpuestos,
+            RetencionIibb = p.RetencionIibb,
+            RetencionGanancias = p.RetencionGanancias,
+            RetencionIva = p.RetencionIva,
+            IdUsuarioRegistra = p.IdUsuarioRegistra ?? 0,
+            FechaRegistra = p.FechaRegistra ?? default,
+            IdUsuarioModifica = p.IdUsuarioModifica,
+            FechaModifica = p.FechaModifica,
+            UsuarioRegistra = p.IdUsuarioRegistraNavigation?.Usuario,
+            UsuarioModifica = p.IdUsuarioModificaNavigation?.Usuario
+        };
+
+        private static void AplicarDatos(Proveedor entity, VMProveedor model)
+        {
+            entity.Nombre = (model.Nombre ?? "").Trim();
+            entity.Apodo = Blanco(model.Apodo);
+            entity.Ubicacion = Blanco(model.Ubicacion);
+            entity.Telefono = Blanco(model.Telefono);
+            entity.Cbu = Blanco(model.Cbu);
+            entity.Cuit = Blanco(model.Cuit);
+            entity.Fantasia = Blanco(model.Fantasia);
+            entity.IdRubro = model.IdRubro is > 0 ? model.IdRubro : null;
+            entity.IdSubrubro = model.IdSubrubro is > 0 ? model.IdSubrubro : null;
+            entity.IdFormaPago = model.IdFormaPago is > 0 ? model.IdFormaPago : null;
+            entity.PlazoDias = model.PlazoDias;
+            entity.CondicionPago = Blanco(model.CondicionPago);
+            entity.PercepcionIibb = model.PercepcionIibb;
+            entity.PercepcionIva = model.PercepcionIva;
+            entity.OtrosImpuestos = model.OtrosImpuestos;
+            entity.RetencionIibb = model.RetencionIibb;
+            entity.RetencionGanancias = model.RetencionGanancias;
+            entity.RetencionIva = model.RetencionIva;
+        }
+
+        private static string? Blanco(string? valor)
+        {
+            var texto = (valor ?? "").Trim();
+            return texto.Length == 0 ? null : texto;
         }
 
         public IActionResult Privacy() => View();

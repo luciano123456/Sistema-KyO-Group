@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using SistemaKyoGroup.Application.Configuration;
 using SistemaKyoGroup.BLL.Service;
 using SistemaKyoGroup.DAL;
+using SistemaKyoGroup.DAL.Contracts;
 using SistemaKyoGroup.DAL.DataContext;
 using SistemaKyoGroup.DAL.Repository;
 using SistemaKyoGroup.Models;
@@ -18,6 +19,9 @@ var builder = WebApplication.CreateBuilder(args);
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
 builder.Services.AddMemoryCache();
+builder.Services.AddScoped<SistemaKyoGroup.Application.RecetasImport.RecetasImportService>();
+builder.Services.AddScoped<SistemaKyoGroup.Application.ListaPrecios.ListaPreciosImportService>();
+builder.Services.AddScoped<SistemaKyoGroup.Application.ComprasFactura.ComprasAdjuntosService>();
 // Solo Gzip: Brotli venía con Content-Encoding: br inválido → ERR_CONTENT_DECODING_FAILED en Chrome
 builder.Services.AddResponseCompression(options =>
 {
@@ -35,10 +39,15 @@ builder.Services.AddControllersWithViews()
     {
         o.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
         o.JsonSerializerOptions.PropertyNamingPolicy = null;
-    });
+    })
+    .AddRazorRuntimeCompilation();
 
 builder.Services.AddDbContextPool<SistemaKyoGroupContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("SistemaDB")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("SistemaDB"), sql =>
+    {
+        // Importaciones de cientos de líneas: menos viajes a SQL por lote.
+        sql.MaxBatchSize(200);
+    }));
 
 if (builder.Environment.IsDevelopment())
 {
@@ -70,9 +79,29 @@ builder.Services.AddScoped<IUnidadesNegocioService, UnidadesNegociosService>();
 
 builder.Services.AddScoped<IProveedoresRepository<Proveedor>, ProveedoresRepository>();
 builder.Services.AddScoped<IProveedoresService, ProveedoresService>();
+builder.Services.AddScoped<IProveedoresRubrosRepository, ProveedoresRubrosRepository>();
+builder.Services.AddScoped<IProveedoresRubrosService, ProveedoresRubrosService>();
+builder.Services.AddScoped<IProveedorCatalogoRepository<ProveedorSubrubro>>(sp =>
+    new ProveedorCatalogoRepository<ProveedorSubrubro>(
+        sp.GetRequiredService<SistemaKyoGroupContext>(),
+        db => db.ProveedoresSubrubros,
+        p => p.IdSubrubro,
+        EntidadHistorialHelper.ProveedorSubrubro,
+        "subrubro de proveedor"));
+builder.Services.AddScoped<IProveedorCatalogoService<ProveedorSubrubro>, ProveedorCatalogoService<ProveedorSubrubro>>();
+builder.Services.AddScoped<IProveedorCatalogoRepository<ProveedorFormaPago>>(sp =>
+    new ProveedorCatalogoRepository<ProveedorFormaPago>(
+        sp.GetRequiredService<SistemaKyoGroupContext>(),
+        db => db.ProveedoresFormasPago,
+        p => p.IdFormaPago,
+        EntidadHistorialHelper.ProveedorFormaPago,
+        "forma de pago"));
+builder.Services.AddScoped<IProveedorCatalogoService<ProveedorFormaPago>, ProveedorCatalogoService<ProveedorFormaPago>>();
 
 builder.Services.AddScoped<IInsumosCategoriaRepository<InsumosCategoria>, InsumosCategoriaRepository>();
 builder.Services.AddScoped<IInsumosCategoriaService, InsumosCategoriaService>();
+builder.Services.AddScoped<IInsumosTipoRepository, InsumosTipoRepository>();
+builder.Services.AddScoped<IInsumosTipoService, InsumosTipoService>();
 
 builder.Services.AddScoped<IInsumoRepository<Insumo>, InsumoRepository>();
 builder.Services.AddScoped<IInsumoService, InsumoService>();
@@ -118,11 +147,21 @@ builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.IProveedoresCuentaCorri
     (SistemaKyoGroup.DAL.Contracts.IProveedoresCuentaCorrienteCompraSync)sp.GetRequiredService<IProveedoresCuentaCorrienteService>());
 
 builder.Services.AddScoped<SistemaKyoGroup.DAL.Contracts.ICostoPropagacionService, CostoPropagacionService>();
-builder.Services.AddScoped<ICostoPropagacionService, CostoPropagacionService>();
+builder.Services.AddScoped<SistemaKyoGroup.BLL.Service.ICostoPropagacionService, CostoPropagacionService>();
 builder.Services.AddScoped<IAnalisisDatosRepository, AnalisisDatosRepository>();
 builder.Services.AddScoped<IAnalisisDatosService, AnalisisDatosService>();
+builder.Services.AddScoped<ILocalesAsignadosRepository, LocalesAsignadosRepository>();
+builder.Services.AddScoped<ILocalesAsignadosService, LocalesAsignadosService>();
+builder.Services.AddScoped<IRankingVentasRepository, RankingVentasRepository>();
+builder.Services.AddScoped<IRankingVentasService, RankingVentasService>();
 builder.Services.AddScoped<IVentasRepository, VentasRepository>();
+builder.Services.AddScoped<IVentasExcelPreviewParser, SistemaKyoGroup.Application.Helpers.VentasExcelPreviewParser>();
 builder.Services.AddScoped<IVentasService, VentasService>();
+// Carga de varios Excel de ventas en segundo plano (sigue aunque la persona cambie de pantalla).
+builder.Services.AddSingleton<SistemaKyoGroup.Application.Services.VentasImportacionCola>();
+builder.Services.AddSingleton<SistemaKyoGroup.Application.Services.IVentasImportacionCola>(sp =>
+    sp.GetRequiredService<SistemaKyoGroup.Application.Services.VentasImportacionCola>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SistemaKyoGroup.Application.Services.VentasImportacionCola>());
 builder.Services.AddScoped<ICuentasRepository, CuentasRepository>();
 builder.Services.AddScoped<ICuentasService, CuentasService>();
 
@@ -140,6 +179,11 @@ builder.Services.AddScoped<ICuentasTiposRepository, CuentasTiposRepository>();
 builder.Services.AddScoped<ICuentasTiposService, CuentasTiposService>();
 builder.Services.AddScoped<IUsuariosConexionesRepository, UsuariosConexionesRepository>();
 builder.Services.AddScoped<IUsuariosConexionesService, UsuariosConexionesService>();
+builder.Services.AddScoped<IStockRepository, StockRepository>();
+builder.Services.AddScoped<IStockService, StockService>();
+builder.Services.AddScoped<IStockInventarioSync>(sp => (IStockInventarioSync)sp.GetRequiredService<IStockService>());
+builder.Services.AddScoped<IPedidosRepository, PedidosRepository>();
+builder.Services.AddScoped<IPedidosService, PedidosService>();
 
 var sessionSettings = new SessionSettings();
 builder.Configuration.GetSection("SessionSettings").Bind(sessionSettings);
@@ -214,7 +258,17 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        if (ctx.File.Name.EndsWith(".js") || ctx.File.Name.EndsWith(".css"))
+        var name = ctx.File.Name;
+        if (name.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".css", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".woff", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
         {
             ctx.Context.Response.Headers.CacheControl = "public,max-age=604800";
         }
@@ -232,24 +286,6 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseAuthorization();
-
-// Asegura tablas de historial y columnas de Ventas (cada bloque aislado)
-{
-    using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<SistemaKyoGroupContext>();
-    try { await RecetaHistorialHelper.EnsureTableAsync(db); }
-    catch (Exception ex) { Console.WriteLine("RecetaHistorialHelper: " + ex.Message); }
-    try { await ProveedoresInsumosHistorialHelper.EnsureTableAsync(db); }
-    catch (Exception ex) { Console.WriteLine("ProveedoresInsumosHistorialHelper: " + ex.Message); }
-    try { await EntidadHistorialHelper.EnsureAllTablesAsync(db); }
-    catch (Exception ex) { Console.WriteLine("EntidadHistorialHelper: " + ex.Message); }
-    try { await VentasSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("VentasSchemaHelper: " + ex.Message); }
-    try { await UsuariosPresenciaSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("UsuariosPresenciaSchemaHelper: " + ex.Message); }
-    try { await TesoreriaSchemaHelper.EnsureSchemaAsync(db); }
-    catch (Exception ex) { Console.WriteLine("TesoreriaSchemaHelper: " + ex.Message); }
-}
 
 app.MapControllerRoute(
     name: "default",

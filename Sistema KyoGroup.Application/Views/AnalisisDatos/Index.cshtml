@@ -18,7 +18,7 @@
                 <span class="ax-hero-icon"><i class="fa fa-line-chart"></i></span>
                 <div>
                     <h1 class="ax-hero-title">Centro de Análisis</h1>
-                    <p class="ax-hero-sub">Compras, costos, insumos, recetas y cuenta corriente en un solo lugar</p>
+                    <p class="ax-hero-sub">Compras, costos, insumos, desperdicios, recetas y cuenta corriente</p>
                 </div>
             </div>
             <div class="ax-hero-right">
@@ -60,6 +60,7 @@
         <a href="#axSecCompras" class="ax-nav-link"><i class="fa fa-shopping-cart"></i> Compras</a>
         <a href="#axSecCostos" class="ax-nav-link"><i class="fa fa-calculator"></i> Costos</a>
         <a href="#axSecInsumos" class="ax-nav-link"><i class="fa fa-cubes"></i> Insumos</a>
+        <a href="#axSecDesperdicios" class="ax-nav-link"><i class="fa fa-recycle"></i> Desperdicios</a>
         <a href="#axSecRecetas" class="ax-nav-link"><i class="fa fa-cutlery"></i> Recetas</a>
         <a href="#axSecCc" class="ax-nav-link"><i class="fa fa-balance-scale"></i> Cuenta corriente</a>
     </nav>
@@ -119,6 +120,14 @@
                     <span class="ax-kpi-label">Top proveedor</span>
                     <strong class="ax-kpi-value ax-kpi-value--sm" id="kpiTopProveedor">—</strong>
                     <small class="ax-kpi-meta" id="kpiTopProveedorMonto">—</small>
+                </div>
+            </article>
+            <article class="ax-kpi-card ax-kpi-card--peach">
+                <div class="ax-kpi-icon"><i class="fa fa-recycle"></i></div>
+                <div class="ax-kpi-body">
+                    <span class="ax-kpi-label">Merma teórica</span>
+                    <strong class="ax-kpi-value" id="kpiMermaTotal">—</strong>
+                    <small class="ax-kpi-meta"><span id="kpiMermaCant">0</span> insumos · avg <span id="kpiMermaPct">0</span>%</small>
                 </div>
             </article>
         </div>
@@ -215,6 +224,52 @@
                     <div class="ax-chart-body"><canvas id="chartInsumosRank"></canvas></div>
                     <div class="ax-rank-list" id="rankInsumos"></div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Desperdicios / merma -->
+    <section class="ax-section" id="axSecDesperdicios">
+        <div class="ax-section-head">
+            <h2><i class="fa fa-recycle"></i> Desperdicios</h2>
+            <p>Solo insumos con tipo <strong>Aprovechamiento (merma)</strong>. Ideal = neto ÷ factor. No incluye conversiones de unidad (alga nori, huevos, etc.).</p>
+        </div>
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <div class="ax-chart-card h-100">
+                    <div class="ax-chart-head"><h3>Merma por categoría</h3></div>
+                    <div class="ax-chart-body"><canvas id="chartMermaCat"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="ax-chart-card h-100">
+                    <div class="ax-chart-head"><h3>Top insumos con más merma ($)</h3></div>
+                    <div class="ax-chart-body ax-chart-body--tall"><canvas id="chartMermaRank"></canvas></div>
+                    <div class="ax-rank-list" id="rankMerma"></div>
+                </div>
+            </div>
+        </div>
+        <div class="ax-chart-card mt-3">
+            <div class="ax-chart-head">
+                <h3>Detalle</h3>
+                <span class="ax-chart-badge">Rendimiento · neto · ideal · merma</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="tblMermaDetalle">
+                    <thead>
+                        <tr>
+                            <th>Insumo</th>
+                            <th>Categoría</th>
+                            <th class="text-end">Rend.</th>
+                            <th class="text-end">Merma %</th>
+                            <th class="text-end">Neto</th>
+                            <th class="text-end">Ideal</th>
+                            <th class="text-end">Merma</th>
+                            <th class="text-end">$ Merma</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
             </div>
         </div>
     </section>

@@ -116,7 +116,8 @@ function pgSetId(id) {
 }
 
 /* ===================== Init ===================== */
-$(document).ready(function () {
+$(document).ready(async function () {
+    await pgCargarCatalogos();
     pgInitTabs();
     pgActualizarTabsSecundarios();
 
@@ -182,12 +183,7 @@ async function pgCargarProveedor(id) {
         pgSetId(data.Id);
         pgActualizarTabsSecundarios();
 
-        document.getElementById('pgNombre').value = data.Nombre || '';
-        document.getElementById('pgApodo').value = data.Apodo || '';
-        document.getElementById('pgUbicacion').value = data.Ubicacion || '';
-        document.getElementById('pgTelefono').value = data.Telefono || '';
-        document.getElementById('pgCbu').value = data.Cbu || '';
-        document.getElementById('pgCuit').value = data.Cuit || '';
+        pgCompletarFormulario(data);
 
         document.getElementById('pgTitulo').textContent = data.Nombre || 'Editar Proveedor';
         setInfoAuditoria(data);
@@ -218,14 +214,10 @@ async function pgCargarProveedorComoCopia(idOrigen) {
         pgSetId(0);
         pgActualizarTabsSecundarios();
 
+        pgCompletarFormulario(data);
         document.getElementById('pgNombre').value = typeof kyoTextoCopia === 'function'
             ? kyoTextoCopia(data.Nombre)
             : `${(data.Nombre || '').trim()} (copia)`.trim();
-        document.getElementById('pgApodo').value = data.Apodo || '';
-        document.getElementById('pgUbicacion').value = data.Ubicacion || '';
-        document.getElementById('pgTelefono').value = data.Telefono || '';
-        document.getElementById('pgCbu').value = data.Cbu || '';
-        // CUIT vacío para no chocar con BuscarDuplicado
         document.getElementById('pgCuit').value = '';
 
         document.getElementById('pgTitulo').textContent = 'Duplicar Proveedor';
@@ -237,6 +229,94 @@ async function pgCargarProveedorComoCopia(idOrigen) {
         console.error(err);
         errorModal('No se pudo duplicar el proveedor.');
     }
+}
+
+function pgSetValor(id, valor) {
+    const el = document.getElementById(id);
+    if (el) el.value = valor == null ? '' : valor;
+}
+
+function pgLeerTexto(id) {
+    return (document.getElementById(id)?.value || '').trim();
+}
+
+function pgLeerNumero(id) {
+    const raw = pgLeerTexto(id).replace(',', '.');
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+}
+
+function pgIdCatalogo(id) {
+    const raw = pgLeerTexto(id);
+    const n = Number(raw);
+    return raw && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+async function pgCargarCatalogo(selectId, url, idSeleccionar) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    let data = [];
+    try { data = await pgFetchJson(url); } catch { data = []; }
+    const actual = idSeleccionar != null && idSeleccionar !== '' ? idSeleccionar : sel.value;
+    sel.innerHTML = '<option value="">Seleccionar</option>';
+    (data || []).forEach(x => sel.appendChild(new Option(x.Nombre || x.nombre, x.Id || x.id)));
+    pgRefreshSelect2(sel, { allowClear: true, placeholder: 'Seleccionar' });
+    pgSetSelect2Value(sel, actual || '');
+}
+
+function pgCargarCatalogos(ids) {
+    const sel = ids || {};
+    return Promise.all([
+        pgCargarCatalogo('pgRubro', '/ProveedoresRubros/Lista', sel.pgRubro),
+        pgCargarCatalogo('pgSubrubro', '/ProveedoresSubrubros/Lista', sel.pgSubrubro),
+        pgCargarCatalogo('pgFormaPago', '/ProveedoresFormasPago/Lista', sel.pgFormaPago)
+    ]);
+}
+
+function pgCompletarFormulario(data) {
+    pgSetValor('pgNombre', data.Nombre || '');
+    pgSetValor('pgApodo', data.Apodo || '');
+    pgSetValor('pgUbicacion', data.Ubicacion || '');
+    pgSetValor('pgTelefono', data.Telefono || '');
+    pgSetValor('pgCbu', data.Cbu || '');
+    pgSetValor('pgCuit', data.Cuit || '');
+    pgSetValor('pgFantasia', data.Fantasia || '');
+    pgSetSelect2Value(document.getElementById('pgRubro'), data.IdRubro || '');
+    pgSetSelect2Value(document.getElementById('pgSubrubro'), data.IdSubrubro || '');
+    pgSetSelect2Value(document.getElementById('pgFormaPago'), data.IdFormaPago || '');
+    pgSetValor('pgPlazoDias', data.PlazoDias ?? '');
+    pgSetValor('pgCondicionPago', data.CondicionPago || '');
+    pgSetValor('pgPercIibb', data.PercepcionIibb ?? '');
+    pgSetValor('pgPercIva', data.PercepcionIva ?? '');
+    pgSetValor('pgOtrosImp', data.OtrosImpuestos ?? '');
+    pgSetValor('pgRetIibb', data.RetencionIibb ?? '');
+    pgSetValor('pgRetGan', data.RetencionGanancias ?? '');
+    pgSetValor('pgRetIva', data.RetencionIva ?? '');
+}
+
+function pgLeerFormulario(id) {
+    return {
+        Id: id,
+        Nombre: pgLeerTexto('pgNombre'),
+        Apodo: pgLeerTexto('pgApodo'),
+        Ubicacion: pgLeerTexto('pgUbicacion'),
+        Telefono: pgLeerTexto('pgTelefono'),
+        Cbu: pgLeerTexto('pgCbu'),
+        Cuit: pgLeerTexto('pgCuit'),
+        Fantasia: pgLeerTexto('pgFantasia'),
+        IdRubro: pgIdCatalogo('pgRubro'),
+        IdSubrubro: pgIdCatalogo('pgSubrubro'),
+        IdFormaPago: pgIdCatalogo('pgFormaPago'),
+        PlazoDias: pgLeerNumero('pgPlazoDias'),
+        CondicionPago: pgLeerTexto('pgCondicionPago'),
+        PercepcionIibb: pgLeerNumero('pgPercIibb'),
+        PercepcionIva: pgLeerNumero('pgPercIva'),
+        OtrosImpuestos: pgLeerNumero('pgOtrosImp'),
+        RetencionIibb: pgLeerNumero('pgRetIibb'),
+        RetencionGanancias: pgLeerNumero('pgRetGan'),
+        RetencionIva: pgLeerNumero('pgRetIva')
+    };
 }
 
 function pgValidarNombre() {
@@ -258,15 +338,7 @@ async function pgGuardarProveedor() {
 
     return withBusy("#btnGuardarProveedor", async () => {
         const id = pgGetId();
-        const payload = {
-            Id: id,
-            Nombre: document.getElementById('pgNombre').value.trim(),
-            Apodo: document.getElementById('pgApodo').value.trim(),
-            Ubicacion: document.getElementById('pgUbicacion').value.trim(),
-            Telefono: document.getElementById('pgTelefono').value.trim(),
-            Cbu: document.getElementById('pgCbu').value.trim(),
-            Cuit: document.getElementById('pgCuit').value.trim()
-        };
+        const payload = pgLeerFormulario(id);
 
         const url = id === 0 ? '/Proveedores/Insertar' : '/Proveedores/Actualizar';
         const method = id === 0 ? 'POST' : 'PUT';
@@ -419,7 +491,7 @@ function pgConfigGridPrecios(data) {
         kyoEnsureFilterRow('#grd_PreciosProveedor');
         pgGridPrecios = $('#grd_PreciosProveedor').DataTable({
             data,
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             autoWidth: true,
             responsive: true,
             columns: cols,
@@ -730,7 +802,7 @@ function pgConfigGridCc(data) {
         kyoEnsureFilterRow('#grd_CcProveedor');
         pgGridCc = $('#grd_CcProveedor').DataTable({
             data: rows,
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             autoWidth: true,
             responsive: true,
             columns: cols,
@@ -813,7 +885,7 @@ function pgConfigGridOc(data) {
         kyoEnsureFilterRow('#grd_OrdenesProveedor');
         pgGridOc = $('#grd_OrdenesProveedor').DataTable({
             data,
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             autoWidth: true,
             responsive: true,
             columns: cols,
@@ -1469,7 +1541,7 @@ function pgConfigGridCompras(data) {
         kyoEnsureFilterRow('#grd_ComprasProveedor');
         pgGridCompras = $('#grd_ComprasProveedor').DataTable({
             data,
-            language: { url: '//cdn.datatables.net/plug-ins/2.0.7/i18n/es-MX.json' },
+            language: window.kyoDtLanguageEs,
             autoWidth: true,
             responsive: true,
             columns: cols,
@@ -2449,12 +2521,12 @@ function pgAxRender(data) {
                 datasets: [{
                     label: "Compras",
                     data: serie.map(x => x.Total),
-                    borderColor: "#e8879f",
-                    backgroundColor: "rgba(232,135,159,0.18)",
+                    borderColor: document.documentElement.getAttribute("data-theme") === "dark" ? "#3ec5ff" : "#e8879f",
+                    backgroundColor: document.documentElement.getAttribute("data-theme") === "dark" ? "rgba(62,197,255,0.18)" : "rgba(232,135,159,0.18)",
                     fill: true,
                     tension: 0.35,
                     pointRadius: 3,
-                    pointBackgroundColor: "#c45d78"
+                    pointBackgroundColor: document.documentElement.getAttribute("data-theme") === "dark" ? "#2f7dff" : "#c45d78"
                 }]
             },
             options: {
@@ -2462,8 +2534,8 @@ function pgAxRender(data) {
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
                 scales: {
-                    x: { ticks: { color: "#7a7088" }, grid: { display: false } },
-                    y: { ticks: { color: "#7a7088" }, grid: { color: "rgba(244,164,184,0.12)" } }
+                    x: { ticks: { color: document.documentElement.getAttribute("data-theme") === "dark" ? "#b7cbe6" : "#7a7088" }, grid: { display: false } },
+                    y: { ticks: { color: document.documentElement.getAttribute("data-theme") === "dark" ? "#b7cbe6" : "#7a7088" }, grid: { color: document.documentElement.getAttribute("data-theme") === "dark" ? "rgba(90,170,255,0.18)" : "rgba(244,164,184,0.12)" } }
                 }
             }
         });
@@ -2485,16 +2557,18 @@ function pgAxRender(data) {
                         Number(comp.Deuda || 0),
                         Number(comp.Actividad || 0)
                     ],
-                    backgroundColor: ["#e8879f", "#b5d99c", "#5b9bd5", "#e0a15a", "#c5b3e8"],
+                    backgroundColor: document.documentElement.getAttribute("data-theme") === "dark"
+                        ? ["#3ec5ff", "#7dffa0", "#2f7dff", "#ffd27a", "#7ad7ff"]
+                        : ["#e8879f", "#b5d99c", "#5b9bd5", "#e0a15a", "#c5b3e8"],
                     borderWidth: 2,
-                    borderColor: "#fff"
+                    borderColor: document.documentElement.getAttribute("data-theme") === "dark" ? "#0e1c36" : "#fff"
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: "bottom", labels: { color: "#7a7088", font: { size: 11, weight: "600" } } }
+                    legend: { position: "bottom", labels: { color: document.documentElement.getAttribute("data-theme") === "dark" ? "#b7cbe6" : "#7a7088", font: { size: 11, weight: "600" } } }
                 }
             }
         });

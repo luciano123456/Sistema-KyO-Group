@@ -1,94 +1,58 @@
 @{
     Layout = "_LayoutModulo";
-    ViewData["Title"] = "Detalle venta";
-    var id = ViewBag.Id ?? 0;
+    ViewData["Title"] = "Detalle de la venta";
 }
-
 @section Estilos {
-    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" />
-    <link rel="stylesheet" href="~/css/Ventas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/VentasTransaccional.css" asp-append-version="true" />
 }
-
-<div class="container page-99 vt-page" data-id="@id">
-    <header class="vt-hero">
-        <div class="vt-hero-glow vt-hero-glow--rose"></div>
-        <div class="vt-hero-glow vt-hero-glow--sage"></div>
-        <div class="vt-hero-inner">
-            <div class="vt-hero-left">
-                <a href="@Url.Action("Index", "Ventas")" class="btn btn-sm btn-outline-secondary vt-back-btn" title="Volver">
-                    <i class="fa fa-arrow-left"></i>
-                </a>
-                <span class="vt-hero-icon vt-hero-icon--sage"><i class="fa fa-receipt"></i></span>
+<div class="container page-99 vx-page" id="vxDetail" data-id="@ViewBag.Id">
+    <header class="vx-hero">
+        <div class="vx-hero-inner">
+            <div class="vx-hero-left">
+                <span class="vx-hero-icon"><i class="fa fa-file-text-o"></i></span>
                 <div>
-                    <h1 class="vt-hero-title" id="detTitulo">Detalle de venta</h1>
-                    <p class="vt-hero-sub" id="detSub">—</p>
+                    <div class="vx-eyebrow">Ventas</div>
+                    <h1 class="vx-hero-title">Detalle de la venta</h1>
+                    <p class="vx-hero-sub" id="vxDetailSubtitle">Cargando…</p>
                 </div>
             </div>
-            <div class="vt-hero-actions">
-                <div class="vt-kpi-row">
-                    <div class="vt-kpi"><div class="label">Venta</div><div class="value" id="detVenta">—</div></div>
-                    <div class="vt-kpi"><div class="label">Costo</div><div class="value" id="detCosto">—</div></div>
-                    <div class="vt-kpi vt-kpi--sage"><div class="label">Ganancia</div><div class="value" id="detGanancia">—</div></div>
-                    <div class="vt-kpi"><div class="label">Ítems</div><div class="value" id="detItems">—</div></div>
-                    <div class="vt-kpi" title="Producto del Excel = SKU de una receta o insumo del sistema">
-                        <div class="label">Vinculados</div><div class="value" id="detMatch">—</div>
-                    </div>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary vt-back-btn" id="btnHistorialDet" title="Historial">
-                    <i class="fa fa-history"></i>
-                </button>
+            <div class="vx-hero-actions">
+                <button class="btn btn-outline-danger" type="button" id="vxDetailDelete" hidden><i class="fa fa-trash-o" aria-hidden="true"></i> Eliminar venta</button>
+                <a class="btn btn-outline-secondary" href="@Url.Action("Operaciones", "Ventas")"><i class="fa fa-arrow-left"></i> Volver a ventas</a>
             </div>
         </div>
     </header>
 
-    <div class="card-glass vt-detail-meta mb-3" id="detMeta">
-        <div class="vt-detail-meta-item">
-            <span class="lbl">Archivo</span>
-            <strong id="detArchivo">—</strong>
-        </div>
-        <div class="vt-detail-meta-item">
-            <span class="lbl">Usuario</span>
-            <strong id="detUsuario">—</strong>
-        </div>
-        <div class="vt-detail-meta-item">
-            <span class="lbl">Unidad de negocio</span>
-            <strong id="detUn">—</strong>
-        </div>
-        <div class="vt-detail-meta-item">
-            <span class="lbl">Ítems / vinculados</span>
-            <strong id="detItemsMeta">—</strong>
-        </div>
-    </div>
+    <div id="vxDetailState"></div>
 
-    <div class="card-glass vt-table-card">
-        <p class="vt-lines-hint mb-2">
-            <i class="fa fa-info-circle"></i>
-            <span class="vt-badge-ok">Receta</span> ·
-            <span class="vt-badge-insumo">Insumo</span> ·
-            <span class="vt-badge-miss">Sin vínculo</span>
-            — Producto del Excel = SKU de una receta o insumo del sistema
-        </p>
-        <div class="dt-dark-wrap">
-            <table class="dt-dark display nowrap compact" id="grd_Detalle" style="width:100%">
-                <thead>
-                    <tr>
-                        <th>SKU</th>
-                        <th>Descripción</th>
-                        <th>Rubro</th>
-                        <th>Cant.</th>
-                        <th>Precio</th>
-                        <th>Total</th>
-                        <th>Costo</th>
-                        <th>Ganancia</th>
-                        <th title="Producto del Excel = SKU de una receta o insumo del sistema">Vínculo</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
+    <div id="vxDetailContent" class="d-none">
+        <section class="vx-kpis">
+            <article class="vx-kpi"><small>Total</small><strong id="dTotal">—</strong><span id="dStatus">—</span></article>
+            <article class="vx-kpi vx-kpi--sage"><small>Cobrado</small><strong id="dCobrado">—</strong><span id="dDifference">—</span></article>
+            <article class="vx-kpi vx-kpi--blue"><small>Antes del descuento</small><strong id="dSubtotal">—</strong><span id="dDiscount">—</span></article>
+            <article class="vx-kpi vx-kpi--warn"><small>Cubiertos</small><strong id="dCubiertos">—</strong><span id="dChannel">—</span></article>
+        </section>
+        <section class="vx-card">
+            <h2>Datos de la venta</h2>
+            <dl class="vx-detail-grid" id="dOperation"></dl>
+        </section>
+        <section class="vx-card">
+            <h2>Cliente y factura</h2>
+            <p class="vx-privacy"><i class="fa fa-lock"></i> Estos datos solo se muestran en esta pantalla.</p>
+            <dl class="vx-detail-grid" id="dFiscal"></dl>
+        </section>
+        <section class="vx-card">
+            <h2>Pagos</h2>
+            <div class="vx-table-wrap">
+                <table class="vx-table">
+                    <thead><tr><th>Medio de pago</th><th>Moneda</th><th class="text-end">Importe</th></tr></thead>
+                    <tbody id="dPayments"></tbody>
+                </table>
+            </div>
+        </section>
     </div>
 </div>
-
 @section Scripts {
-    <partial name="~/Views/Shared/Partials/DataTablesCoreScripts.cshtml" />
+    <script src="~/js/VentasCore.js" asp-append-version="true"></script>
     <script src="~/js/VentasDetalle.js" asp-append-version="true"></script>
 }

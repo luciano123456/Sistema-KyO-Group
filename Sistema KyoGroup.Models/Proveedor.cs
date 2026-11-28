@@ -19,6 +19,30 @@ public partial class Proveedor
 
     public string? Cuit { get; set; }
 
+    public string? Fantasia { get; set; }
+
+    public int? IdRubro { get; set; }
+
+    public int? IdSubrubro { get; set; }
+
+    public int? IdFormaPago { get; set; }
+
+    public int? PlazoDias { get; set; }
+
+    public string? CondicionPago { get; set; }
+
+    public decimal? PercepcionIibb { get; set; }
+
+    public decimal? PercepcionIva { get; set; }
+
+    public decimal? OtrosImpuestos { get; set; }
+
+    public decimal? RetencionIibb { get; set; }
+
+    public decimal? RetencionGanancias { get; set; }
+
+    public decimal? RetencionIva { get; set; }
+
     public int? IdUsuarioRegistra { get; set; }
 
     public DateTime? FechaRegistra { get; set; }
@@ -44,4 +68,10 @@ public partial class Proveedor
     public virtual ICollection<ProveedoresPago> ProveedoresPagos { get; set; } = new List<ProveedoresPago>();
 
     public virtual ICollection<Gasto> Gastos { get; set; } = new List<Gasto>();
+
+    public virtual ProveedorRubro? IdRubroNavigation { get; set; }
+
+    public virtual ProveedorSubrubro? IdSubrubroNavigation { get; set; }
+
+    public virtual ProveedorFormaPago? IdFormaPagoNavigation { get; set; }
 }

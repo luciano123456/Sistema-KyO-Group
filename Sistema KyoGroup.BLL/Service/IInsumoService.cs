@@ -15,7 +15,8 @@ namespace SistemaKyoGroup.BLL.Service
         Task<IQueryable<Insumo>> ObtenerPorUnidadNegocio(int IdUnidadNegocio);
         Task<IQueryable<Insumo>> ObtenerPorUnidadYProveedor(int idUnidadNegocio, int idProveedor);
         Task<Insumo?> BuscarDuplicado(string sku, string descripcion, int idExcluir);
-        Task<GridResult<Insumo>> ListarPaginado(int idUnidadNegocio, GridQuery query);
+        Task<GridResult<InsumoListaItem>> ListarPaginado(int idUnidadNegocio, GridQuery query);
         Task<(int Total, int SinProveedor)> ObtenerKpis(int idUnidadNegocio);
+        Task<string?> GuardarImportacion(IReadOnlyList<InsumoImportado> altas, IReadOnlyList<InsumoImportado> actualizaciones, int? userId);
     }
 }
